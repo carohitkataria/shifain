@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEO's Office</title>
+<meta name="claude:search" content="CEO task dashboard for Shifain medical travel company. Tracks coding, hosting, marketing, compliance, partner doctor outreach, hospital partnerships, website testing, LinkedIn, Instagram, Telegram campaigns. Prioritized task list with status tracking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Shifain violet brand, executive dashboard */
+  --brand: #7c3aed;
+  --brand-soft: #ede9fe;
+  --brand-deep: #5b21b6;
+  --surface: #ffffff;
+  --surface-muted: #f8f6fe;
+  --surface-raised: #ffffff;
+  --ink: #1e1b4b;
+  --ink-soft: #6b7280;
+  --ink-muted: #9ca3af;
+  --line: #e5e7eb;
+  --line-soft: #f3f4f6;
+  --good: #059669;
+  --good-bg: #ecfdf5;
+  --warn: #d97706;
+  --warn-bg: #fffbeb;
+  --crit: #dc2626;
+  --crit-bg: #fef2f2;
+  --blue: #2563eb;
+  --blue-bg: #eff6ff;
+  --saffron: #f59e0b;
+  --radius: 10px;
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #0f0d1a;
+    --surface-muted: #1a1726;
+    --surface-raised: #221f30;
+    --ink: #f0eef5;
+    --ink-soft: #a1a1aa;
+    --ink-muted: #6b7280;
+    --line: #2d2a3a;
+    --line-soft: #1f1c2e;
+    --brand-soft: #2d1f5e;
+    --good-bg: #052e1c;
+    --warn-bg: #3b2506;
+    --crit-bg: #3b0a0a;
+    --blue-bg: #172554;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --surface: #0f0d1a;
+  --surface-muted: #1a1726;
+  --surface-raised: #221f30;
+  --ink: #f0eef5;
+  --ink-soft: #a1a1aa;
+  --ink-muted: #6b7280;
+  --line: #2d2a3a;
+  --line-soft: #1f1c2e;
+  --brand-soft: #2d1f5e;
+  --good-bg: #052e1c;
+  --warn-bg: #3b2506;
+  --crit-bg: #3b0a0a;
+  --blue-bg: #172554;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  height: 100%;
+  font-family: var(--font-body);
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Header */
+.hdr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.hdr-logo {
+  width: 32px; height: 32px;
+  background: var(--brand);
+  border-radius: 8px;
+  display: grid; place-items: center;
+  color: #fff; font-weight: 800; font-size: 15px;
+}
+.hdr h1 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.hdr-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hdr-date {
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.pill-add {
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.pill-add:hover { background: var(--brand-deep); }
+
+/* Stats row */
+.stats {
+  display: flex;
+  gap: 1px;
+  background: var(--line);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.stat {
+  flex: 1;
+  background: var(--surface);
+  padding: 14px 16px;
+  text-align: center;
+}
+.stat-n {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.stat-n.crit { color: var(--crit); }
+.stat-n.warn { color: var(--warn); }
+.stat-n.brand { color: var(--brand); }
+.stat-n.good { color: var(--good); }
+.stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* Filters */
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  flex-shrink: 0;
+  background: var(--surface-muted);
+}
+.chip {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  transition: all 0.15s;
+}
+.chip:hover { border-color: var(--brand); color: var(--brand); }
+.chip.active {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+/* Task list */
+.tasks {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+.section-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.section-head .cnt {
+  background: var(--line);
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.section-head .arrow {
+  margin-left: auto;
+  font-size: 10px;
+  transition: transform 0.2s;
+}
+.section-head.collapsed .arrow { transform: rotate(-90deg); }
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background 0.1s;
+  cursor: default;
+}
+.task:hover { background: var(--surface-muted); }
+.task.done { opacity: 0.5; }
+
+.chk {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  flex-shrink: 0;
+  cursor: pointer;
+  display: grid; place-items: center;
+  margin-top: 1px;
+  transition: all 0.15s;
+  background: var(--surface);
+}
+.chk:hover { border-color: var(--brand); }
+.chk.checked {
+  background: var(--good);
+  border-color: var(--good);
+}
+.chk.checked::after {
+  content: '';
+  width: 6px; height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.task-body { flex: 1; min-width: 0; }
+.task-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.task.done .task-title { text-decoration: line-through; color: var(--ink-muted); }
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.tag-coding { background: var(--blue-bg); color: var(--blue); }
+.tag-hosting { background: #f0fdf4; color: #15803d; }
+.tag-marketing { background: #fdf4ff; color: #a21caf; }
+.tag-compliance { background: var(--warn-bg); color: var(--warn); }
+.tag-partners { background: var(--brand-soft); color: var(--brand); }
+.tag-testing { background: #fff7ed; color: #c2410c; }
+.tag-content { background: #fef3c7; color: #92400e; }
+.tag-outreach { background: #e0f2fe; color: #0369a1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tag-hosting { background: #052e1c; color: #34d399; }
+  :root:not([data-theme="light"]) .tag-marketing { background: #3b0764; color: #e879f9; }
+  :root:not([data-theme="light"]) .tag-content { background: #3b2506; color: #fbbf24; }
+  :root:not([data-theme="light"]) .tag-outreach { background: #0c4a6e; color: #7dd3fc; }
+}
+:root[data-theme="dark"] .tag-hosting { background: #052e1c; color: #34d399; }
+:root[data-theme="dark"] .tag-marketing { background: #3b0764; color: #e879f9; }
+:root[data-theme="dark"] .tag-content { background: #3b2506; color: #fbbf24; }
+:root[data-theme="dark"] .tag-outreach { background: #0c4a6e; color: #7dd3fc; }
+
+.pri {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.pri-p0 { background: var(--crit-bg); color: var(--crit); }
+.pri-p1 { background: var(--warn-bg); color: var(--warn); }
+.pri-p2 { background: var(--blue-bg); color: var(--blue); }
+.pri-p3 { background: var(--line-soft); color: var(--ink-muted); }
+
+.task-note {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.task-source {
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  font-style: italic;
+}
+
+/* Add task modal */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: none; place-items: center;
+  z-index: 100;
+}
+.modal-bg.open { display: grid; }
+.modal {
+  background: var(--surface-raised);
+  border-radius: 14px;
+  width: 90%; max-width: 480px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.modal h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  margin-bottom: 16px;
+}
+.modal label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+  margin-top: 12px;
+}
+.modal label:first-of-type { margin-top: 0; }
+.modal input, .modal select, .modal textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: var(--font-body);
+  background: var(--surface);
+  color: var(--ink);
+}
+.modal textarea { resize: vertical; min-height: 60px; }
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.btn-cancel {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.btn-save {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.btn-save:hover { background: var(--brand-deep); }
+
+/* Footer */
+.foot {
+  padding: 8px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-align: center;
+  flex-shrink: 0;
+  background: var(--surface);
+}
+
+@media (max-width: 600px) {
+  .stats { flex-wrap: wrap; }
+  .stat { min-width: 50%; }
+  .hdr h1 { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<header class="hdr">
+  <div class="hdr-logo">S</div>
+  <h1>CEO's Office</h1>
+  <div class="hdr-right">
+    <span class="hdr-date" id="dateNow"></span>
+    <button class="pill-add" onclick="openModal()">+ Add Task</button>
+  </div>
+</header>
+
+<div class="stats" id="statsRow"></div>
+<div class="filters" id="filterRow"></div>
+<div class="tasks" id="taskList"></div>
+
+<div class="foot">Shifain Medical Travel &middot; CEO's Office &middot; Last synced <span id="syncTime"></span></div>
+</div>
+
+<!-- Add / Edit modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">Add Task</h2>
+    <label for="fTitle">Task</label>
+    <input id="fTitle" placeholder="What needs to be done?">
+    <label for="fCat">Category</label>
+    <select id="fCat">
+      <option value="compliance">Compliance</option>
+      <option value="coding">Coding</option>
+      <option value="hosting">Hosting</option>
+      <option value="marketing">Marketing</option>
+      <option value="partners">Partners</option>
+      <option value="outreach">Outreach</option>
+      <option value="testing">Testing</option>
+      <option value="content">Content</option>
+    </select>
+    <label for="fPri">Priority</label>
+    <select id="fPri">
+      <option value="0">P0 &mdash; Urgent</option>
+      <option value="1" selected>P1 &mdash; High</option>
+      <option value="2">P2 &mdash; Medium</option>
+      <option value="3">P3 &mdash; Low</option>
+    </select>
+    <label for="fNote">Notes</label>
+    <textarea id="fNote" placeholder="Details, links, context..."></textarea>
+    <label for="fSrc">Source</label>
+    <input id="fSrc" placeholder="e.g. Hosting chat, LinkedIn DM">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" id="btnSave" onclick="saveTask()">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = ['all','compliance','coding','hosting','marketing','partners','outreach','testing','content'];
+const CAT_LABELS = {all:'All',compliance:'Compliance',coding:'Coding',hosting:'Hosting',marketing:'Marketing',partners:'Partners',outreach:'Outreach',testing:'Testing',content:'Content'};
+const PRI_LABELS = ['P0 Urgent','P1 High','P2 Medium','P3 Low'];
+const SECTION_ORDER = ['P0 — Urgent','P1 — High','P2 — Medium','P3 — Low','Done'];
+const STORE_KEY = 'shifain_ceo_tasks_v2';
+
+let tasks = [];
+let filter = 'all';
+let editIdx = -1;
+
+function loadTasks() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { tasks = JSON.parse(raw); return; }
+  } catch {}
+  tasks = seed();
+  saveTasks();
+}
+function saveTasks() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(tasks)); } catch {}
+}
+
+function seed() {
+  const now = new Date().toISOString();
+  return [
+    // Compliance — P0
+    {t:'Apply for GST registration', cat:'compliance', pri:0, done:false, note:'Incorporation done. GST is required before invoicing any hospital or patient. Apply via gst.gov.in.', src:'CEO directive', created:now},
+    {t:'Open current (business) bank account', cat:'compliance', pri:0, done:false, note:'Needed for GST and to receive payments. SBI or Kotak recommended for startups.', src:'CEO directive', created:now},
+    {t:'Company incorporation', cat:'compliance', pri:0, done:true, note:'Private limited company registered.', src:'CEO directive', created:now},
+
+    // Hosting — P0
+    {t:'Confirm shifain.com running stable on GCP', cat:'hosting', pri:0, done:false, note:'Moved from Render to GCP e2-micro on 2026-12-09. Render service paused, scheduled for deletion 2026-12-16. Monitor /api/health.', src:'Hosting chat', created:now},
+    {t:'Delete old Render service after 1 week', cat:'hosting', pri:1, done:false, note:'Scheduled task set for 2026-12-16. Confirm site has been stable all week first.', src:'Hosting chat', created:now},
+
+    // Website Testing — P0
+    {t:'Test full doctor portal flow end-to-end', cat:'testing', pri:0, done:false, note:'Doctor sign-up (/portal/doctor/apply) → login → refer a patient with reports → track case pipeline. Check the UI a partner doctor will experience.', src:'CEO directive', created:now},
+    {t:'Test patient journey: enquiry → AI plan → portal', cat:'testing', pri:0, done:false, note:'Submit enquiry on homepage → verify AI plan generates → patient receives case ref → sign in to portal → see plan, calendar, messages.', src:'CEO directive', created:now},
+    {t:'Test hospital partner section and "Partner with us"', cat:'testing', pri:1, done:false, note:'Hospital portal not built yet. Verify the partner CTA links work and lead to a sensible flow.', src:'Coding chat', created:now},
+
+    // Partner Doctors — P1
+    {t:'Identify partner doctors from LinkedIn connections', cat:'partners', pri:1, done:false, note:'Review LinkedIn connections. Filter for doctors in specialties Shifain covers (ortho, cardio, oncology, dental, transplant). List in a sheet.', src:'CEO directive', created:now},
+    {t:'Map the doctor onboarding flow on website', cat:'partners', pri:1, done:false, note:'Doctor applies at /portal/doctor/apply → admin approves in /admin/partners/applications → doctor gets login → refers patients. Document this flow.', src:'CEO directive', created:now},
+    {t:'Prepare outreach message template for doctors', cat:'outreach', pri:1, done:false, note:'LinkedIn InMail or connection message. Explain Shifain value prop: refer international patients, track cases, earn referral fee.', src:'CEO directive', created:now},
+    {t:'Send first batch of doctor outreach on LinkedIn', cat:'outreach', pri:1, done:false, note:'Start with 10-15 connected doctors. Personalized messages. Track responses.', src:'CEO directive', created:now},
+
+    // Hospital Outreach — P1
+    {t:'Build hospital partner outreach list', cat:'outreach', pri:1, done:false, note:'Target accredited hospitals in Delhi NCR, Mumbai, Chennai, Bangalore. Start with top 20.', src:'CEO directive', created:now},
+    {t:'Prepare hospital partnership proposal', cat:'outreach', pri:1, done:false, note:'One-pager: what Shifain does, patient volume projection, pricing model, what the hospital gets (dashboard, international patients).', src:'CEO directive', created:now},
+
+    // Marketing — P1
+    {t:'Start LinkedIn video posting strategy', cat:'marketing', pri:1, done:false, note:'Topics: medical tourism in India, patient stories (anonymized), doctor spotlights, treatment explainers. 2-3 videos/week.', src:'CEO directive', created:now},
+    {t:'Create first LinkedIn video and post', cat:'content', pri:1, done:false, note:'Introduce Shifain. Who we are, what we do, why India. Keep under 90 seconds.', src:'CEO directive', created:now},
+    {t:'Set up Instagram business page and content calendar', cat:'marketing', pri:1, done:false, note:'Visual content: hospital tours, before/after (with consent), infographics on costs, patient testimonials.', src:'CEO directive', created:now},
+    {t:'Launch Telegram marketing channel', cat:'marketing', pri:1, done:false, note:'Telegram bot already integrated in website. Create a marketing channel for updates, offers, patient stories. Share link on homepage.', src:'Coding chat', created:now},
+
+    // Coding — P2
+    {t:'Build hospital portal (not yet built)', cat:'coding', pri:2, done:false, note:'README says hospital portal is not built yet. Needed for hospitals to manage incoming patients, view cases, respond to plans.', src:'Coding chat', created:now},
+    {t:'WhatsApp OTP for patient sign-in', cat:'coding', pri:2, done:false, note:'Code is ready for it (patient-auth.ts is delivery-agnostic). Need WhatsApp Business API integration.', src:'Coding chat', created:now},
+    {t:'Doctor rota and appointment scheduling', cat:'coding', pri:2, done:false, note:'Doctor-hospital mapping with rota exists in catalogue. Wire it into plan suggestions so patients get real appointment slots.', src:'Coding chat', created:now},
+
+    // Reminders — P2
+    {t:'Google Cloud free trial: upgrade before day 90', cat:'hosting', pri:2, done:false, note:'Trial activated ~2026-12-08. Reminder set for 2027-03-03. Upgrade billing before trial ends to keep GCP server running.', src:'Hosting chat', created:now},
+    {t:'Set up reminder system for partner doctor follow-ups', cat:'partners', pri:2, done:false, note:'After outreach, follow up in 3-5 days if no response. Track in a simple CRM or spreadsheet.', src:'CEO directive', created:now},
+
+    // Content — P2
+    {t:'Create treatment explainer pages for top 5 specialties', cat:'content', pri:2, done:false, note:'Orthopaedics, cardiology, oncology, dental, organ transplant. SEO-optimized pages linked from treatment cards.', src:'CEO directive', created:now},
+    {t:'Record patient testimonial video (first real patient)', cat:'content', pri:3, done:false, note:'When first patient completes journey. Anonymized or with consent. Use on homepage, LinkedIn, Instagram.', src:'CEO directive', created:now},
+
+    // Advertising
+    {t:'Review reel v1 from Advertising session', cat:'marketing', pri:2, done:false, note:'Reel v1 is final in Drive. Review and decide if it goes to LinkedIn/Instagram. Advertising session marked complete.', src:'Advertising chat', created:now},
+
+    // Low priority
+    {t:'SEO: Google Search Console and Cloudflare Analytics review', cat:'marketing', pri:3, done:false, note:'Visitor counter and hooks already added. Check traffic, keywords, indexing status weekly.', src:'Coding chat', created:now},
+    {t:'Zoho Mail domain verification (DKIM)', cat:'compliance', pri:3, done:false, note:'DKIM record replaced. Verify in Zoho once DNS propagates. Needed for professional email from shifain.com.', src:'Frontend session', created:now},
+    {t:'Multi-language content review (9 languages added)', cat:'content', pri:3, done:false, note:'Arabic, Hindi, Bengali, French, Spanish, Portuguese, Bulgarian, Romanian, Albanian added. Review translations for accuracy.', src:'Coding chat', created:now},
+  ];
+}
+
+function render() {
+  const filtered = tasks.filter(t => filter === 'all' || t.cat === filter);
+  const groups = {};
+  for (const s of SECTION_ORDER) groups[s] = [];
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (filter !== 'all' && t.cat !== filter) continue;
+    const sec = t.done ? 'Done' : SECTION_ORDER[t.pri];
+    if (groups[sec]) groups[sec].push({...t, _i: i});
+  }
+
+  const counts = {total: 0, done: 0, urgent: 0, thisWeek: 0};
+  for (const t of tasks) {
+    counts.total++;
+    if (t.done) counts.done++;
+    if (!t.done && t.pri === 0) counts.urgent++;
+    if (!t.done && t.pri <= 1) counts.thisWeek++;
+  }
+
+  document.getElementById('statsRow').innerHTML =
+    `<div class="stat"><div class="stat-n crit">${counts.urgent}</div><div class="stat-label">Urgent</div></div>` +
+    `<div class="stat"><div class="stat-n warn">${counts.thisWeek}</div><div class="stat-label">This Week</div></div>` +
+    `<div class="stat"><div class="stat-n brand">${counts.total - counts.done}</div><div class="stat-label">Open</div></div>` +
+    `<div class="stat"><div class="stat-n good">${counts.done}</div><div class="stat-label">Done</div></div>`;
+
+  let filterHTML = '';
+  for (const c of CATEGORIES) {
+    const cnt = c === 'all' ? tasks.length : tasks.filter(t => t.cat === c && !t.done).length;
+    filterHTML += `<button class="chip${filter === c ? ' active' : ''}" onclick="setFilter('${c}')">${CAT_LABELS[c]} (${cnt})</button>`;
+  }
+  document.getElementById('filterRow').innerHTML = filterHTML;
+
+  let html = '';
+  for (const sec of SECTION_ORDER) {
+    const items = groups[sec];
+    if (items.length === 0) continue;
+    html += `<div class="section-head" onclick="this.classList.toggle('collapsed');this.nextElementSibling.style.display=this.classList.contains('collapsed')?'none':'block'">
+      ${sec} <span class="cnt">${items.length}</span><span class="arrow">&#9660;</span></div>`;
+    html += '<div>';
+    for (const item of items) {
+      html += `<div class="task${item.done ? ' done' : ''}">
+        <div class="chk${item.done ? ' checked' : ''}" onclick="toggleDone(${item._i})"></div>
+        <div class="task-body" ondblclick="editTask(${item._i})">
+          <div class="task-title">${esc(item.t)}</div>
+          <div class="task-meta">
+            <span class="tag tag-${item.cat}">${CAT_LABELS[item.cat] || item.cat}</span>
+            <span class="pri pri-p${item.pri}">${PRI_LABELS[item.pri]}</span>
+          </div>
+          ${item.note ? `<div class="task-note">${esc(item.note)}</div>` : ''}
+          ${item.src ? `<div class="task-source">Source: ${esc(item.src)}</div>` : ''}
+        </div>
+      </div>`;
+    }
+    html += '</div>';
+  }
+  document.getElementById('taskList').innerHTML = html;
+  document.getElementById('syncTime').textContent = new Date().toLocaleTimeString();
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function setFilter(c) { filter = c; render(); }
+
+function toggleDone(i) {
+  tasks[i].done = !tasks[i].done;
+  if (tasks[i].done) tasks[i].doneAt = new Date().toISOString();
+  else delete tasks[i].doneAt;
+  saveTasks();
+  render();
+}
+
+function openModal() {
+  editIdx = -1;
+  document.getElementById('modalTitle').textContent = 'Add Task';
+  document.getElementById('btnSave').textContent = 'Add';
+  document.getElementById('fTitle').value = '';
+  document.getElementById('fCat').value = 'coding';
+  document.getElementById('fPri').value = '1';
+  document.getElementById('fNote').value = '';
+  document.getElementById('fSrc').value = '';
+  document.getElementById('modalBg').classList.add('open');
+  document.getElementById('fTitle').focus();
+}
+
+function editTask(i) {
+  editIdx = i;
+  const t = tasks[i];
+  document.getElementById('modalTitle').textContent = 'Edit Task';
+  document.getElementById('btnSave').textContent = 'Save';
+  document.getElementById('fTitle').value = t.t;
+  document.getElementById('fCat').value = t.cat;
+  document.getElementById('fPri').value = String(t.pri);
+  document.getElementById('fNote').value = t.note || '';
+  document.getElementById('fSrc').value = t.src || '';
+  document.getElementById('modalBg').classList.add('open');
+  document.getElementById('fTitle').focus();
+}
+
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('open');
+}
+
+function saveTask() {
+  const title = document.getElementById('fTitle').value.trim();
+  if (!title) return;
+  const obj = {
+    t: title,
+    cat: document.getElementById('fCat').value,
+    pri: parseInt(document.getElementById('fPri').value),
+    done: false,
+    note: document.getElementById('fNote').value.trim(),
+    src: document.getElementById('fSrc').value.trim(),
+    created: new Date().toISOString(),
+  };
+  if (editIdx >= 0) {
+    obj.done = tasks[editIdx].done;
+    obj.doneAt = tasks[editIdx].doneAt;
+    tasks[editIdx] = obj;
+  } else {
+    tasks.unshift(obj);
+  }
+  saveTasks();
+  closeModal();
+  render();
+}
+
+document.getElementById('modalBg').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+// Init
+document.getElementById('dateNow').textContent = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+loadTasks();
+render();
+</script>
+</body>
+</html>
