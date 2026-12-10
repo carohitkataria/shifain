@@ -23,6 +23,13 @@ import { isGeneralQuestion } from "../../src/lib/assistant/stats.ts";
 // names
 assert.equal(readName("My name is rohit kataria"), "Rohit Kataria");
 assert.equal(readName("Anna Petrova."), "Anna Petrova");
+// Cyrillic names, Russian and Uzbek, with and without "my name is".
+assert.equal(readName("Дилноза Каримова"), "Дилноза Каримова");
+assert.equal(readName("дилноза каримова"), "Дилноза Каримова");
+assert.equal(readName("Меня зовут Анна Петрова"), "Анна Петрова");
+assert.equal(readName("Менинг исмим Дилноза Каримова"), "Дилноза Каримова");
+assert.equal(readName("Мен Дилноза Каримова"), "Дилноза Каримова");
+assert.equal(readName("Dilnoza Каримова"), "Dilnoza Каримова");
 assert.equal(readName("Меня зовут Анна"), "Анна");
 assert.equal(readName("Mening ismim Dilnoza"), "Dilnoza");
 assert.equal(readName("McDonald O'Neil"), "McDonald O'Neil");
