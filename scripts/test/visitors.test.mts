@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { countryOf, deviceOf, isRobot, pageOf, sourceOf } from "../../src/lib/visitor-rules.ts";
+import { isRecordedPath, trackingPathOf } from "../../src/lib/tracking-rules.ts";
 
 // pages: one name across languages; case numbers and queries never kept
 assert.deepEqual(pageOf("/en"), { page: "/", lang: "en" });
@@ -51,4 +52,18 @@ assert.equal(countryOf("XX", "Asia/Dhaka"), "BD");
 assert.equal(countryOf("", "Asia/Kolkata"), "IN");
 assert.equal(countryOf(null, "Mars/Olympus"), "??");
 
-console.log("visitors: pages, sources, devices, robots and countries pass");
+// third-party analytics: no recording on health-data pages, no case numbers or queries in GA
+assert.equal(isRecordedPath("/en"), true);
+assert.equal(isRecordedPath("/ru/treatments/cardiac-care"), true);
+assert.equal(isRecordedPath("/en/plan/UZ12345"), false);
+assert.equal(isRecordedPath("/uz/portal/patient/reports"), false);
+assert.equal(isRecordedPath("/admin/cases"), false);
+assert.equal(isRecordedPath("/coordinator"), false);
+assert.equal(isRecordedPath("/en/plans-and-prices"), true, "only the exact segment is private");
+assert.equal(trackingPathOf("/en/plan/UZ12345"), "/en/plan/case");
+assert.equal(trackingPathOf("/en/plan/UZ12345?x=1#y"), "/en/plan/case");
+assert.equal(trackingPathOf("/en/portal/patient?case=UZ51769"), "/en/portal/patient");
+assert.equal(trackingPathOf("/ru/portal/patient/case/UZ51769"), "/ru/portal/patient/case/case");
+assert.equal(trackingPathOf("/en/treatments"), "/en/treatments");
+
+console.log("visitors: pages, sources, devices, robots, countries and analytics paths pass");

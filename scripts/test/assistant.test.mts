@@ -19,6 +19,21 @@ import { maskContacts, suggestKeywords, worthListing } from "../../src/lib/assis
 import type { KnowledgeEntry } from "../../src/lib/assistant/config.ts";
 import { orderFor, rankGeminiModels } from "../../src/lib/ai/providers.ts";
 import { isGeneralQuestion } from "../../src/lib/assistant/stats.ts";
+import { notTheSameAgain } from "../../src/lib/assistant/repeat-rules.ts";
+
+// never the identical message twice in a row
+{
+  const q = "What is your full name?";
+  assert.equal(notTheSameAgain(q, "Hello! How can I help?", "en"), q);
+  assert.equal(notTheSameAgain(q, null, "en"), q);
+  const once = notTheSameAgain(q, q, "en");
+  assert.ok(once !== q && once.endsWith(q), "first repeat apologises, then asks");
+  const twice = notTheSameAgain(q, once, "en");
+  assert.ok(!twice.includes(q) && /talk to a person/.test(twice), "second repeat offers a person instead");
+  assert.equal(notTheSameAgain(q, twice, "en"), q, "then the question comes back");
+  assert.ok(/координатор/.test(notTheSameAgain(q, notTheSameAgain(q, q, "ru"), "ru")));
+  assert.equal(notTheSameAgain(" What is  your full name? ", q, "en").startsWith("Sorry"), true, "spacing and case do not hide a repeat");
+}
 
 // names
 assert.equal(readName("My name is rohit kataria"), "Rohit Kataria");

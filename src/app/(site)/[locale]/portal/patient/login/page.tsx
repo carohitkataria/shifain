@@ -27,6 +27,7 @@ import { PasswordInput } from "@/components/patient-app/PasswordInput";
 import { LoginIdentifier } from "@/components/patient-app/LoginIdentifier";
 import { TelegramTile } from "@/components/patient-app/TelegramSignIn";
 import { currentPatient } from "@/lib/patient-auth";
+import { readPendingContact } from "@/lib/pending-signin";
 import { canSendPhoneCodes } from "@/lib/phone-codes";
 import { isDatabaseConfigured } from "@/lib/db";
 import { getContent } from "@/lib/store";
@@ -60,9 +61,9 @@ type Query = { with?: string; otp?: string; sent?: string; email?: string; phone
 /** What the right-hand column shows. */
 type View = "password" | "otp-email" | "code-email" | "otp-whatsapp" | "code-whatsapp" | "forgot" | "reference" | "code-reference";
 
-function viewOf(query: Query): View {
-  if (query.otp === "whatsapp") return query.sent && query.phone ? "code-whatsapp" : "otp-whatsapp";
-  if (query.sent && query.email) return "code-email";
+function viewOf(query: Query, pending: { email: string; phone: string }): View {
+  if (query.otp === "whatsapp") return query.sent && pending.phone ? "code-whatsapp" : "otp-whatsapp";
+  if (query.sent && pending.email) return "code-email";
   if (query.otp === "email") return "otp-email";
   if (query.forgot) return "forgot";
   if (query.with === "reference") return query.sent ? "code-reference" : "reference";
@@ -98,12 +99,14 @@ export default async function PatientLoginPage({ params, searchParams }: { param
   if (query.error !== "fresh" && isDatabaseConfigured() && (await currentPatient().catch(() => null))) redirect(`/${locale}/portal/patient`);
 
   const here = `/${locale}/portal/patient/login`;
-  const view = viewOf(query);
+  // The address a code went to waits in a cookie (pending-signin.ts); ?email= / ?phone= still work for old links.
+  const pending = await readPendingContact();
+  const email = (query.email ?? pending.email ?? "").slice(0, 200);
+  const phone = (query.phone ?? pending.phone ?? "").slice(0, 30);
+  const view = viewOf(query, { email, phone });
   const reset = query.then === "password" || view === "forgot";
   const thenField = reset ? <input type="hidden" name="then" value="password" /> : null;
   const thenQuery = reset ? "&then=password" : "";
-  const email = (query.email ?? "").slice(0, 200);
-  const phone = (query.phone ?? "").slice(0, 30);
   const id = (query.id ?? "").slice(0, 200);
   const ref = (query.ref ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
   const whatsapp = canSendPhoneCodes();

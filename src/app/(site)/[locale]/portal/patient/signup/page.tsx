@@ -4,6 +4,7 @@ import { AppIcon } from "@/components/patient-app/AppIcon";
 import { AuthError, AuthFrame, CodeStep } from "@/components/patient-app/AuthFrame";
 import { SignUpFields } from "@/components/patient-app/SignUpFields";
 import { currentPatient } from "@/lib/patient-auth";
+import { readPendingContact } from "@/lib/pending-signin";
 import { isDatabaseConfigured } from "@/lib/db";
 import { APP } from "@/lib/patient-app-copy";
 import { LOCALES, LOCALE_META, DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
@@ -19,7 +20,7 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const query = await searchParams;
   if (isDatabaseConfigured() && (await currentPatient().catch(() => null))) redirect(`/${locale}/portal/patient`);
-  const email = (query.email ?? "").slice(0, 200);
+  const email = (query.email ?? (await readPendingContact()).email ?? "").slice(0, 200);
   const here = `/${locale}/portal/patient/signup`;
 
   return (

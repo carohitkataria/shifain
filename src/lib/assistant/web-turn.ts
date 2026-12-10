@@ -40,6 +40,7 @@ import {
   thanksFor,
   type ProfileStep,
 } from "./profile";
+import { notTheSameAgain } from "./repeat-rules";
 
 /** What the chat shows (and speaks) after one patient message. */
 export type TurnReply = {
@@ -182,7 +183,10 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
 
   /** The AI chose to pass this message to a coordinator: listed for the team as unanswered. */
   let handedOver = false;
+  const previous = [...history].reverse().find((message) => message.role === "assistant")?.content ?? null;
   const done = async (reply: TurnReply): Promise<TurnReply> => {
+    // Never the identical message twice in a row (repeat-rules.ts).
+    if (reply.reply && reply.via !== "handoff") reply = { ...reply, reply: notTheSameAgain(reply.reply, previous, lang) };
     if (reply.reply) await pushWebIntakeMessage(sessionId, "assistant", reply.reply);
     if (!input.dryRun) {
       await countAnswer(reply.via);

@@ -10,6 +10,7 @@ import { ReachChoice } from "./ReachChoice";
 import type { L } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
 import { Honeypot } from "@/components/Honeypot";
+import { trackEvent } from "@/components/SiteTracking";
 
 type Route = "reports" | "description" | "questions";
 type Errors = Partial<Record<"need" | "other" | "condition" | "firstName" | "country" | "phone" | "email" | "consent", string>>;
@@ -169,6 +170,8 @@ export function PlanRequestForm({
       return;
     }
     setSubmitting(true);
+    // A plan request is the site's main conversion. Sent only if the visitor accepted analytics.
+    trackEvent("generate_lead", { treatment: need === "other" || need === "unsure" ? need : need || "not_chosen", route });
   };
 
   const treatmentValue = need === "other" ? other.trim() : need === "unsure" ? "" : need;

@@ -27,6 +27,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { CHANNELS, type ContactChannel } from "@/lib/journey-rules";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { clientIpFrom } from "@/lib/request-meta";
+import { clearPendingContact, setPendingContact } from "@/lib/pending-signin";
 
 /** One sign-in attempt, for the admin sign-in log. */
 const logSignIn = async (method: AuditMethod, ok: boolean, reference: string | null = null) =>
@@ -109,8 +110,10 @@ export async function patientLogoutEverywhereAction(formData: FormData) {
 }
 
 /** Where the code step lives, and what it says, after a code was asked for. */
-function afterCode(page: string, email: string, result: CodeRequest): string {
-  const params = new URLSearchParams({ email });
+async function afterCode(page: string, email: string, result: CodeRequest): Promise<string> {
+  // The address waits in a short-lived cookie, not the URL (see pending-signin.ts).
+  await setPendingContact({ email });
+  const params = new URLSearchParams();
   if (result.status === "mail-failed") {
     params.set("error", "mail");
     return `${page}?${params.toString()}`;
@@ -135,7 +138,7 @@ export async function requestEmailCodeAction(formData: FormData) {
     console.error("[shifain] could not issue a sign-in code", error);
     return { status: "mail-failed" };
   });
-  redirect(`${afterCode(page, email, result)}${resetting(formData) ? "&then=password" : ""}`);
+  redirect(`${await afterCode(page, email, result)}${resetting(formData) ? "&then=password" : ""}`);
 }
 
 /** Sign-up: basic details now, the account once the emailed code comes back. A case can follow any time. */
@@ -169,7 +172,7 @@ export async function signUpAction(formData: FormData) {
     console.error("[shifain] could not issue a sign-up code", error);
     return { status: "mail-failed" };
   });
-  redirect(afterCode(page, email, result));
+  redirect(await afterCode(page, email, result));
 }
 
 export async function verifyEmailCodeAction(formData: FormData) {
@@ -184,9 +187,11 @@ export async function verifyEmailCodeAction(formData: FormData) {
   });
   await logSignIn("email-code", Boolean(verified));
   if (!verified) {
-    redirect(`${page}?sent=1&email=${encodeURIComponent(email)}&error=code${resetting(formData) ? "&then=password" : ""}`);
+    await setPendingContact({ email });
+    redirect(`${page}?sent=1&error=code${resetting(formData) ? "&then=password" : ""}`);
   }
 
+  await clearPendingContact();
   await startPatientEmailSession(verified);
   if (resetting(formData)) redirect(SET_PASSWORD(locale));
   redirect(`/${locale}/portal/patient${formData.get("from") === "signup" ? "?welcome=1" : ""}`);
@@ -248,8 +253,9 @@ export async function requestPhoneCodeAction(formData: FormData) {
     return { status: "failed" };
   });
   if (result.status === "invalid") redirect(`${page}?otp=whatsapp&error=phone${then}`);
-  if (result.status === "failed") redirect(`${page}?otp=whatsapp&error=whatsapp&phone=${encodeURIComponent(phone)}${then}`);
-  const params = new URLSearchParams({ otp: "whatsapp", phone, sent: "1" });
+  await setPendingContact({ phone });
+  if (result.status === "failed") redirect(`${page}?otp=whatsapp&error=whatsapp${then}`);
+  const params = new URLSearchParams({ otp: "whatsapp", sent: "1" });
   if (result.status === "dev") params.set("dev", result.code);
   redirect(`${page}?${params.toString()}${then}`);
 }
@@ -265,8 +271,10 @@ export async function verifyPhoneCodeAction(formData: FormData) {
   });
   await logSignIn("phone-code", Boolean(verified));
   if (!verified) {
-    redirect(`/${locale}/portal/patient/login?otp=whatsapp&sent=1&phone=${encodeURIComponent(phone)}&error=code${resetting(formData) ? "&then=password" : ""}`);
+    await setPendingContact({ phone });
+    redirect(`/${locale}/portal/patient/login?otp=whatsapp&sent=1&error=code${resetting(formData) ? "&then=password" : ""}`);
   }
+  await clearPendingContact();
   const account = await accountForPhone(verified).catch(() => null);
   if (account) await startPatientEmailSession(account.email);
   else await startPatientSession(verified);
