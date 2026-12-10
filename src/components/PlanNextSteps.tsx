@@ -28,8 +28,9 @@ export function PlanNextSteps({
   const spoken = N.language[contentLocale(locale)];
   const email = record.patient.email;
   // Signing in: by email code when we have the address, otherwise the case reference with the phone.
+  // The address itself stays out of the link: a URL lands in history, logs and Referer headers.
   const signIn = email
-    ? `/${locale}/portal/patient/login?otp=email&email=${encodeURIComponent(email)}`
+    ? `/${locale}/portal/patient/login?otp=email`
     : `/${locale}/portal/patient/login?with=reference&ref=${encodeURIComponent(record._id)}`;
 
   return (
@@ -64,7 +65,7 @@ export function PlanNextSteps({
             <span className="block text-xs text-ink-muted">{t(N.chatHint, locale)}</span>
           </span>
         </OpenChatButton>
-        <Link href={signIn} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-ink transition hover:border-brand">
+        <Link href={signIn} prefetch={false} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-ink transition hover:border-brand">
           <Icon name="clipboard" className="h-6 w-6 flex-none text-brand" />
           <span>
             <span className="block font-bold">{t(N.account, locale)}</span>

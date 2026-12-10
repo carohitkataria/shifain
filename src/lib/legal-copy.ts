@@ -15,7 +15,7 @@ export type LegalSection = { title: L; paragraphs: L[] };
 export type LegalDoc = { title: L; lead: L; sections: LegalSection[] };
 
 /** The version date, shown in the reader's language. */
-export const LEGAL_UPDATED = "2026-11-22";
+export const LEGAL_UPDATED = "2026-12-10";
 
 export const LEGAL_COMMON = {
   updated: l("Last updated", "Последнее обновление", "Oxirgi yangilanish"),
@@ -106,14 +106,19 @@ export const PRIVACY: LegalDoc = {
       title: l("Cookies", "Файлы cookie", "Cookie fayllari"),
       paragraphs: [
         l(
-          "We use only the cookies the site needs: to keep you signed in, to remember your language, to keep a chat conversation going, and to note which partner referred you. We do not use advertising or tracking cookies.",
-          "Мы используем только необходимые сайту cookie: чтобы вы оставались в аккаунте, чтобы помнить ваш язык, чтобы продолжался разговор в чате и чтобы отметить, какой партнёр вас направил. Рекламных и отслеживающих cookie нет.",
-          "Biz faqat sayt uchun zarur cookie'lardan foydalanamiz: tizimda qolishingiz, tilingizni eslab qolish, chat suhbatini davom ettirish va sizni qaysi hamkor yo'llaganini belgilash uchun. Reklama yoki kuzatuv cookie'lari yo'q.",
+          "We use only the cookies the site needs: to keep you signed in, to remember your language, to keep a chat conversation going, and to note which partner referred you. We do not use advertising cookies.",
+          "Мы используем только необходимые сайту cookie: чтобы вы оставались в аккаунте, чтобы помнить ваш язык, чтобы продолжался разговор в чате и чтобы отметить, какой партнёр вас направил. Рекламных cookie нет.",
+          "Biz faqat sayt uchun zarur cookie'lardan foydalanamiz: tizimda qolishingiz, tilingizni eslab qolish, chat suhbatini davom ettirish va sizni qaysi hamkor yo'llaganini belgilash uchun. Reklama cookie'lari yo'q.",
         ),
         l(
           "To know how many people the site helps, we count visits without cookies: which page was opened (a plan counts only as “a plan”, never by its number), the language, the kind of device, the country (from your time zone) and the site you came from. Your address is never stored; a visitor is recognised only within one day, through a code that cannot be traced back to you. If your browser asks not to be tracked, we do not count your visit. Cloudflare Web Analytics, which also sets no cookies, counts visits to our public pages; your own plan and account pages are never sent to it.",
           "Чтобы понимать, скольким людям помогает сайт, мы считаем посещения без cookie: какая страница открыта (план — только как «план», никогда по номеру), язык, тип устройства, страна (по часовому поясу) и сайт, с которого вы пришли. Ваш адрес не сохраняется; посетитель узнаётся только в течение одного дня, по коду, который невозможно связать с вами. Если ваш браузер просит не отслеживать, мы не считаем ваше посещение. Cloudflare Web Analytics, тоже без cookie, считает посещения публичных страниц; страницы вашего плана и кабинета ему не передаются.",
           "Sayt nechta odamga yordam berayotganini bilish uchun tashriflarni cookie'siz sanaymiz: qaysi sahifa ochilgani (reja faqat «reja» sifatida, hech qachon raqami bilan emas), til, qurilma turi, mamlakat (vaqt mintaqangiz bo'yicha) va qaysi saytdan kelganingiz. Manzilingiz saqlanmaydi; tashrifchi faqat bir kun ichida, sizga bog'lab bo'lmaydigan kod orqali taniladi. Brauzeringiz kuzatmaslikni so'rasa, tashrifingiz sanalmaydi. Cloudflare Web Analytics ham cookie'siz ochiq sahifalarimizga tashriflarni sanaydi; rejangiz va kabinetingiz sahifalari unga yuborilmaydi.",
+        ),
+        l(
+          "Only if you agree, through the notice at the bottom of the page, we also use Google Analytics, which counts visits and where they came from, and Microsoft Clarity, which records how pages are used so we can find what is confusing. Both set cookies. Google Analytics receives only the page address, without your case number. Clarity is never loaded on your plan, account or coordinator pages, so your health information is never recorded. If you decline, neither is loaded. To change your choice, clear this site's data in your browser.",
+          "Только с вашего согласия, данного через уведомление внизу страницы, мы также используем Google Analytics (считает посещения и откуда они пришли) и Microsoft Clarity (записывает, как используются страницы, чтобы мы видели, что непонятно). Оба сервиса ставят cookie. Google Analytics получает только адрес страницы, без номера вашего обращения. Clarity никогда не загружается на страницах вашего плана, личного кабинета и координатора, поэтому ваши медицинские сведения не записываются. Если вы откажетесь, ни один из них не загружается. Чтобы изменить выбор, очистите данные этого сайта в браузере.",
+          "Faqat roziligingiz bilan, sahifa pastidagi xabarnoma orqali, Google Analytics (tashriflar sonini va ular qayerdan kelganini hisoblaydi) va Microsoft Clarity'dan (nima tushunarsiz ekanini ko'rish uchun sahifalardan qanday foydalanilishini yozib oladi) ham foydalanamiz. Ikkalasi ham cookie o'rnatadi. Google Analytics faqat sahifa manzilini oladi, murojaatingiz raqamisiz. Clarity rejangiz, shaxsiy kabinetingiz va koordinator sahifalarida hech qachon yuklanmaydi, shuning uchun tibbiy ma'lumotlaringiz yozib olinmaydi. Rad etsangiz, ikkalasi ham yuklanmaydi. Tanlovingizni o'zgartirish uchun brauzerda ushbu sayt ma'lumotlarini tozalang.",
         ),
       ],
     },

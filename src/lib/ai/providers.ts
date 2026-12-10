@@ -215,6 +215,8 @@ type GeminiOptions = {
   attempts?: number;
   /** Per-attempt limit, passed to the request. */
   timeoutMs?: number;
+  /** Total time across every model tried, so a patient's wait has an upper bound. */
+  budgetMs?: number;
 };
 
 /**
@@ -228,16 +230,27 @@ export async function withGeminiModel<T>(
   const opts: GeminiOptions = typeof options === "string" ? { preferred: options } : options;
   const tier = opts.tier ?? "plan";
   const timeoutMs = opts.timeoutMs ?? (tier === "chat" ? 9000 : 90_000);
-  const attempts = opts.attempts ?? (tier === "chat" ? 2 : 4);
+  // A plan is worth more tries than a chat reply: the newest models are the ones
+  // Google most often calls overloaded, and the plan list starts with them.
+  const attempts = opts.attempts ?? (tier === "chat" ? 2 : 6);
+  const budgetMs = opts.budgetMs ?? (tier === "chat" ? timeoutMs * attempts : 150_000);
   const now = Date.now();
+  const deadline = now + budgetMs;
   const all = await geminiModels(tier, opts.preferred);
   const pinned = opts.preferred?.trim() || (tier === "chat" ? process.env.GEMINI_CHAT_MODEL?.trim() : process.env.GEMINI_MODEL?.trim()) || null;
-  const candidates = pickCandidates(all, { pinned, busyUntil, now, attempts });
+  // Every model is a candidate; only a model that was actually tried counts as an
+  // attempt. A retired model name (Google answers 404 at once) used to use up the
+  // only attempt a report reading had, so nothing was ever read.
+  const candidates = pickCandidates(all, { pinned, busyUntil, now, attempts: all.length + 1 });
 
   let lastError: unknown = new Error("No Gemini model available.");
+  let tried = 0;
   for (const model of candidates) {
+    if (tried >= attempts) break;
+    const remaining = deadline - Date.now();
+    if (remaining < 3000) break;
     try {
-      const result = await run(model, timeoutMs);
+      const result = await run(model, Math.min(timeoutMs, remaining));
       busyUntil.delete(model);
       noteSuccess("gemini", model);
       return result;
@@ -245,6 +258,7 @@ export async function withGeminiModel<T>(
       lastError = error;
       noteError("gemini", model, error);
       if (isModelBusy(error)) {
+        tried += 1;
         busyUntil.set(model, Date.now() + BUSY_REST);
         console.error(`[shifain] Gemini model ${model} is busy or slow, trying the next one`);
         continue;

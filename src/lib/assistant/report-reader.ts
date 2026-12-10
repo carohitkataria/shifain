@@ -121,7 +121,7 @@ export async function readReport(input: ReadInput): Promise<ReportReading | null
   if (!canReadReport(input.file.mimeType)) return null;
   if (available("gemini")) {
     try {
-      const reading = await withGeminiModel((model) => readWithGemini(model, input, READ_TIMEOUT_MS), { tier: "chat", timeoutMs: READ_TIMEOUT_MS, attempts: 1 });
+      const reading = await withGeminiModel((model) => readWithGemini(model, input, READ_TIMEOUT_MS), { tier: "chat", timeoutMs: READ_TIMEOUT_MS, attempts: 2, budgetMs: 30_000 });
       if (reading) return reading;
     } catch (error) {
       console.error("[shifain] Gemini could not read the report:", error);
