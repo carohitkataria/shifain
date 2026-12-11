@@ -41,6 +41,7 @@ import {
   type ProfileStep,
 } from "./profile";
 import { notTheSameAgain } from "./repeat-rules";
+import { OFF_TOPIC_REPLY, isOffTopic } from "./topic-rules";
 
 /** What the chat shows (and speaks) after one patient message. */
 export type TurnReply = {
@@ -275,6 +276,11 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
   const instant = instantAnswer(text, config.entries, lang);
   if (instant) {
     return done({ reply: instant.text, state: intake.complete ? "complete" : intake.state, caseReference: intake.caseReference, via: "instant" });
+  }
+
+  // Medical questions only: a clear non-medical request gets a polite no, without asking any AI.
+  if (isOffTopic(text)) {
+    return done({ reply: OFF_TOPIC_REPLY[lang], state: intake.complete ? "complete" : intake.state, caseReference: intake.caseReference, via: "off_topic" });
   }
 
   // 5. Conversation.

@@ -77,15 +77,20 @@ export function noteError(provider: Provider, model: string | null, error: unkno
 
 export function providerHealth() {
   const now = Date.now();
-  const chatPinned = process.env.GEMINI_CHAT_MODEL?.trim() || null;
+  const chatPinned = usablePin(process.env.GEMINI_CHAT_MODEL);
   const chatOrder = geminiModelCache ? orderFor(geminiModelCache.models, "chat") : [];
   return {
     gemini: {
       configured: Boolean(process.env.GEMINI_API_KEY),
       pausedUntil: pausedUntil.gemini > now ? new Date(pausedUntil.gemini).toISOString() : null,
       models: geminiModelCache?.models ?? [],
-      /** GEMINI_CHAT_MODEL: always tried first for chat. */
+      /** GEMINI_CHAT_MODEL: always tried first for chat (null when unset or retired). */
       chatPinned,
+      /** A pin set to a retired model, which is being ignored: remove it from the settings. */
+      retiredPin: [process.env.GEMINI_CHAT_MODEL, process.env.GEMINI_MODEL, process.env.GEMINI_PLAN_MODEL]
+        .map((pin) => pin?.trim())
+        .find((pin): pin is string => Boolean(pin) && isRetiredGeminiModel(pin!)) ?? null,
+      retired: RETIRED_GEMINI_MODELS,
       chatOrder: chatPinned ? [chatPinned, ...chatOrder.filter((model) => model !== chatPinned)] : chatOrder,
       busy: [...busyUntil.entries()].filter(([, until]) => until > now).map(([model]) => model),
       ...health.gemini,
@@ -113,6 +118,45 @@ export function providerHealth() {
  * Brand-new and preview models are skipped while stable ones exist: they are
  * the ones Google most often reports as overloaded.
  */
+/**
+ * DO NOT USE these Gemini models. Google has retired them: a request to one
+ * answers 404 straight away, so a patient's chat or plan used to fail on it
+ * (gemini-2.5-flash was pinned in GEMINI_CHAT_MODEL until December 2026).
+ * Every Gemini model before the 3 family is treated as retired too. A pin in
+ * GEMINI_CHAT_MODEL, GEMINI_MODEL or GEMINI_PLAN_MODEL that names one is
+ * ignored (with a warning in the log), and they are never taken from Google's
+ * model list. Add a name here when Google retires another one.
+ */
+export const RETIRED_GEMINI_MODELS: readonly string[] = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash", "gemini-1.5-pro"];
+
+export function isRetiredGeminiModel(name: string): boolean {
+  const model = name.trim().replace(/^models\//, "").toLowerCase();
+  if (RETIRED_GEMINI_MODELS.some((retired) => model === retired || model.startsWith(`${retired}-`))) return true;
+  const major = /^gemini-(\d+(?:\.\d+)?)/.exec(model)?.[1];
+  return major !== undefined && Number(major) < 3;
+}
+
+/** A model Google answered 404 for while this server runs: not tried again, even when pinned. */
+const missingModels = new Set<string>();
+const warnedPins = new Set<string>();
+
+/** The pin to use, or null when it names a retired or missing model. */
+export function usablePin(pin: string | null | undefined): string | null {
+  const model = pin?.trim();
+  if (!model) return null;
+  if (isRetiredGeminiModel(model) || missingModels.has(model)) {
+    if (!warnedPins.has(model)) {
+      warnedPins.add(model);
+      console.error(`[shifain] Gemini model ${model} is retired or no longer available; ignoring the pin and choosing a current model. Remove it from the settings.`);
+    }
+    return null;
+  }
+  return model;
+}
+
+const pinFor = (tier: GeminiTier, preferred?: string) =>
+  usablePin(preferred) ?? usablePin(tier === "chat" ? process.env.GEMINI_CHAT_MODEL : process.env.GEMINI_MODEL);
+
 export type GeminiTier = "chat" | "plan";
 
 const GEMINI_LIST_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000";
@@ -129,7 +173,7 @@ export function rankGeminiModels(models: GeminiModelInfo[]): string[] {
   const usable = models
     .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
     .map((m) => m.name.replace(/^models\//, ""))
-    .filter((name) => name.includes("flash") && !SPECIALISED.test(name));
+    .filter((name) => name.includes("flash") && !SPECIALISED.test(name) && !isRetiredGeminiModel(name));
   const stable = usable.filter((name) => !UNSTABLE.test(name));
   const pool = [...new Set(stable.length > 0 ? stable : usable)];
   return orderFor(pool, "plan").slice(0, 10);
@@ -166,8 +210,7 @@ export function pickCandidates(
 }
 
 async function geminiModels(tier: GeminiTier, preferred?: string): Promise<string[]> {
-  const pinned =
-    preferred?.trim() || (tier === "chat" ? process.env.GEMINI_CHAT_MODEL?.trim() : process.env.GEMINI_MODEL?.trim());
+  const pinned = pinFor(tier, preferred);
   if (!geminiModelCache || Date.now() - geminiModelCache.at > MODEL_LIST_TTL) {
     let models: string[] = [];
     try {
@@ -190,7 +233,7 @@ async function geminiModels(tier: GeminiTier, preferred?: string): Promise<strin
       at: models.length > 0 ? Date.now() : Date.now() - MODEL_LIST_TTL + 5 * 60 * 1000,
     };
   }
-  const list = orderFor(geminiModelCache.models, tier);
+  const list = orderFor(geminiModelCache.models.filter((m) => !missingModels.has(m)), tier);
   return pinned ? [pinned, ...list.filter((m) => m !== pinned)] : list;
 }
 
@@ -237,7 +280,7 @@ export async function withGeminiModel<T>(
   const now = Date.now();
   const deadline = now + budgetMs;
   const all = await geminiModels(tier, opts.preferred);
-  const pinned = opts.preferred?.trim() || (tier === "chat" ? process.env.GEMINI_CHAT_MODEL?.trim() : process.env.GEMINI_MODEL?.trim()) || null;
+  const pinned = pinFor(tier, opts.preferred);
   // Every model is a candidate; only a model that was actually tried counts as an
   // attempt. A retired model name (Google answers 404 at once) used to use up the
   // only attempt a report reading had, so nothing was ever read.
@@ -264,7 +307,8 @@ export async function withGeminiModel<T>(
         continue;
       }
       if (!isModelMissing(error)) throw error;
-      console.error(`[shifain] Gemini model ${model} unavailable, trying the next one`);
+      console.error(`[shifain] Gemini model ${model} unavailable (retired?), trying the next one`);
+      missingModels.add(model);
       geminiModelCache = geminiModelCache && {
         ...geminiModelCache,
         models: geminiModelCache.models.filter((m) => m !== model),
