@@ -79,7 +79,7 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
           </label>
           <div className="a-field">
             <span>{t(APP.language, locale)}</span>
-            <div className="a-seg">
+            <div className="a-seg a-seg-wrap">
               {LOCALES.map((code) => (
                 <Link key={code} href={`/${code}/portal/patient/signup`} aria-current={code === locale ? "page" : undefined}>
                   {LOCALE_META[code].label}
