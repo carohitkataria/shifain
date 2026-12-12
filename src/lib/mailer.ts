@@ -1,4 +1,5 @@
 import "server-only";
+import { opsEmailHtml } from "./ops-links";
 
 /**
  * Sending email, or honestly reporting that we cannot.
@@ -58,5 +59,6 @@ export async function notifyOps(
   lines: string[],
 ): Promise<void> {
   if (!opsEmail) return;
-  await send(opsEmail, subject, lines.join("\n")).catch(() => false);
+  // Plain text plus HTML, so the console links show as buttons in any mail app.
+  await send(opsEmail, subject, lines.join("\n"), opsEmailHtml(lines)).catch(() => false);
 }

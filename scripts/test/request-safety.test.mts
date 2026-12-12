@@ -8,6 +8,7 @@ import { clientIpFrom, isAllowedHost, publicOriginFrom } from "../../src/lib/req
 import { csvCell } from "../../src/lib/csv.ts";
 import { declaredTooLarge, sniffMediaType, trustedMediaType } from "../../src/lib/upload-guard.ts";
 import { recentHits, recordHit, slowdownMs } from "../../src/lib/rate-limit.ts";
+import { chatHandle, coordinatorRequestLines, opsEmailHtml } from "../../src/lib/ops-links.ts";
 
 const headers = (values: Record<string, string>) => ({ get: (name: string) => values[name.toLowerCase()] ?? null });
 
@@ -65,4 +66,22 @@ recordHit("test-fail", 60_000);
 assert.equal(recentHits("test-fail", 60_000), 2);
 assert.equal(recentHits("never-seen", 60_000), 0);
 
-console.log("request safety: client address, allowed hosts, CSV cells, file signatures, sign-in slowdown pass");
+// Coordinator emails link the chat and the case, never the patient's session key.
+{
+  const session = "s3cr3t-session-key-1234567890";
+  const lines = coordinatorRequestLines("https://shifain.com", session, "UZ48213");
+  const text = lines.join("\n");
+  assert.ok(!text.includes(session), "the session key is not in the email");
+  assert.ok(text.includes(`https://shifain.com/admin/messages?tab=web&chat=${chatHandle(session)}`));
+  assert.ok(text.includes("https://shifain.com/admin/cases?d=case&ref=UZ48213"));
+  assert.equal(chatHandle(session), chatHandle(session), "the code is stable");
+  assert.notEqual(chatHandle(session), chatHandle(`${session}x`));
+  const noCase = coordinatorRequestLines("https://shifain.com", session, null).join("\n");
+  assert.ok(noCase.includes("no case yet") && !noCase.includes("/admin/cases"));
+  const html = opsEmailHtml(lines);
+  assert.ok(html.includes(`href="https://shifain.com/admin/messages?tab=web&amp;chat=${chatHandle(session)}"`));
+  assert.ok(html.includes(">Open the chat</a>") && html.includes(">Open the case</a>"));
+  assert.ok(!opsEmailHtml(["<b>x</b>"]).includes("<b>x"), "text is escaped");
+}
+
+console.log("request safety: client address, allowed hosts, CSV cells, file signatures, sign-in slowdown, email links pass");

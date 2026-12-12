@@ -30,6 +30,7 @@ import { audit } from "../audit";
 import { getContent } from "../store";
 import { getSettings } from "../settings";
 import { notifyOps } from "../mailer";
+import { coordinatorRequestLines, siteBase } from "../ops-links";
 import type { Locale } from "../i18n";
 import {
   markHumanRequested,
@@ -250,11 +251,11 @@ export async function runCommand(ctx: Ctx, command: ParsedCommand): Promise<Comm
       await markHumanRequested(ctx.sessionId);
       const settings = await getSettings();
       // The console's test chat never pages a real coordinator.
-      if (!ctx.sessionId.startsWith("admin-test-")) await notifyOps(settings.opsEmail, "A patient asked for a coordinator", [
-        "Someone in the website chat asked to talk to a person.",
-        ctx.intake.caseReference ? `Their case: ${ctx.intake.caseReference}` : "They have no case yet.",
-        "Nothing clinical is in this email.",
-      ]).catch(() => undefined);
+      if (!ctx.sessionId.startsWith("admin-test-")) await notifyOps(
+        settings.opsEmail,
+        "A patient asked for a coordinator",
+        coordinatorRequestLines(siteBase(), ctx.sessionId, ctx.intake.caseReference),
+      ).catch(() => undefined);
       const links = await contactLinks(lang);
       return { reply: line(links.length ? "human" : "humanNoContact"), links };
     }
