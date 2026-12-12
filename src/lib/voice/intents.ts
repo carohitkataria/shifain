@@ -274,6 +274,12 @@ export function readCity(text: string, cities: string[]): string | undefined {
 type Rule = { name: CommandName; test: (value: string, raw: string) => boolean };
 
 const has = (pattern: RegExp) => (value: string) => pattern.test(value);
+
+/** A question about time: how long, how many days, how much time. */
+const ASKS_HOW_LONG =
+  /\bhow (much|many|long)\b.{0,20}\b(time|days?|weeks?|months?|hours?|nights?|long)\b|\bhow long\b|\b(duration|recovery time)\b|сколько (времени|дней|недель|месяцев|час\S*|длится|занимает)|как долго|qancha (vaqt|kun|hafta|oy|soat|davom)|necha (kun|hafta|oy|soat)/;
+/** Words that ask about money for sure, so "how long and what does it cost" is still a price question. */
+const PRICE_WORD = /\b(cost|costs|price|prices|pricing|fees?|charges?|expensive|cheap|budget|dollars?|usd|rupees?)\b|\$|стоит|стоимость|цен[аыу]|расценк|почем|turadi|narx|qiymat|pul/;
 const short = (pattern: RegExp, maxWords = 6) => (value: string) => wordCount(value) <= maxWords && pattern.test(value);
 
 /** Phrases that mean "show me / take me to / find". */
@@ -372,7 +378,11 @@ const RULES: Rule[] = [
   },
   {
     name: "cost",
-    test: has(/\b(how much|cost|costs|price|prices|pricing|fees?|charges?|expensive|cheap|budget)\b|сколько стоит|стоимость|цен[аыу]|расценк|почем|qancha turadi|narx|qiymat|qancha pul/),
+    // "How much time does a knee replacement take?" asks how long, not the price: a bare
+    // "how much" next to a time word goes to the assistant, unless a price word is there too.
+    test: (value) =>
+      /\b(how much|cost|costs|price|prices|pricing|fees?|charges?|expensive|cheap|budget)\b|сколько стоит|стоимость|цен[аыу]|расценк|почем|qancha turadi|narx|qiymat|qancha pul/.test(value) &&
+      !(ASKS_HOW_LONG.test(value) && !PRICE_WORD.test(value)),
   },
   { name: "hospitals", test: (value) => /hospitals?|clinics?|больниц|клиник|госпитал|shifoxona|kasalxona|klinika/.test(value) && SHOW.test(value) && !PLACE.test(value) },
   { name: "doctors", test: (value) => /doctors?|surgeons?|specialists?|врач|доктор|хирург|специалист|shifokor|doktor|vrach|jarroh/.test(value) && SHOW.test(value) && !PLACE.test(value) },

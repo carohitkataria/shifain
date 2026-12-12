@@ -122,7 +122,7 @@ export default async function SettingsPage(props: AppProps) {
 
       <section className="a-sec">
         <SecHead icon="globe" title={t(APP.language, locale)} />
-        <div className="a-seg">
+        <div className="a-seg a-seg-wrap">
           {LOCALES.map((code) => (
             <Link key={code} href={`/${code}/portal/patient/settings${record && portal.cases.length > 1 ? `?case=${record._id}` : ""}`} aria-current={code === locale ? "page" : undefined}>
               {LOCALE_META[code].label}
