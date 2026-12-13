@@ -12,6 +12,7 @@ import { FloatingTools } from "@/components/FloatingTools";
 import { PageTranslator } from "@/components/PageTranslator";
 import { VisitTracker } from "@/components/VisitTracker";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
+import { SiteTracking } from "@/components/SiteTracking";
 
 /**
  * Published edits refresh these pages at once (the editor revalidates them);
@@ -83,6 +84,7 @@ export default async function SiteLayout({
         <FloatingTools whatsapp={contact.whatsapp || null} phone={contact.phone || null} />
         <VisitTracker />
         <CloudflareAnalytics token={process.env.CF_WEB_ANALYTICS_TOKEN?.trim() || null} />
+        <SiteTracking locale={locale} />
         {translated ? <PageTranslator locale={locale} /> : null}
       </body>
     </html>

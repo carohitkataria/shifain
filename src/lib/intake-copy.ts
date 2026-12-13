@@ -19,6 +19,8 @@ export const INTAKE_COPY = {
     "Mamlakat kodi avtomatik qo'yiladi — sizniki boshqacha bo'lsa, o'zgartiring.",
   ),
   emailLabel: l("Email (optional)", "Эл. почта (необязательно)", "Pochta (ixtiyoriy)"),
+  /** When the patient chose to be reached by email, the address is no longer optional. */
+  emailLabelRequired: l("Email", "Эл. почта", "Pochta"),
   emailPlaceholder: l("you@example.com", "you@example.com", "you@example.com"),
   emailHint: l(
     "Leave it and you can sign in later to follow your plan. We do not send marketing.",
@@ -169,6 +171,7 @@ export const WIZARD_COPY = {
     "Siz bilan bog'lanish mumkin bo'lgan raqamni kiriting.",
   ),
   emailError: l("That email address does not look right.", "Адрес почты выглядит неверно.", "Pochta manzili noto'g'ri ko'rinadi."),
+  emailMissing: l("Add your email address, or choose another way for us to reach you.", "Укажите адрес почты или выберите другой способ связи.", "Pochta manzilingizni kiriting yoki boshqa aloqa usulini tanlang."),
   consent: l(
     "I agree that Shifain may keep my details and the health information I send, to plan my treatment and share it with the hospital I choose.",
     "Я согласен(на), чтобы Shifain хранил мои данные и присланные медицинские сведения, чтобы спланировать лечение и передать их выбранной клинике.",

@@ -51,17 +51,27 @@ assert.equal(listensOnServer({ ...base, canRecord: false, languages: ["uz"] }), 
 
 // D3. A pinned chat model goes first, even while resting, and shows as pinned.
 const now = Date.now();
-const busy = new Map([["gemini-2.5-flash", now + 60_000]]);
-assert.deepEqual(pickCandidates(["gemini-2.5-flash", "gemini-flash-lite-latest", "b"], { pinned: "gemini-2.5-flash", busyUntil: busy, now, attempts: 2 }), [
-  "gemini-2.5-flash",
+const busy = new Map([["gemini-3.5-flash", now + 60_000]]);
+assert.deepEqual(pickCandidates(["gemini-3.5-flash", "gemini-flash-lite-latest", "b"], { pinned: "gemini-3.5-flash", busyUntil: busy, now, attempts: 2 }), [
+  "gemini-3.5-flash",
   "gemini-flash-lite-latest",
 ]);
 assert.deepEqual(pickCandidates(["a", "b"], { pinned: null, busyUntil: new Map([["a", now + 1]]), now, attempts: 2 }), ["b"]);
 assert.deepEqual(pickCandidates(["a"], { pinned: null, busyUntil: new Map([["a", now + 1]]), now, attempts: 2 }), ["a"], "all resting: try anyway");
-process.env.GEMINI_CHAT_MODEL = "gemini-2.5-flash";
+process.env.GEMINI_CHAT_MODEL = "gemini-3.5-flash";
 const health = providerHealth();
-assert.equal(health.gemini.chatPinned, "gemini-2.5-flash", "the health panel shows the pinned model");
-assert.equal(health.gemini.chatOrder[0], "gemini-2.5-flash");
+assert.equal(health.gemini.chatPinned, "gemini-3.5-flash", "the health panel shows the pinned model");
+assert.equal(health.gemini.chatOrder[0], "gemini-3.5-flash");
+assert.equal(health.gemini.retiredPin, null);
+// A pin naming a retired model (gemini-2.5-flash answers 404) is ignored and flagged.
+process.env.GEMINI_CHAT_MODEL = "gemini-2.5-flash";
+const errors = console.error;
+console.error = () => {};
+const retired = providerHealth();
+console.error = errors;
+assert.equal(retired.gemini.chatPinned, null, "a retired pin is not used");
+assert.equal(retired.gemini.retiredPin, "gemini-2.5-flash", "the health panel warns about it");
+assert.ok(!retired.gemini.chatOrder.includes("gemini-2.5-flash"));
 delete process.env.GEMINI_CHAT_MODEL;
 assert.equal(providerHealth().gemini.chatPinned, null);
 

@@ -2,6 +2,7 @@ import "server-only";
 import { readOr } from "./db";
 import { getSettings } from "./settings";
 import { notifyOps } from "./mailer";
+import { siteBase } from "./ops-links";
 import { notifyPartner } from "./telegram-notify";
 import type { PartnerUser } from "./partner-auth";
 
@@ -15,9 +16,9 @@ export const REPLY_TARGET_HOURS = 24;
  * clinical goes in the message: the reference, the reason, and where to open it.
  */
 export async function alertTeam(reference: string, reason: string): Promise<void> {
-  const base = (process.env.BASE_URL || "https://shifain.com").replace(/\/$/, "");
+  const base = siteBase();
   const link = `${base}/admin/cases?d=case&ref=${encodeURIComponent(reference)}`;
-  const lines = [`Case ${reference} needs a coordinator.`, reason, `Please reply to the patient within ${REPLY_TARGET_HOURS} hours.`, "", link];
+  const lines = [`Case ${reference} needs a coordinator.`, reason, `Please reply to the patient within ${REPLY_TARGET_HOURS} hours.`, "", `Open the case: ${link}`];
   const text = `⚠️ <b>Case ${reference} needs a coordinator</b>\n${reason}\nReply to the patient within ${REPLY_TARGET_HOURS} hours.\n<a href="${link}">Open the case</a>`;
   await alertTeamPlain(`Action needed: case ${reference}`, lines, text);
 }

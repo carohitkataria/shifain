@@ -568,7 +568,6 @@ export const APP = {
     family: l("Call family", "Семья", "Oila"),
   },
   // auth
-  appTagline: l("Your treatment, in one place", "Ваше лечение — в одном месте", "Davolanishingiz — bir joyda"),
   signIn: l("Sign in", "Войти", "Kirish"),
   createAccount: l("Create account", "Создать аккаунт", "Akkaunt yaratish"),
   byEmail: l("Email", "Почта", "Pochta"),
@@ -586,9 +585,6 @@ export const APP = {
   mobile: l("Mobile number", "Номер телефона", "Telefon raqami"),
   reachMeSignup: l("Reach me on", "Связь со мной", "Men bilan aloqa"),
   tapToChange: l("tap to change", "можно изменить", "o'zgartirish mumkin"),
-  channelHintPick: l("Choose your country — we pre-select the app most people there use.", "Выберите страну — мы предложим мессенджер, которым там пользуются чаще всего.", "Mamlakatni tanlang — u yerda ko'p ishlatiladigan ilovani tanlab beramiz."),
-  channelHintTelegram: l("Telegram is what most people in your country use — selected for you. Change anytime.", "В вашей стране чаще пользуются Telegram — мы выбрали его. Можно изменить.", "Mamlakatingizda ko'pincha Telegram ishlatiladi — tanlab qo'ydik. Istalgan vaqtda o'zgartiring."),
-  channelHintWhatsapp: l("WhatsApp is what most people in your country use — selected for you. Change anytime.", "В вашей стране чаще пользуются WhatsApp — мы выбрали его. Можно изменить.", "Mamlakatingizda ko'pincha WhatsApp ishlatiladi — tanlab qo'ydik. Istalgan vaqtda o'zgartiring."),
   agree: l("I agree to Shifain keeping my details to plan my care.", "Я согласен(на), чтобы Shifain хранил мои данные для планирования лечения.", "Shifain davolanishimni rejalashtirish uchun ma'lumotlarimni saqlashiga roziman."),
   verifiedByCode: l("Verified by a one-time code", "Подтверждение одноразовым кодом", "Bir martalik kod bilan tasdiqlanadi"),
   phoneSignIn: l("Phone number you gave us", "Телефон, который вы указали", "Bergan telefon raqamingiz"),

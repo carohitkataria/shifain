@@ -40,6 +40,8 @@ import {
   thanksFor,
   type ProfileStep,
 } from "./profile";
+import { notTheSameAgain } from "./repeat-rules";
+import { OFF_TOPIC_REPLY, isOffTopic } from "./topic-rules";
 
 /** What the chat shows (and speaks) after one patient message. */
 export type TurnReply = {
@@ -182,7 +184,10 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
 
   /** The AI chose to pass this message to a coordinator: listed for the team as unanswered. */
   let handedOver = false;
+  const previous = [...history].reverse().find((message) => message.role === "assistant")?.content ?? null;
   const done = async (reply: TurnReply): Promise<TurnReply> => {
+    // Never the identical message twice in a row (repeat-rules.ts).
+    if (reply.reply && reply.via !== "handoff") reply = { ...reply, reply: notTheSameAgain(reply.reply, previous, lang) };
     if (reply.reply) await pushWebIntakeMessage(sessionId, "assistant", reply.reply);
     if (!input.dryRun) {
       await countAnswer(reply.via);
@@ -271,6 +276,11 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
   const instant = instantAnswer(text, config.entries, lang);
   if (instant) {
     return done({ reply: instant.text, state: intake.complete ? "complete" : intake.state, caseReference: intake.caseReference, via: "instant" });
+  }
+
+  // Medical questions only: a clear non-medical request gets a polite no, without asking any AI.
+  if (isOffTopic(text)) {
+    return done({ reply: OFF_TOPIC_REPLY[lang], state: intake.complete ? "complete" : intake.state, caseReference: intake.caseReference, via: "off_topic" });
   }
 
   // 5. Conversation.

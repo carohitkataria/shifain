@@ -129,6 +129,10 @@ const RESEND_AFTER_MS = 60 * 1000;
 export type SignUpDetails = {
   firstName: string;
   lastName: string;
+  /** Street address, main city and PIN / postal code; required at sign-up (December 2026 on). */
+  address?: string;
+  city?: string;
+  postalCode?: string;
   country: string;
   dial: string;
   phone: string;
@@ -136,7 +140,7 @@ export type SignUpDetails = {
   /** How they want to be reached, chosen at sign-up (Telegram or WhatsApp suggested by country). */
   channels?: import("./journey-rules").ContactChannel[];
   mainChannel?: import("./journey-rules").ContactChannel;
-  /** Optional; the translator speaks the patient's words in a voice of this gender. */
+  /** Female or male; none when they prefer not to say. The translator speaks in a voice of this gender. */
   gender?: "male" | "female";
 };
 

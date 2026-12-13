@@ -8,7 +8,7 @@ import { maskContacts, worthListing, type UnansweredReason } from "./unanswered-
  * AI for. Shown under AI assistant in the console, so the team can see what
  * costs credits and turn frequent questions into free instant answers.
  */
-export type AnswerPath = "command" | "instant" | "profile" | "greeting" | "ai" | "scripted" | "handoff";
+export type AnswerPath = "command" | "instant" | "profile" | "greeting" | "ai" | "scripted" | "handoff" | "off_topic";
 
 type DayStats = { _id: string } & Partial<Record<AnswerPath, number>>;
 
@@ -72,7 +72,7 @@ export async function recentStats(days = 7): Promise<{ total: number; byPath: Re
   const rows = await readOr<DayStats[]>([], (db) =>
     db.collection<DayStats>("assistant_stats").find({ _id: { $gte: since } }).toArray(),
   );
-  const byPath: Record<AnswerPath, number> = { command: 0, instant: 0, profile: 0, greeting: 0, ai: 0, scripted: 0, handoff: 0 };
+  const byPath: Record<AnswerPath, number> = { command: 0, instant: 0, profile: 0, greeting: 0, ai: 0, scripted: 0, handoff: 0, off_topic: 0 };
   for (const row of rows) {
     for (const key of Object.keys(byPath) as AnswerPath[]) byPath[key] += row[key] ?? 0;
   }

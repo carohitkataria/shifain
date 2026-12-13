@@ -29,7 +29,7 @@ export function nextProfileStep(fields: ProfileFields): ProfileStep | null {
 }
 
 const NAME_PREFIX =
-  /^(my name is|my name's|name is|i am|i'm|this is|it's|call me|меня зовут|моё имя|мое имя|я|mening ismim|ismim|men)\s+/i;
+  /^(my name is|my name's|name is|i am|i'm|this is|it's|call me|меня зовут|моё имя|мое имя|я|mening ismim|ismim|men|менинг исмим|исмим|мен)\s+/iu;
 
 /** Replies that are not names, however name-shaped: "yes", "hello", "I don't know". */
 const NOT_A_NAME =

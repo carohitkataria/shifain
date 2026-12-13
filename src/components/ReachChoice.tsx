@@ -13,7 +13,16 @@ const OPTIONS: ContactChannel[] = ["telegram", "whatsapp", "call", "email"];
  * (posted as "channel"). Telegram or WhatsApp is suggested from the country,
  * as at sign-up, until the patient picks for themselves.
  */
-export function ReachChoice({ locale, countryCode }: { locale: Locale; countryCode: string | null }) {
+export function ReachChoice({
+  locale,
+  countryCode,
+  onChannel,
+}: {
+  locale: Locale;
+  countryCode: string | null;
+  /** Told the channel in effect, so the form can mark the email field required for "email". */
+  onChannel?: (channel: ContactChannel) => void;
+}) {
   const suggested = suggestedMessenger(countryCode);
   const [picked, setPicked] = useState<ContactChannel | null>(null);
   const [touched, setTouched] = useState(false);
@@ -21,6 +30,9 @@ export function ReachChoice({ locale, countryCode }: { locale: Locale; countryCo
     if (!touched) setPicked(suggested);
   }, [suggested, touched]);
   const value = picked ?? suggested;
+  useEffect(() => {
+    onChannel?.(value);
+  }, [value, onChannel]);
 
   return (
     <fieldset>

@@ -8,6 +8,7 @@ import { recentConversations, listMessages, type CrmMessage } from "@/lib/crm-me
 import { findWebIntake, listWebChats, type WebChatSummary } from "@/lib/web-intake";
 import { MessageInbox } from "@/components/admin/MessageInbox";
 import { WebChatInbox } from "@/components/admin/WebChatInbox";
+import { chatHandle } from "@/lib/ops-links";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,8 @@ export default async function MessagesPage({
   );
 
   if (web) {
-    const selected = chat ? (webChats.find((item) => item.id === chat) ?? null) : null;
+    // An email links a chat by its short code (ops-links.ts), never by the patient's session key.
+    const selected = chat ? (webChats.find((item) => item.id === chat || chatHandle(item.id) === chat) ?? null) : null;
     const intake = selected ? await readOr(null, () => findWebIntake(selected.id)) : null;
     return (
       <AdminShell title="Messages" subtitle="Conversations across all channels" fullWidth>

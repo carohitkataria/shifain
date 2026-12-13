@@ -27,6 +27,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { CHANNELS, type ContactChannel } from "@/lib/journey-rules";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { clientIpFrom } from "@/lib/request-meta";
+import { clearPendingContact, setPendingContact } from "@/lib/pending-signin";
 
 /** One sign-in attempt, for the admin sign-in log. */
 const logSignIn = async (method: AuditMethod, ok: boolean, reference: string | null = null) =>
@@ -109,8 +110,10 @@ export async function patientLogoutEverywhereAction(formData: FormData) {
 }
 
 /** Where the code step lives, and what it says, after a code was asked for. */
-function afterCode(page: string, email: string, result: CodeRequest): string {
-  const params = new URLSearchParams({ email });
+async function afterCode(page: string, email: string, result: CodeRequest): Promise<string> {
+  // The address waits in a short-lived cookie, not the URL (see pending-signin.ts).
+  await setPendingContact({ email });
+  const params = new URLSearchParams();
   if (result.status === "mail-failed") {
     params.set("error", "mail");
     return `${page}?${params.toString()}`;
@@ -135,7 +138,7 @@ export async function requestEmailCodeAction(formData: FormData) {
     console.error("[shifain] could not issue a sign-in code", error);
     return { status: "mail-failed" };
   });
-  redirect(`${afterCode(page, email, result)}${resetting(formData) ? "&then=password" : ""}`);
+  redirect(`${await afterCode(page, email, result)}${resetting(formData) ? "&then=password" : ""}`);
 }
 
 /** Sign-up: basic details now, the account once the emailed code comes back. A case can follow any time. */
@@ -143,13 +146,20 @@ export async function signUpAction(formData: FormData) {
   const locale = localeOf(formData);
   const page = `/${locale}/portal/patient/signup`;
   const email = field(formData, "email", 200).toLowerCase();
+  // The preferred language picked on the form; the account, the code email and the portal use it.
+  const language = String(formData.get("language") ?? "");
+  const preferred: Locale = isLocale(language) ? language : locale;
+  const dialDigits = field(formData, "dial", 8).replace(/\D/g, "");
   const details: SignUpDetails = {
     firstName: field(formData, "firstName", 80),
     lastName: field(formData, "lastName", 80),
+    address: field(formData, "address", 200),
+    city: field(formData, "city", 80),
+    postalCode: field(formData, "postalCode", 12).toUpperCase(),
     country: field(formData, "country", 80),
-    dial: field(formData, "dial", 8).replace(/[^\d+]/g, ""),
+    dial: dialDigits ? `+${dialDigits}` : "",
     phone: field(formData, "phone", 30).replace(/[^\d\s()-]/g, "").trim(),
-    locale,
+    locale: preferred,
   };
   const channels = [...new Set(formData.getAll("channels").map(String))].filter((value): value is ContactChannel => (CHANNELS as readonly string[]).includes(value));
   if (channels.length) {
@@ -157,11 +167,22 @@ export async function signUpAction(formData: FormData) {
     const main = String(formData.get("main") ?? "");
     details.mainChannel = channels.includes(main as ContactChannel) ? (main as ContactChannel) : channels[0];
   }
+  // Required: female, male, or "prefer not to say" (stored as no gender).
   const gender = String(formData.get("gender") ?? "");
   if (gender === "male" || gender === "female") details.gender = gender;
   const known = details.country === "Other" || COUNTRIES.some((country) => country.name === details.country);
   const agreed = formData.get("agree") === "yes";
-  if (!details.firstName || !known || details.phone.replace(/\D/g, "").length < 5 || !EMAIL.test(email) || !agreed) {
+  const address = Boolean(details.address && details.city && /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(details.postalCode ?? ""));
+  if (
+    !details.firstName ||
+    !["male", "female", "unspecified"].includes(gender) ||
+    !address ||
+    !known ||
+    !details.dial ||
+    details.phone.replace(/\D/g, "").length < 5 ||
+    !EMAIL.test(email) ||
+    !agreed
+  ) {
     redirect(`${page}?error=details`);
   }
 
@@ -169,7 +190,8 @@ export async function signUpAction(formData: FormData) {
     console.error("[shifain] could not issue a sign-up code", error);
     return { status: "mail-failed" };
   });
-  redirect(afterCode(page, email, result));
+  // The code step, and the portal after it, open in the preferred language.
+  redirect(await afterCode(`/${preferred}/portal/patient/signup`, email, result));
 }
 
 export async function verifyEmailCodeAction(formData: FormData) {
@@ -184,9 +206,11 @@ export async function verifyEmailCodeAction(formData: FormData) {
   });
   await logSignIn("email-code", Boolean(verified));
   if (!verified) {
-    redirect(`${page}?sent=1&email=${encodeURIComponent(email)}&error=code${resetting(formData) ? "&then=password" : ""}`);
+    await setPendingContact({ email });
+    redirect(`${page}?sent=1&error=code${resetting(formData) ? "&then=password" : ""}`);
   }
 
+  await clearPendingContact();
   await startPatientEmailSession(verified);
   if (resetting(formData)) redirect(SET_PASSWORD(locale));
   redirect(`/${locale}/portal/patient${formData.get("from") === "signup" ? "?welcome=1" : ""}`);
@@ -248,8 +272,9 @@ export async function requestPhoneCodeAction(formData: FormData) {
     return { status: "failed" };
   });
   if (result.status === "invalid") redirect(`${page}?otp=whatsapp&error=phone${then}`);
-  if (result.status === "failed") redirect(`${page}?otp=whatsapp&error=whatsapp&phone=${encodeURIComponent(phone)}${then}`);
-  const params = new URLSearchParams({ otp: "whatsapp", phone, sent: "1" });
+  await setPendingContact({ phone });
+  if (result.status === "failed") redirect(`${page}?otp=whatsapp&error=whatsapp${then}`);
+  const params = new URLSearchParams({ otp: "whatsapp", sent: "1" });
   if (result.status === "dev") params.set("dev", result.code);
   redirect(`${page}?${params.toString()}${then}`);
 }
@@ -265,8 +290,10 @@ export async function verifyPhoneCodeAction(formData: FormData) {
   });
   await logSignIn("phone-code", Boolean(verified));
   if (!verified) {
-    redirect(`/${locale}/portal/patient/login?otp=whatsapp&sent=1&phone=${encodeURIComponent(phone)}&error=code${resetting(formData) ? "&then=password" : ""}`);
+    await setPendingContact({ phone });
+    redirect(`/${locale}/portal/patient/login?otp=whatsapp&sent=1&error=code${resetting(formData) ? "&then=password" : ""}`);
   }
+  await clearPendingContact();
   const account = await accountForPhone(verified).catch(() => null);
   if (account) await startPatientEmailSession(account.email);
   else await startPatientSession(verified);

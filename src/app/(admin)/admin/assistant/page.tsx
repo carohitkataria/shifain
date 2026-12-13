@@ -26,6 +26,7 @@ const PATH_LABEL: Record<AnswerPath, { label: string; bar: string }> = {
   greeting: { label: "Welcomes", bar: "bg-sky-400" },
   handoff: { label: "Coordinator", bar: "bg-saffron" },
   scripted: { label: "No AI reachable", bar: "bg-red-400" },
+  off_topic: { label: "Non-medical, declined", bar: "bg-slate-400" },
   ai: { label: "AI", bar: "bg-brand" },
 };
 
@@ -205,6 +206,11 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
                       Chat model <b className="text-ink">{item.chatPinned}</b>
                       <span className="rounded-full bg-leaf/10 px-2 py-0.5 text-[11px] font-bold text-leaf">Pinned</span>
                       <span className="text-xs text-ink-muted">GEMINI_CHAT_MODEL — always tried first</span>
+                    </p>
+                  ) : null}
+                  {"retiredPin" in item && item.retiredPin ? (
+                    <p className="mt-1 text-red-700">
+                      The settings pin <b>{item.retiredPin}</b>, which Google has retired. It is ignored and a current model answers instead; remove it from the settings.
                     </p>
                   ) : null}
                   {"chatOrder" in item && item.chatOrder.length ? (

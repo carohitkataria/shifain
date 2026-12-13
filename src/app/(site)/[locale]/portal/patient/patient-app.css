@@ -602,6 +602,16 @@
   background: var(--primary);
   color: #fff;
 }
+/* A long list of choices (the 13 languages) wraps onto rows instead of pushing the page sideways on a phone. */
+.a-seg.a-seg-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 2px;
+}
+.a-seg.a-seg-wrap > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 /* Tabs across the top of a screen; they scroll sideways rather than squeeze on a phone. */
 .a-tabs {
   display: flex;

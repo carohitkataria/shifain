@@ -223,8 +223,11 @@ async function planWithGemini(
   }
 }
 
+/** Claude is the second try, after Gemini's own budget; together they stay inside PLANNING_TIMEOUT_MS. */
+const CLAUDE_PLAN_TIMEOUT_MS = 120_000;
+
 async function planWithClaude(input: PlanInput, usable: PlanReport[], grounding: Grounding): Promise<unknown> {
-  const client = new Anthropic();
+  const client = new Anthropic({ timeout: CLAUDE_PLAN_TIMEOUT_MS, maxRetries: 0 });
   const content: Anthropic.ContentBlockParam[] = [
     ...reportBlocks(usable),
     { type: "text", text: patientPrompt(input, usable) },

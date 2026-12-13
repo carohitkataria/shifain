@@ -10,6 +10,7 @@ import { ReachChoice } from "./ReachChoice";
 import type { L } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
 import { Honeypot } from "@/components/Honeypot";
+import { trackEvent } from "@/components/SiteTracking";
 
 type Route = "reports" | "description" | "questions";
 type Errors = Partial<Record<"need" | "other" | "condition" | "firstName" | "country" | "phone" | "email" | "consent", string>>;
@@ -58,6 +59,7 @@ export function PlanRequestForm({
   const [need, setNeed] = useState("");
   const [other, setOther] = useState("");
   const [route, setRoute] = useState<Route>("reports");
+  const [channel, setChannel] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [description, setDescription] = useState("");
   const [answered, setAnswered] = useState(false);
@@ -121,7 +123,8 @@ export function PlanRequestForm({
       if (!String(data.get("country") ?? "").trim()) next.country = t(W.countryError, locale);
       if (String(data.get("phone") ?? "").replace(/\D/g, "").length < 5) next.phone = t(W.phoneError, locale);
       const email = String(data.get("email") ?? "").trim();
-      if ((email || data.get("channel") === "email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = t(W.emailError, locale);
+      if (!email && data.get("channel") === "email") next.email = t(W.emailMissing, locale);
+      else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = t(W.emailError, locale);
       if (data.get("consent") !== "yes") next.consent = t(W.consentError, locale);
     }
     return next;
@@ -167,6 +170,8 @@ export function PlanRequestForm({
       return;
     }
     setSubmitting(true);
+    // A plan request is the site's main conversion. Sent only if the visitor accepted analytics.
+    trackEvent("generate_lead", { treatment: need === "other" || need === "unsure" ? need : need || "not_chosen", route });
   };
 
   const treatmentValue = need === "other" ? other.trim() : need === "unsure" ? "" : need;
@@ -543,11 +548,11 @@ export function PlanRequestForm({
           <FieldError id="err-phone" text={errors.phone} />
         </div>
 
-        <ReachChoice locale={locale} countryCode={countryCode} />
+        <ReachChoice locale={locale} countryCode={countryCode} onChannel={setChannel} />
 
         <div>
           <label htmlFor="email" className={labelCls}>
-            {t(INTAKE_COPY.emailLabel, locale)}
+            {t(channel === "email" ? INTAKE_COPY.emailLabelRequired : INTAKE_COPY.emailLabel, locale)}
           </label>
           <input
             id="email"
