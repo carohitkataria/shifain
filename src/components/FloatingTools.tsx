@@ -9,6 +9,8 @@ import { LOCALE_PATTERN } from "@/lib/i18n";
 
 /** Inside the patient app (not its sign-in or sign-up page), where the app has its own help. */
 const PORTAL_INSIDE = new RegExp(`^/(${LOCALE_PATTERN})/portal/patient(?!/(login|signup)(/|$))(/|$)`);
+/** The patient sign-in and sign-up pages: the help button is a round icon there, so it never covers the form. */
+const AUTH_PAGE = new RegExp(`^/(${LOCALE_PATTERN})/portal/patient/(login|signup)(/|$)`);
 
 const FAQ_ITEMS = [
   {
@@ -773,13 +775,13 @@ export function FloatingTools({ whatsapp = null, phone = null }: { whatsapp?: st
         type="button"
         // The patient app has its own help button (bottom right, above its tab bar); sign-in and sign-up keep this one.
         hidden={!open && PORTAL_INSIDE.test(pathname)}
-        className={`help-fab ${open ? "help-fab-open" : ""} ${typing && !open ? "help-fab-away" : ""}`}
+        className={`help-fab ${open ? "help-fab-open" : ""} ${AUTH_PAGE.test(pathname) ? "help-fab-icon" : ""} ${typing && !open ? "help-fab-away" : ""}`}
         aria-expanded={open}
         aria-label={open ? "Close help" : "Need help? Chat with us"}
         onClick={() => (open ? close() : (setView("menu"), setOpen(true)))}
       >
         {open ? <IconClose /> : <IconChat />}
-        <span className={open ? "sr-only" : "help-fab-label"}>Need help?</span>
+        <span className={open || AUTH_PAGE.test(pathname) ? "sr-only" : "help-fab-label"}>Need help?</span>
         {unread > 0 && !open ? (
           <span className="help-fab-badge" aria-label={`${unread} new message${unread === 1 ? "" : "s"}`}>
             {unread}

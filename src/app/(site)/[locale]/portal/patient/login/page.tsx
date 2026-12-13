@@ -1,28 +1,18 @@
-import fs from "node:fs";
-import path from "node:path";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import "@fontsource/dm-serif-display/400.css";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  ClipboardCheck,
-  Cross,
   FolderHeart,
   Hash,
-  HeartHandshake,
   KeyRound,
-  Languages,
   Mail,
   MessageCircle,
   ShieldCheck,
   Smartphone,
-  UserRoundCheck,
 } from "lucide-react";
-import { Logo } from "@/components/Logo";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { AuthShell } from "@/components/patient-app/AuthShell";
 import { PasswordInput } from "@/components/patient-app/PasswordInput";
 import { LoginIdentifier } from "@/components/patient-app/LoginIdentifier";
 import { TelegramTile } from "@/components/patient-app/TelegramSignIn";
@@ -30,7 +20,6 @@ import { currentPatient } from "@/lib/patient-auth";
 import { readPendingContact } from "@/lib/pending-signin";
 import { canSendPhoneCodes } from "@/lib/phone-codes";
 import { isDatabaseConfigured } from "@/lib/db";
-import { getContent } from "@/lib/store";
 import { botUsername } from "@/lib/telegram-login";
 import { APP } from "@/lib/patient-app-copy";
 import { LOGIN } from "@/lib/patient-login-copy";
@@ -45,16 +34,8 @@ import {
   verifyEmailCodeAction,
   verifyPhoneCodeAction,
 } from "../actions";
-import "./login.css";
 
 export const dynamic = "force-dynamic";
-
-// The design's display face (DM Serif Display, from our own domain). It has no Cyrillic, so Russian and Uzbek (Cyrillic) headings fall back to Georgia.
-
-/** The welcome photo, once it is in public/patient-login; until then the story card stands on its purple wash alone. */
-const PHOTO = ["welcome.webp", "welcome.jpg", "welcome.png"].find((name) => fs.existsSync(path.join(process.cwd(), "public", "patient-login", name)));
-
-const BENEFIT_ICON = { user: UserRoundCheck, plan: ClipboardCheck, languages: Languages } as const;
 
 type Query = { with?: string; otp?: string; sent?: string; email?: string; phone?: string; id?: string; ref?: string; dev?: string; error?: string; then?: string; forgot?: string };
 
@@ -111,7 +92,6 @@ export default async function PatientLoginPage({ params, searchParams }: { param
   const ref = (query.ref ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
   const whatsapp = canSendPhoneCodes();
   const telegram = isDatabaseConfigured() && Boolean(await botUsername().catch(() => null));
-  const { brand } = await getContent();
   // Never in production: there a code only ever travels by email or WhatsApp.
   const devCode = process.env.NODE_ENV !== "production" && /^\d{6}$/.test(query.dev ?? "") ? query.dev : null;
   const error = query.error ? ERRORS[query.error] ?? APP.errors.reference : null;
@@ -205,226 +185,166 @@ export default async function PatientLoginPage({ params, searchParams }: { param
   );
 
   return (
-    <div className="pl">
-      <header className="pl-nav">
-        <Link href={`/${locale}`} className="pl-brand" aria-label="Shifain">
-          {/* The strapline is part of the logo: the same words as the site header. */}
-          <Logo compact tagline={t(brand.wordmarkTagline, locale)} />
-        </Link>
-        {/* Talking to the team is the floating "Need help?" button, as on the rest of the site. */}
-        <LanguageSwitcher locale={locale} path="/portal/patient/login" />
-      </header>
-
-      <div className="pl-main">
-        <section className="pl-story-card" aria-label={t(LOGIN.promise, locale)}>
-          <div className="pl-story">
-            {PHOTO ? <Image src={`/patient-login/${PHOTO}`} alt="" fill priority sizes="(min-width: 900px) 624px, 100vw" className="pl-photo" /> : null}
-            <div className={`pl-scrim ${PHOTO ? "" : "pl-scrim-solid"}`} aria-hidden="true" />
-            <span className="pl-promise">
-              <HeartHandshake size={16} strokeWidth={1.75} aria-hidden="true" />
-              {t(LOGIN.promise, locale)}
-            </span>
-            <div className="pl-editorial">
-              <h2 className="pl-story-title">
-                {LOGIN.storyTitle.map((line) => (
-                  <span key={line.en}>{t(line, locale)}</span>
-                ))}
-              </h2>
-              <p className="pl-story-body">{t(LOGIN.storyBody, locale)}</p>
-            </div>
-          </div>
-          <div className="pl-journey">
-            <p className="pl-caps">{t(LOGIN.journey, locale)}</p>
-            <ul className="pl-benefits">
-              {LOGIN.benefits.map((benefit) => {
-                const Icon = BENEFIT_ICON[benefit.icon as keyof typeof BENEFIT_ICON];
-                return (
-                  <li key={benefit.icon}>
-                    <b>
-                      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                      {t(benefit.title, locale)}
-                    </b>
-                    <span>{t(benefit.body, locale)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
-
-        <main className="pl-login" id="main">
-          <div className="pl-welcome">
-            <p className="pl-eyebrow">{t(LOGIN.eyebrow, locale)}</p>
-            <h1 className="pl-title">{t(title, locale)}</h1>
-            {lead ? <p className="pl-lead">{lead}</p> : null}
-          </div>
-
-          {error ? (
-            <p className="pl-alert" role="alert">
-              <AlertCircle size={16} strokeWidth={2} aria-hidden="true" />
-              {t(error, locale)}
-            </p>
-          ) : null}
-
-          {view === "password" ? (
-            <>
-              <form action={passwordLoginAction} className="pl-form">
-                <input type="hidden" name="locale" value={locale} />
-                <LoginIdentifier
-                  locale={locale}
-                  initial={id}
-                  labels={{
-                    email: t(LOGIN.byEmail, locale),
-                    mobile: t(LOGIN.byMobile, locale),
-                    emailLabel: t(LOGIN.email, locale),
-                    mobileLabel: t(LOGIN.byMobile, locale),
-                    code: t(LOGIN.countryCode, locale),
-                    number: t(LOGIN.mobileNumber, locale),
-                  }}
-                />
-                <div className="pl-field">
-                  <div className="pl-label-row">
-                    <label htmlFor="pl-password" className="pl-label">
-                      {t(LOGIN.password, locale)}
-                    </label>
-                    <Link href={`${here}?forgot=1`} className="pl-forgot">
-                      {t(LOGIN.forgot, locale)}
-                    </Link>
-                  </div>
-                  <PasswordInput show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(LOGIN.passwordPlaceholder, locale)} />
-                </div>
-                <label className="pl-check">
-                  <input type="checkbox" name="remember" value="yes" />
-                  <span>{t(LOGIN.remember, locale)}</span>
-                </label>
-                <button className="pl-primary">
-                  {t(LOGIN.login, locale)}
-                  <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </form>
-
-              <div className="pl-alt">
-                <div className="pl-divider">
-                  <span />
-                  <small>{t(LOGIN.otpDivider, locale)}</small>
-                  <span />
-                </div>
-                {codeTiles}
-              </div>
-            </>
-          ) : null}
-
-          {view === "forgot" ? (
-            <div className="pl-alt">
-              {codeTiles}
-              <p className="pl-note">{t(LOGIN.otpNote, locale)}</p>
-              {back}
-            </div>
-          ) : null}
-
-          {view === "otp-email" ? (
-            <form action={requestEmailCodeAction} className="pl-form">
-              <input type="hidden" name="locale" value={locale} />
-              {thenField}
-              <label className="pl-field">
-                <span className="pl-label">{t(LOGIN.email, locale)}</span>
-                <span className="pl-input">
-                  <Mail size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <input name="email" type="email" required autoComplete="email" autoFocus defaultValue={email} placeholder="you@example.com" />
-                </span>
-              </label>
-              <button className="pl-primary">
-                {t(LOGIN.sendCode, locale)}
-                <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
-              </button>
-              {back}
-            </form>
-          ) : null}
-
-          {view === "code-email"
-            ? codeForm(
-                verifyEmailCodeAction,
-                <>
-                  <input type="hidden" name="email" value={email} />
-                  <input type="hidden" name="from" value="login" />
-                </>,
-                `${here}?otp=email${thenQuery}`,
-              )
-            : null}
-
-          {view === "otp-whatsapp" ? (
-            <form action={requestPhoneCodeAction} className="pl-form">
-              <input type="hidden" name="locale" value={locale} />
-              {thenField}
-              <label className="pl-field">
-                <span className="pl-label">{t(LOGIN.byMobile, locale)}</span>
-                <span className="pl-input">
-                  <Smartphone size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" autoFocus defaultValue={phone} placeholder={t(LOGIN.mobilePlaceholder, locale)} />
-                </span>
-              </label>
-              <button className="pl-primary">
-                {t(LOGIN.sendWhats, locale)}
-                <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
-              </button>
-              {back}
-            </form>
-          ) : null}
-
-          {view === "code-whatsapp" ? codeForm(verifyPhoneCodeAction, <input type="hidden" name="phone" value={phone} />, `${here}?otp=whatsapp${thenQuery}`) : null}
-
-          {view === "code-reference" ? codeForm(patientLoginAction, <input type="hidden" name="reference" value={ref} />, `${here}?with=reference&ref=${encodeURIComponent(ref)}`) : null}
-
-          {view === "reference" ? (
-            <form action={patientLoginAction} className="pl-form">
-              <input type="hidden" name="locale" value={locale} />
-              <label className="pl-field">
-                <span className="pl-label">{t(LOGIN.reference, locale)}</span>
-                <span className="pl-input">
-                  <Hash size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <input name="reference" required autoComplete="off" autoCapitalize="characters" defaultValue={ref} autoFocus={!ref} placeholder={t(LOGIN.referencePlaceholder, locale)} className="pl-upper" />
-                </span>
-              </label>
-              <label className="pl-field">
-                <span className="pl-label">{t(LOGIN.mobile, locale)}</span>
-                <span className="pl-input">
-                  <Smartphone size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <input name="phone" required type="tel" inputMode="tel" autoComplete="tel" autoFocus={Boolean(ref)} placeholder={t(LOGIN.mobilePlaceholder, locale)} />
-                </span>
-              </label>
-              <button className="pl-primary">
-                {t(LOGIN.verify, locale)}
-                <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
-              </button>
-              {back}
-            </form>
-          ) : null}
-
-          <div className="pl-account">
-            <p>
-              {t(LOGIN.newHere, locale)}{" "}
-              <Link href={`/${locale}/portal/patient/signup`} className="pl-text-link">
-                {t(LOGIN.signUp, locale)}
-              </Link>
-            </p>
-            <p className="pl-privacy">
-              <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t(LOGIN.privacy, locale)}</span>
-            </p>
-          </div>
-        </main>
+    <AuthShell locale={locale} page="login">
+      <div className="pl-welcome">
+        <p className="pl-eyebrow">{t(LOGIN.eyebrow, locale)}</p>
+        <h1 className="pl-title">{t(title, locale)}</h1>
+        {lead ? <p className="pl-lead">{lead}</p> : null}
       </div>
 
-      <footer className="pl-footer">
-        <p>
-          <Cross size={12} strokeWidth={2} aria-hidden="true" className="pl-foot-mark" />
-          {t(LOGIN.footer, locale)}
+      {error ? (
+        <p className="pl-alert" role="alert">
+          <AlertCircle size={16} strokeWidth={2} aria-hidden="true" />
+          {t(error, locale)}
         </p>
-        <nav aria-label="Shifain">
-          <Link href={`/${locale}/faq`}>{t(LOGIN.faq, locale)}</Link>
-          <Link href={`/${locale}`}>{t(LOGIN.home, locale)}</Link>
-        </nav>
-      </footer>
-    </div>
+      ) : null}
+
+      {view === "password" ? (
+        <>
+          <form action={passwordLoginAction} className="pl-form">
+            <input type="hidden" name="locale" value={locale} />
+            <LoginIdentifier
+              locale={locale}
+              initial={id}
+              labels={{
+                email: t(LOGIN.byEmail, locale),
+                mobile: t(LOGIN.byMobile, locale),
+                emailLabel: t(LOGIN.email, locale),
+                mobileLabel: t(LOGIN.byMobile, locale),
+                code: t(LOGIN.countryCode, locale),
+                number: t(LOGIN.mobileNumber, locale),
+              }}
+            />
+            <div className="pl-field">
+              <div className="pl-label-row">
+                <label htmlFor="pl-password" className="pl-label">
+                  {t(LOGIN.password, locale)}
+                </label>
+                <Link href={`${here}?forgot=1`} className="pl-forgot">
+                  {t(LOGIN.forgot, locale)}
+                </Link>
+              </div>
+              <PasswordInput show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(LOGIN.passwordPlaceholder, locale)} />
+            </div>
+            <label className="pl-check">
+              <input type="checkbox" name="remember" value="yes" />
+              <span>{t(LOGIN.remember, locale)}</span>
+            </label>
+            <button className="pl-primary">
+              {t(LOGIN.login, locale)}
+              <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </form>
+
+          <div className="pl-alt">
+            <div className="pl-divider">
+              <span />
+              <small>{t(LOGIN.otpDivider, locale)}</small>
+              <span />
+            </div>
+            {codeTiles}
+          </div>
+        </>
+      ) : null}
+
+      {view === "forgot" ? (
+        <div className="pl-alt">
+          {codeTiles}
+          <p className="pl-note">{t(LOGIN.otpNote, locale)}</p>
+          {back}
+        </div>
+      ) : null}
+
+      {view === "otp-email" ? (
+        <form action={requestEmailCodeAction} className="pl-form">
+          <input type="hidden" name="locale" value={locale} />
+          {thenField}
+          <label className="pl-field">
+            <span className="pl-label">{t(LOGIN.email, locale)}</span>
+            <span className="pl-input">
+              <Mail size={18} strokeWidth={1.75} aria-hidden="true" />
+              <input name="email" type="email" required autoComplete="email" autoFocus defaultValue={email} placeholder="you@example.com" />
+            </span>
+          </label>
+          <button className="pl-primary">
+            {t(LOGIN.sendCode, locale)}
+            <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+          </button>
+          {back}
+        </form>
+      ) : null}
+
+      {view === "code-email"
+        ? codeForm(
+            verifyEmailCodeAction,
+            <>
+              <input type="hidden" name="email" value={email} />
+              <input type="hidden" name="from" value="login" />
+            </>,
+            `${here}?otp=email${thenQuery}`,
+          )
+        : null}
+
+      {view === "otp-whatsapp" ? (
+        <form action={requestPhoneCodeAction} className="pl-form">
+          <input type="hidden" name="locale" value={locale} />
+          {thenField}
+          <label className="pl-field">
+            <span className="pl-label">{t(LOGIN.byMobile, locale)}</span>
+            <span className="pl-input">
+              <Smartphone size={18} strokeWidth={1.75} aria-hidden="true" />
+              <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" autoFocus defaultValue={phone} placeholder={t(LOGIN.mobilePlaceholder, locale)} />
+            </span>
+          </label>
+          <button className="pl-primary">
+            {t(LOGIN.sendWhats, locale)}
+            <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+          </button>
+          {back}
+        </form>
+      ) : null}
+
+      {view === "code-whatsapp" ? codeForm(verifyPhoneCodeAction, <input type="hidden" name="phone" value={phone} />, `${here}?otp=whatsapp${thenQuery}`) : null}
+
+      {view === "code-reference" ? codeForm(patientLoginAction, <input type="hidden" name="reference" value={ref} />, `${here}?with=reference&ref=${encodeURIComponent(ref)}`) : null}
+
+      {view === "reference" ? (
+        <form action={patientLoginAction} className="pl-form">
+          <input type="hidden" name="locale" value={locale} />
+          <label className="pl-field">
+            <span className="pl-label">{t(LOGIN.reference, locale)}</span>
+            <span className="pl-input">
+              <Hash size={18} strokeWidth={1.75} aria-hidden="true" />
+              <input name="reference" required autoComplete="off" autoCapitalize="characters" defaultValue={ref} autoFocus={!ref} placeholder={t(LOGIN.referencePlaceholder, locale)} className="pl-upper" />
+            </span>
+          </label>
+          <label className="pl-field">
+            <span className="pl-label">{t(LOGIN.mobile, locale)}</span>
+            <span className="pl-input">
+              <Smartphone size={18} strokeWidth={1.75} aria-hidden="true" />
+              <input name="phone" required type="tel" inputMode="tel" autoComplete="tel" autoFocus={Boolean(ref)} placeholder={t(LOGIN.mobilePlaceholder, locale)} />
+            </span>
+          </label>
+          <button className="pl-primary">
+            {t(LOGIN.verify, locale)}
+            <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+          </button>
+          {back}
+        </form>
+      ) : null}
+
+      <div className="pl-account">
+        <p>
+          {t(LOGIN.newHere, locale)}{" "}
+          <Link href={`/${locale}/portal/patient/signup`} className="pl-text-link">
+            {t(LOGIN.signUp, locale)}
+          </Link>
+        </p>
+        <p className="pl-privacy">
+          <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t(LOGIN.privacy, locale)}</span>
+        </p>
+      </div>
+    </AuthShell>
   );
 }

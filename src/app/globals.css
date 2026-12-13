@@ -616,6 +616,12 @@ body {
   outline-offset: 3px;
 }
 
+/* Icon only (patient sign-in and sign-up), so it never covers the form. */
+.help-fab-icon {
+  width: 52px;
+  padding: 0;
+  justify-content: center;
+}
 .help-fab-open {
   width: 52px;
   padding: 0;
