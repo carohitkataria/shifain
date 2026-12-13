@@ -146,13 +146,20 @@ export async function signUpAction(formData: FormData) {
   const locale = localeOf(formData);
   const page = `/${locale}/portal/patient/signup`;
   const email = field(formData, "email", 200).toLowerCase();
+  // The preferred language picked on the form; the account, the code email and the portal use it.
+  const language = String(formData.get("language") ?? "");
+  const preferred: Locale = isLocale(language) ? language : locale;
+  const dialDigits = field(formData, "dial", 8).replace(/\D/g, "");
   const details: SignUpDetails = {
     firstName: field(formData, "firstName", 80),
     lastName: field(formData, "lastName", 80),
+    address: field(formData, "address", 200),
+    city: field(formData, "city", 80),
+    postalCode: field(formData, "postalCode", 12).toUpperCase(),
     country: field(formData, "country", 80),
-    dial: field(formData, "dial", 8).replace(/[^\d+]/g, ""),
+    dial: dialDigits ? `+${dialDigits}` : "",
     phone: field(formData, "phone", 30).replace(/[^\d\s()-]/g, "").trim(),
-    locale,
+    locale: preferred,
   };
   const channels = [...new Set(formData.getAll("channels").map(String))].filter((value): value is ContactChannel => (CHANNELS as readonly string[]).includes(value));
   if (channels.length) {
@@ -160,11 +167,22 @@ export async function signUpAction(formData: FormData) {
     const main = String(formData.get("main") ?? "");
     details.mainChannel = channels.includes(main as ContactChannel) ? (main as ContactChannel) : channels[0];
   }
+  // Required: female, male, or "prefer not to say" (stored as no gender).
   const gender = String(formData.get("gender") ?? "");
   if (gender === "male" || gender === "female") details.gender = gender;
   const known = details.country === "Other" || COUNTRIES.some((country) => country.name === details.country);
   const agreed = formData.get("agree") === "yes";
-  if (!details.firstName || !known || details.phone.replace(/\D/g, "").length < 5 || !EMAIL.test(email) || !agreed) {
+  const address = Boolean(details.address && details.city && /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(details.postalCode ?? ""));
+  if (
+    !details.firstName ||
+    !["male", "female", "unspecified"].includes(gender) ||
+    !address ||
+    !known ||
+    !details.dial ||
+    details.phone.replace(/\D/g, "").length < 5 ||
+    !EMAIL.test(email) ||
+    !agreed
+  ) {
     redirect(`${page}?error=details`);
   }
 
@@ -172,7 +190,8 @@ export async function signUpAction(formData: FormData) {
     console.error("[shifain] could not issue a sign-up code", error);
     return { status: "mail-failed" };
   });
-  redirect(await afterCode(page, email, result));
+  // The code step, and the portal after it, open in the preferred language.
+  redirect(await afterCode(`/${preferred}/portal/patient/signup`, email, result));
 }
 
 export async function verifyEmailCodeAction(formData: FormData) {

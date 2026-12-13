@@ -110,3 +110,22 @@ export const LOGIN = {
   faq: l("Visa & FAQ", "Виза и вопросы", "Viza va savollar"),
   home: l("Shifain home", "Главная Shifain", "Shifain bosh sahifasi"),
 };
+
+/** Words of the patient sign-up page, which shares the sign-in page's frame. */
+export const SIGNUP = {
+  title: l("Create account", "Создать аккаунт", "Akkaunt yaratish"),
+  haveAccount: l("Sign in", "Войти", "Kirish"),
+  preferNot: l("Prefer not to say", "Предпочитаю не указывать", "Aytmaslikni afzal koʻraman"),
+  address: l("Address", "Адрес", "Manzil"),
+  addressPlaceholder: l("House, street, area", "Дом, улица, район", "Uy, koʻcha, hudud"),
+  city: l("Main city", "Город", "Shahar"),
+  pin: l("PIN / postal code", "Почтовый индекс", "Pochta indeksi"),
+  country: l("Country", "Страна", "Mamlakat"),
+  phone: l("Contact number", "Контактный номер", "Aloqa raqami"),
+  code: l("Code", "Код", "Kod"),
+  email: l("Email", "Эл. почта", "Elektron pochta"),
+  language: l("Preferred language", "Предпочитаемый язык", "Afzal til"),
+  submit: l("Create account", "Создать аккаунт", "Akkaunt yaratish"),
+  codeTitle: l("Check your email", "Проверьте почту", "Pochtangizni tekshiring"),
+  codeLead: l("We sent a six-digit code to", "Мы отправили шестизначный код на", "Olti xonali kodni yubordik:"),
+};
