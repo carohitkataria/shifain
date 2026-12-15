@@ -45,7 +45,8 @@ export type ReferralOffer = {
 };
 
 /** How a referral reached us. */
-export type ReferralChannel = "portal" | "link" | "telegram" | "web-chat" | "manual";
+/** "returning": the patient came back by themselves, and a partner had referred them before (matched by phone or email). */
+export type ReferralChannel = "portal" | "link" | "telegram" | "web-chat" | "manual" | "returning";
 
 export type ReferralEvent = {
   status: ReferralStatus;

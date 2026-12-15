@@ -6,6 +6,8 @@
  */
 import assert from "node:assert/strict";
 import {
+  earlierReferrer,
+  mayOpenFor,
   caseNumber,
   countryCodeFor,
   invitedMember,
@@ -93,4 +95,40 @@ const after = `after-flood-${Date.now()}`;
 const again = Array.from({ length: 31 }, () => allowHit(after, 30, 10 * 60_000));
 assert.equal(again[30], false, "limits still hold after a flood");
 
-console.log("access: phone matching, case numbers, family invites, plan access and the chat limit pass");
+// A new case for a known phone or email: only that patient, signed in.
+{
+  const account = { emails: ["dilnoza@example.com"], phones: ["+998 90 123 45 67"] };
+  const earlierCase = { emails: [null, "dilnoza@example.com"], phones: ["+998901234567"] };
+  assert.equal(mayOpenFor(null, []), true, "details nobody holds: open");
+  assert.equal(mayOpenFor(null, [account]), false, "a registered number, not signed in: kept as a draft");
+  assert.equal(mayOpenFor({ kind: "email", email: "Dilnoza@Example.com" }, [account, earlierCase]), true, "the owner by email");
+  assert.equal(mayOpenFor({ kind: "phone", digits: "998901234567" }, [account, earlierCase]), true, "the owner by phone");
+  assert.equal(mayOpenFor({ kind: "phone", digits: "901234567" }, [account]), true, "the number without its country code");
+  assert.equal(mayOpenFor({ kind: "email", email: "someone@else.com" }, [account]), false, "signed in as someone else");
+  assert.equal(
+    mayOpenFor({ kind: "email", email: "dilnoza@example.com" }, [account, { emails: ["other@example.com"], phones: ["+7 912 000 11 22"] }]),
+    false,
+    "every holder must be the signed-in patient",
+  );
+}
+
+// The referring doctor, found by phone or email on an earlier case.
+{
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  const day = 86_400_000;
+  const at = (daysAgo: number) => new Date(now - daysAgo * day).toISOString();
+  const cases = [
+    { _id: "UZ10001", patient: { phone: "+998 90 123 45 67", email: null }, referredBy: "partner-b", createdAt: at(10) },
+    { _id: "UZ10002", patient: { phone: "+998 90 111 11 11", email: "dilnoza@example.com" }, referredBy: "partner-a", createdAt: at(40) },
+    { _id: "UZ10003", patient: { phone: "+998 90 123 45 67", email: null }, referredBy: null, createdAt: at(50) },
+    { _id: "UZ10004", patient: { phone: "+998 90 123 45 67", email: null }, referredBy: "web-ai-chat", createdAt: at(60) },
+  ];
+  const options = { excludeId: "UZ20000", windowDays: 90, ignore: new Set(["web-ai-chat"]), now };
+  assert.equal(earlierReferrer({ phone: "+998901234567", email: "dilnoza@example.com" }, cases, options), "partner-a", "the first referral wins, matched by email");
+  assert.equal(earlierReferrer({ phone: "901234567", email: null }, cases, options), "partner-b", "matched by phone without the country code");
+  assert.equal(earlierReferrer({ phone: "+998901234567", email: null }, cases, { ...options, windowDays: 5 }), null, "outside the attribution window");
+  assert.equal(earlierReferrer({ phone: "+79120001122", email: "new@example.com" }, cases, options), null, "nobody referred them");
+  assert.equal(earlierReferrer({ phone: "+998901234567", email: null }, cases, { ...options, excludeId: "UZ10001" }), null, "a case never matches itself");
+}
+
+console.log("access: phone matching, case numbers, family invites, plan access, the chat limit, known contacts and earlier referrals pass");

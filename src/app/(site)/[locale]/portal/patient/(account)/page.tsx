@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { waitingDraft } from "@/lib/contact-gate";
 import { AppShell, MoreLink, SecHead, caseNeed, href } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
 import { Greeting, OpenSheet } from "@/components/patient-app/client";
@@ -14,6 +16,8 @@ export const dynamic = "force-dynamic";
 
 /** Home: where the trip stands, what is next, what is open — every tile opens its screen. */
 export default async function PatientHome(props: AppProps) {
+  // A request kept as a draft until this patient signed in: open it now (api/case/activate).
+  if (await waitingDraft()) redirect(`/api/case/activate?locale=${(await props.params).locale}`);
   const app = await loadApp(props);
   const { locale, record, ctx, today } = app;
   const account = app.portal.account;
