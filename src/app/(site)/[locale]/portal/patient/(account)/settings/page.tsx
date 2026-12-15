@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { AppShell, Hidden, SecHead, href } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
-import { AutoToggle } from "@/components/patient-app/client";
 import { APP } from "@/lib/patient-app-copy";
 import { initials, loadApp, type AppProps } from "@/lib/patient-app";
 import { CHANNELS, suggestedMessenger } from "@/lib/journey-rules";
 import { COUNTRY_BY_NAME } from "@/lib/countries";
 import { LOCALES, LOCALE_META } from "@/lib/i18n";
 import { t } from "@/lib/localize";
-import { channelsAction, homeContactAction, privacyAction } from "../../app-actions";
+import { COMMUNITY } from "@/lib/community-copy";
+import { channelsAction, homeContactAction } from "../../app-actions";
 import { patientLogoutAction, patientLogoutEverywhereAction, setPasswordAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -135,16 +135,14 @@ export default async function SettingsPage(props: AppProps) {
         <section className="a-sec">
           <SecHead icon="lock" title={t(APP.privacy, locale)} />
           <div className="a-card a-list">
-            <form action={privacyAction}>
-              <Hidden app={app} section="settings" />
-              <label className="a-li a-tog-label">
-                <span className="a-t">
-                  <b>{t(APP.showInCompanions, locale)}</b>
-                  <small>{t(APP.showInCompanionsSub, locale)}</small>
-                </span>
-                <AutoToggle name="companions" defaultChecked={Boolean(record.preferences?.companionsVisible)} label={t(APP.showInCompanions, locale)} />
-              </label>
-            </form>
+            {/* Who sees you in Connections: privacy mode lives on the Connections profile. */}
+            <Link href={href(app, "companions", "tab=profile")} className="a-li a-tap">
+              <span className="a-t">
+                <b>{t(COMMUNITY.privacy, locale)}</b>
+                <small>{t(COMMUNITY.privacyHint, locale)}</small>
+              </span>
+              <AppIcon name="right" />
+            </Link>
             <Link href={href(app, "family")} className="a-li a-tap">
               <span className="a-t">
                 <b>{t(APP.titles.family, locale)}</b>

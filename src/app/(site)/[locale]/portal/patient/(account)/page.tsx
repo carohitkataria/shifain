@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { myProfile } from "@/lib/community";
 import { AppShell, MoreLink, SecHead, caseNeed, href } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
 import { Greeting, OpenSheet } from "@/components/patient-app/client";
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 /** Home: where the trip stands, what is next, what is open — every tile opens its screen. */
 export default async function PatientHome(props: AppProps) {
   const app = await loadApp(props);
+  // Everyone signed in has a Connections profile, visible to other patients by default (privacy mode hides it).
+  await myProfile(app.portal).catch(() => null);
   const { locale, record, ctx, today } = app;
   const account = app.portal.account;
   // The name exactly as the patient wrote it — no guessing at titles or which word is the "first" name.

@@ -83,8 +83,6 @@ export type PatientPreferences = {
   /** How the patient wants to be reached; the main one first. */
   channels?: import("./journey-rules").ContactChannel[];
   mainChannel?: import("./journey-rules").ContactChannel;
-  /** Whether others from home, here at the same time, may see them in Companions. */
-  companionsVisible?: boolean;
   /** Someone at home to call in an emergency. */
   homeContact?: { name: string; phone: string; relation: string | null } | null;
 };

@@ -15,7 +15,6 @@ import {
   type CareTeam,
   type CaseTask,
   type ChangeReason,
-  type CompanionCandidate,
   type DocItem,
   type DocKey,
   type DoctorChangeRequest,
@@ -305,54 +304,6 @@ export async function completeTask(reference: string, taskId: string, done: bool
   await rewrite(reference, "tasks", (tasks) =>
     tasks.map((task) => (task.id === taskId ? { ...task, status: done ? ("done" as const) : ("open" as const), doneAt: done ? now() : null } : task)),
   edit(`${done ? "Done" : "Reopened"}: a task`, via));
-}
-
-// ---------------------------------------------------------------- companions
-
-export async function companionCandidates(): Promise<CompanionCandidate[]> {
-  const rows = await readOr<JourneyCase[]>([], async (db) =>
-    db
-      .collection<JourneyCase>("cases")
-      .find({ "preferences.companionsVisible": true, status: { $ne: "closed" } } as never, {
-        projection: { patient: 1, locale: 1, preferences: 1, care: 1, journey: 1, requested: 1, plan: 1 },
-      })
-      .limit(2000)
-      .toArray(),
-  );
-  return rows.map(candidateOf);
-}
-
-export function candidateOf(record: JourneyCase): CompanionCandidate {
-  const flightIn = (record.journey ?? []).find((item) => item.kind === "flight-in" && item.date);
-  const flightOut = (record.journey ?? []).find((item) => item.kind === "flight-out" && item.date);
-  return {
-    reference: record._id,
-    firstName: `${record.patient.name.split(/\s+/)[0] ?? ""} ${(record.patient.name.split(/\s+/)[1] ?? "").slice(0, 1)}${record.patient.name.split(/\s+/)[1] ? "." : ""}`.trim(),
-    country: record.patient.country,
-    locale: record.locale,
-    visible: Boolean((record.preferences as { companionsVisible?: boolean } | undefined)?.companionsVisible),
-    hotelId: record.care?.hotelId ?? null,
-    hospitalId: record.care?.hospitalId ?? record.requested?.hospitalId ?? null,
-    city: record.preferences?.city ?? record.plan?.destinationCity ?? null,
-    from: flightIn?.date ?? record.care?.checkIn ?? null,
-    to: flightOut?.date ?? record.care?.checkOut ?? null,
-  };
-}
-
-export type Hello = { _id: string; from: string; to: string; at: string };
-
-export async function helloes(reference: string): Promise<Hello[]> {
-  return readOr<Hello[]>([], (db) => db.collection<Hello>("companion_hellos").find({ $or: [{ from: reference }, { to: reference }] }).toArray());
-}
-
-/** A hello between two patients. Once both have said it, the desk is asked to introduce them; numbers are never shared here. */
-export async function sayHello(from: string, to: string) {
-  const db = await getDb();
-  await db.collection<Hello>("companion_hellos").updateOne({ _id: `${from}>${to}` }, { $setOnInsert: { from, to, at: now() } }, { upsert: true });
-  const back = await db.collection<Hello>("companion_hellos").findOne({ _id: `${to}>${from}` });
-  if (back) {
-    await addTask(from, { title: `Introduce to ${to} — both said hello in Companions`, detail: null, due: null, owner: "desk", section: "companions" }, "portal");
-  }
 }
 
 // ---------------------------------------------------------------- desk actions
