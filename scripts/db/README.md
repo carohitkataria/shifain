@@ -68,6 +68,18 @@ tie-up.
 Doctors carry `consentToList`, which starts `false`. A doctor's name and profile
 stay internal until they have agreed to be listed.
 
+## Partner pictures
+
+`wellmed-media.mjs` stores Wellmed Hospitals' logo, facility photos and doctor photos, taken from
+the hospital's own site, in `media_assets` exactly as a console upload would be, and links them to
+the hospital and doctor records. Run it once after the records exist:
+
+```bash
+MONGODB_URI="mongodb+srv://…" node scripts/db/wellmed-media.mjs
+```
+
+It is safe to re-run, and it never replaces a picture someone has since chosen in the console.
+
 ## Where the starter data came from
 
 `sources` records the origin of every seeded row and whether it may be
