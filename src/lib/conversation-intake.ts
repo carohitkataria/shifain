@@ -6,6 +6,8 @@ import { openCase } from "./case-flow";
 import { sendMessage } from "./telegram";
 import { getTelegramContact, linkContactToCase, updateContactState } from "./crm-messages";
 import { attributeCase, partnerByCode } from "./referrals";
+import { mayOpenFor, normalisePhone, phonesMatch } from "./access-rules";
+import { knownHolders } from "./contact-gate";
 import { MAX_REPORT_BYTES, type ReportUpload } from "./reports";
 import type { Locale } from "./i18n";
 
@@ -361,14 +363,22 @@ export async function createCaseFromIntake(
     }
   }
 
+  const patient = {
+    name: fields.name || "Telegram patient",
+    phone: fields.phone || "",
+    country: fields.country || "Unknown",
+    email: null,
+  };
+  // A number already registered opens a case only when Telegram vouched that it is this person's
+  // (they shared it with the button). Otherwise the request waits as a draft until they do.
+  const contact = await getTelegramContact("patient", intake.telegramUserId);
+  const vouched = contact?.phoneVerified && contact.phone && phonesMatch(contact.phone, patient.phone) ? normalisePhone(contact.phone) : null;
+  const draft = !mayOpenFor(vouched ? { kind: "phone", digits: vouched } : null, await knownHolders(patient));
+
   const record = await openCase({
     locale,
-    patient: {
-      name: fields.name || "Telegram patient",
-      phone: fields.phone || "",
-      country: fields.country || "Unknown",
-      email: null,
-    },
+    patient,
+    ...(draft ? { status: "draft" as const } : {}),
     intake: {
       route: uploads.length > 0 ? "reports" : "description",
       statedNeed: fields.treatment || "",
@@ -389,7 +399,19 @@ export async function createCaseFromIntake(
     referredBy: null,
   });
 
-  const contact = await getTelegramContact("patient", intake.telegramUserId);
+  if (draft) {
+    await completeIntake(intake.telegramUserId, record._id);
+    await sendMessage("patient", {
+      chatId: intake.telegramChatId,
+      text:
+        `📝 <b>Your request is saved.</b>\n\n` +
+        `This phone number is already registered with Shifain, so we need to confirm it is yours before we open your case. ` +
+        `Tap <b>Share my phone number</b> below, and your case opens straight away. You can also sign in on shifain.com.`,
+      requestContact: true,
+    });
+    return record._id;
+  }
+
   const partner = await partnerByCode(contact?.referralCode).catch(() => null);
   if (partner) await attributeCase({ record, partner, channel: "telegram", by: "system" });
 

@@ -42,7 +42,12 @@ const NEXT_STEP: Record<string, string> = {
 export async function runTool(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
   const tool = TOOL_DEFINITIONS.find((item) => item.name === name);
   if (!tool) return { error: "No such tool." };
-  if (LEVEL_RANK[ctx.level] < LEVEL_RANK[tool.level]) return { error: "Not available in this conversation." };
+  if (LEVEL_RANK[ctx.level] < LEVEL_RANK[tool.level]) {
+    // Case and account details are shown only to the patient, signed in. Say so, and offer the sign-in.
+    return tool.level === "verified"
+      ? { error: "Not shown until the patient signs in. Tell them you can show it once they sign in, and set command to sign_in." }
+      : { error: "Not available in this conversation." };
+  }
   const text = (key: string) => (typeof args[key] === "string" ? (args[key] as string).slice(0, 80) : "");
 
   switch (name as ToolName) {

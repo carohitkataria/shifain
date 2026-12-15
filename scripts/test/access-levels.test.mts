@@ -23,7 +23,10 @@ assert.equal(levelOf({ signedIn: true, conversationCase: null }), "verified");
 const now = Date.parse("2026-10-31T12:00:00Z");
 const hour = 3_600_000;
 assert.equal(gate("hospitals", "public", null, 24, now), "allow", "public things for anyone");
-assert.equal(gate("case_status", "conversation", null, 24, now), "allow", "the chat's own case status");
+// Case details in the chat only once signed in, even for the case this chat opened.
+assert.equal(gate("case_status", "conversation", null, 24, now), "verify", "the chat's own case status needs a sign-in");
+assert.equal(gate("case_status", "verified", now, 24, now), "allow", "a signed-in patient sees their status");
+assert.equal(gate("open_plan", "conversation", null, 24, now), "allow", "the plan page link for the browser that opened the case");
 assert.equal(gate("my_cases", "conversation", null, 24, now), "verify", "all cases need a verified patient");
 assert.equal(gate("reports", "conversation", null, 24, now), "verify", "reports at conversation level trigger a code, not the reports");
 assert.equal(gate("add_service", "public", null, 24, now), "verify");

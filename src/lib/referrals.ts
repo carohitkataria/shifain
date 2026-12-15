@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getDb, readOr } from "./db";
 import { getSettings } from "./settings";
+import { earlierReferrer } from "./access-rules";
 import { send } from "./mailer";
 import { getMe, isTelegramConfigured, sendMessage } from "./telegram";
 import {
@@ -54,6 +55,7 @@ export const CHANNEL_LABEL: Record<ReferralChannel, string> = {
   telegram: "Telegram link",
   "web-chat": "Website chat",
   manual: "Added by coordinator",
+  returning: "Referred earlier (same phone or email)",
 };
 
 export const SOURCE_LABEL: Record<CaseSource, string> = {
@@ -394,6 +396,39 @@ export async function attributeCase(input: {
   } catch (error) {
     console.error("[shifain] could not attribute case", record._id, error);
     return null;
+  }
+}
+
+/**
+ * A patient a partner doctor referred before, opening a case by themselves:
+ * the case is credited to that doctor. Matched by phone or email against
+ * earlier partner-referred cases, inside the attribution window (Settings);
+ * the first referral wins. Runs when a case opens, before any referral-link
+ * cookie is read, so the doctor who referred them first keeps them. Never
+ * throws to the patient's request.
+ */
+export async function creditEarlierReferral(record: PatientCase): Promise<void> {
+  if (record.referredBy) return;
+  try {
+    const settings = await getSettings();
+    const db = await getDb();
+    const tail = digitsTail(record.patient.phone);
+    const anyOf: Record<string, unknown>[] = [];
+    if (tail.length >= 6) anyOf.push({ "patient.phone": { $regex: `${tail.split("").join("[^0-9]*")}$` } });
+    const email = record.patient.email?.trim();
+    if (email) anyOf.push({ "patient.email": new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") });
+    if (anyOf.length === 0) return;
+    const candidates = await db
+      .collection<PatientCase>("cases")
+      .find({ $or: anyOf, referredBy: { $nin: [null, ...LEGACY_CHANNEL_VALUES] } } as never, { projection: { patient: 1, referredBy: 1, createdAt: 1 } })
+      .limit(50)
+      .toArray();
+    const partnerId = earlierReferrer(record.patient, candidates, { excludeId: record._id, windowDays: settings.referralWindowDays, ignore: LEGACY_CHANNEL_VALUES });
+    if (!partnerId) return;
+    const partner = await db.collection<PartnerUser>("partner_users").findOne({ _id: partnerId });
+    if (partner) await attributeCase({ record, partner, channel: "returning", by: "system" });
+  } catch (error) {
+    console.error("[shifain] could not check for an earlier referral", record._id, error);
   }
 }
 

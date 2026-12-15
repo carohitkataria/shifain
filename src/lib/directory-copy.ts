@@ -55,6 +55,11 @@ export const CONDITION_COPY = {
   back: l("All conditions", "Все заболевания", "Barcha kasalliklar"),
   cta: l("Get a plan for this", "Получить план", "Bu bo'yicha reja olish"),
   hospitals: l("Hospitals that treat this", "Клиники, где это лечат", "Buni davolaydigan shifoxonalar"),
+  typicalStay: l("Typical stay", "Обычная продолжительность", "Odatdagi muddat"),
+  estimate: l("Estimated cost", "Ориентировочная стоимость", "Taxminiy narx"),
+  generalEstimate: l("General estimate; each hospital confirms its own price", "Общая оценка; каждая клиника подтверждает свою цену", "Umumiy hisob; har bir shifoxona o'z narxini tasdiqlaydi"),
+  from: l("from", "от", "dan"),
+  daysInIndia: l("days in India", "дней в Индии", "kun Hindistonda"),
   doctors: l("Doctors who treat this", "Врачи, которые это лечат", "Buni davolaydigan shifokorlar"),
   related: l("Related conditions", "Связанные заболевания", "Bog'liq kasalliklar"),
   disclaimer: l(

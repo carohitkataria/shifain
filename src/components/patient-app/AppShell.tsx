@@ -36,12 +36,17 @@ const DONE: Record<string, L> = {
   taken: APP.slotTaken,
   ride: l("Car requested — you can follow it here", "Машина вызвана — следите за ней здесь", "Mashina chaqirildi — shu yerda kuzating"),
   cancelled: l("Cancelled", "Отменено", "Bekor qilindi"),
+  // A request kept as a draft (its phone or email belongs to another account) and this sign-in is not that account.
+  "draft-other": l(
+    "Your request used a phone or email registered to another account, so it was not opened. Sign in with that account, or our team will contact you.",
+    "Ваш запрос указан с телефоном или почтой другого аккаунта, поэтому он не открыт. Войдите в тот аккаунт, или с вами свяжется наша команда.",
+    "So'rovingizda boshqa akkauntga tegishli telefon yoki pochta ko'rsatilgan, shuning uchun u ochilmadi. O'sha akkaunt bilan kiring yoki jamoamiz siz bilan bog'lanadi.",
+  ),
   change: APP.changeRequested,
   removed: l("Removed", "Удалено", "O'chirildi"),
   uploaded: l("Uploaded — your coordinator checks it", "Загружено — координатор проверит", "Yuklandi — koordinator tekshiradi"),
   "upload-failed": l("Nothing uploaded — PDF or photo, up to 14 MB", "Ничего не загружено — PDF или фото до 14 МБ", "Hech narsa yuklanmadi — PDF yoki rasm, 14 MB gacha"),
   pay: APP.payRequested,
-  hello: APP.saidHi,
   password: APP.password.saved,
   missing: l("A detail was missing — try again", "Не хватает данных — попробуйте ещё раз", "Ma'lumot yetishmadi — qayta urinib ko'ring"),
 };

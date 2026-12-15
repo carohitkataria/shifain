@@ -38,6 +38,7 @@ export const BOARD = [
 export type BoardKey = (typeof BOARD)[number]["key"];
 
 export const STATUS_LABEL: Record<CaseStatus, string> = {
+  draft: "Draft · waiting for the patient to verify",
   new: "Received",
   planning: "Reading reports",
   planned: "Plan ready",
@@ -46,7 +47,7 @@ export const STATUS_LABEL: Record<CaseStatus, string> = {
   closed: "Closed",
 };
 
-export const STATUSES: CaseStatus[] = ["new", "planning", "planned", "plan-failed", "confirmed", "closed"];
+export const STATUSES: CaseStatus[] = ["draft", "new", "planning", "planned", "plan-failed", "confirmed", "closed"];
 
 /** Whether the patient is here: arrived, and not yet flown home. */
 export function isHere(record: ConsoleCase, today = indiaToday()): boolean {
@@ -59,6 +60,8 @@ export function isHere(record: ConsoleCase, today = indiaToday()): boolean {
 
 export function boardKey(record: ConsoleCase, today = indiaToday()): BoardKey {
   if (record.status === "plan-failed") return "planning";
+  // A draft waits for the patient to sign in or confirm a code; it sits with the new ones.
+  if (record.status === "draft") return "new";
   if (record.status === "confirmed") return isHere(record, today) ? "treatment" : "confirmed";
   return record.status;
 }

@@ -27,7 +27,9 @@ import { listTreatments } from "../catalogue";
 import { differentTreatments, newTreatmentRequest } from "../voice/treatments";
 import { markHumanRequested, setUploadReading, setWebIntakeHospital, switchWebIntakeTreatment } from "../web-intake";
 import { currentPatient } from "../patient-auth";
+import { activateDraft } from "../case-flow";
 import { levelOf } from "../access-levels";
+import { isPatientOf } from "../access-rules";
 import { hospitalNamed } from "./tool-rules";
 import type { ToolContext } from "./tools";
 import { instantAnswer } from "./knowledge";
@@ -84,10 +86,18 @@ const HANDOFF_NOTE: Record<SayLang, string> = {
  * cases takes a one-time code sent to a contact already on file.
  */
 const CASE_OPENED: Record<SayLang, string> = {
-  en: "Thank you, {name}. Your case is open — number ending {ref}. Your free plan is being prepared now; it takes about a minute and I'm opening it for you. A coordinator will also contact you on {phone} within 24 hours. You can ask me “what's my case status” in this chat any time. To see all your cases in your account, say “sign me in” and I'll send you a one-time code.",
-  ru: "Спасибо, {name}. Заявка открыта — номер заканчивается на {ref}. Бесплатный план готовится, это около минуты — открываю его. Координатор также свяжется с вами по номеру {phone} в течение 24 часов. В этом чате можно в любой момент спросить «какой статус моей заявки». Чтобы видеть все свои заявки в личном кабинете, скажите «войти» — я пришлю одноразовый код.",
-  uz: "Rahmat, {name}. Arizangiz ochildi — raqami {ref} bilan tugaydi. Bepul reja tayyorlanmoqda, bir daqiqacha — uni ochyapman. Koordinator 24 soat ichida {phone} raqami orqali bog'lanadi. Shu chatda istalgan vaqtda «arizam qanday holatda» deb so'rashingiz mumkin. Barcha arizalaringizni kabinetda ko'rish uchun «kirish» deng — bir martalik kod yuboraman.",
+  en: "Thank you, {name}. Your case is open — number ending {ref}. Your free plan is being prepared now; it takes about a minute and I'm opening it for you. A coordinator will also contact you on {phone} within 24 hours. To ask about your case in this chat, or to see all your cases in your account, say “sign me in” and I'll send you a one-time code.",
+  ru: "Спасибо, {name}. Заявка открыта — номер заканчивается на {ref}. Бесплатный план готовится, это около минуты — открываю его. Координатор также свяжется с вами по номеру {phone} в течение 24 часов. Чтобы спрашивать о заявке в этом чате или видеть все свои заявки в личном кабинете, скажите «войти» — я пришлю одноразовый код.",
+  uz: "Rahmat, {name}. Arizangiz ochildi — raqami {ref} bilan tugaydi. Bepul reja tayyorlanmoqda, bir daqiqacha — uni ochyapman. Koordinator 24 soat ichida {phone} raqami orqali bog'lanadi. Shu chatda arizangiz haqida so'rash yoki barcha arizalaringizni kabinetda ko'rish uchun «kirish» deng — bir martalik kod yuboraman.",
 };
+
+/** The phone or email is already registered: the request waits as a draft until they sign in or confirm a code. */
+const CASE_HELD: Record<SayLang, string> = {
+  en: "Thank you, {name}. This phone number or email is already registered with Shifain, so I've saved your request and it opens as soon as you sign in. Say “sign me in” and I'll send a one-time code to the registered number or email, or sign in on the page below.",
+  ru: "Спасибо, {name}. Этот номер или почта уже зарегистрированы в Shifain, поэтому я сохранил ваш запрос — он откроется сразу после входа. Скажите «войти», и я пришлю одноразовый код на зарегистрированный номер или почту, или войдите на странице ниже.",
+  uz: "Rahmat, {name}. Bu raqam yoki pochta Shifain'da allaqachon ro'yxatdan o'tgan, shuning uchun so'rovingizni saqladim — u kirishingiz bilan ochiladi. «Kirish» deng, ro'yxatdagi raqam yoki pochtaga bir martalik kod yuboraman, yoki quyidagi sahifada kiring.",
+};
+const SIGN_IN_LINK: Record<SayLang, string> = { en: "Sign in", ru: "Войти", uz: "Kirish" };
 
 const GREETING =
   /^(hi|hii+|hello|hey|hola|good (morning|afternoon|evening)|salom|assalomu alaykum|assalom|привет|здравствуйте|здравствуй|добрый (день|вечер)|салам|салом|ассалому алайкум|ассалом|намасте|namaste)[!. ]*$/i;
@@ -173,6 +183,8 @@ const historyOf = (intake: WebIntake): ConversationMessage[] =>
 export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
   const { sessionId, text, locale } = input;
   let intake = await getOrCreateWebIntake(sessionId);
+  // A request kept as a draft (its phone or email was registered) opens once its patient signs in here.
+  await openOwnDraft(intake);
   // The patient's language: what the recogniser heard, what they typed, what they used before, the page.
   const guessed = guessLanguage(text);
   const lang = sayLang(input.detectedLanguage ?? guessed ?? intake.language ?? locale);
@@ -287,7 +299,7 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
   if (intake.complete) {
     const { reply, command: named, source } = await generateChatReply(text, history, aiLanguage, {
       commands: true,
-      caseSummary: await caseSummary(intake),
+      caseSummary: (await whoIsAsking(intake)).owner ? await caseSummary(intake) : SIGN_IN_FOR_DETAILS,
       tools,
     });
     if (named) {
@@ -437,8 +449,27 @@ async function toolContext(sessionId: string, intake: WebIntake, text: string, p
   if (!hospitalId && intake.caseReference) {
     hospitalId = (await getCase(intake.caseReference).catch(() => null))?.requested?.hospitalId ?? null;
   }
-  const signedIn = Boolean(await currentPatient().catch(() => null));
-  return { hospitalId, caseReference: intake.caseReference, level: levelOf({ signedIn, conversationCase: intake.caseReference }) };
+  const { signedIn, owner } = await whoIsAsking(intake);
+  // A signed-in person who is not this case's patient gets no case tools: details are the patient's.
+  const caseReference = signedIn && !owner ? null : intake.caseReference;
+  return { hospitalId, caseReference, level: levelOf({ signedIn, conversationCase: caseReference }) };
+}
+
+/** Opens the draft this chat kept, once the signed-in person is its patient. */
+async function openOwnDraft(intake: WebIntake): Promise<void> {
+  if (!intake.caseReference) return;
+  const record = await getCase(intake.caseReference).catch(() => null);
+  if (record?.status !== "draft") return;
+  const identity = await currentPatient().catch(() => null);
+  if (identity && isPatientOf(identity, record)) await activateDraft(record._id).catch(() => false);
+}
+
+/** Whether the person in this chat is signed in, and whether they are the patient on the case it opened. */
+async function whoIsAsking(intake: WebIntake): Promise<{ signedIn: boolean; owner: boolean }> {
+  const identity = await currentPatient().catch(() => null);
+  if (!identity || !intake.caseReference) return { signedIn: Boolean(identity), owner: false };
+  const record = await getCase(intake.caseReference).catch(() => null);
+  return { signedIn: true, owner: Boolean(record && isPatientOf(identity, record)) };
 }
 
 const QUESTION_START =
@@ -517,7 +548,16 @@ async function askNextOrOpen(input: TurnInput, intake: WebIntake, lang: SayLang,
   }
   if (input.dryRun) return { reply: [lead, TEST_CASE_NOTE].filter(Boolean).join(" "), state: "collecting_profile", via: "profile" };
 
-  const reference = await createCaseFromWebIntake(intake, input.locale);
+  const { reference, draft } = await createCaseFromWebIntake(intake, input.locale);
+  if (draft) {
+    const held = CASE_HELD[lang].replace("{name}", (intake.fields.name ?? "").split(" ")[0]);
+    return {
+      reply: [lead, held].filter(Boolean).join(" "),
+      state: "complete",
+      links: [{ kind: "page", label: SIGN_IN_LINK[lang], href: `/${input.locale}/portal/patient/login?verify=case` }],
+      via: "profile",
+    };
+  }
   const phone = intake.fields.phone ? `+${intake.fields.phone.replace(/\D/g, "")}` : "";
   // After the AI's own thanks, the case news starts without a second one.
   const template = lead ? CASE_OPENED[lang].replace(/^[^.]*\{name\}\.\s*/, "") : CASE_OPENED[lang];
@@ -533,6 +573,13 @@ async function askNextOrOpen(input: TurnInput, intake: WebIntake, lang: SayLang,
     via: "profile",
   };
 }
+
+/**
+ * What the assistant knows about a case when the person is not signed in as its patient:
+ * nothing. Details of a case or account are shown in the chat only after signing in.
+ */
+const SIGN_IN_FOR_DETAILS =
+  "The patient opened a case in this chat, but has not signed in. Case and account details are shared only after signing in. Do not state any status, plan, hospital, date or reference. If they ask about their case, its status or their plan, say you can show it once they sign in, and set command to sign_in.";
 
 /** What the AI may say about the case: only what the backend holds, never a guess. */
 async function caseSummary(intake: WebIntake): Promise<string> {

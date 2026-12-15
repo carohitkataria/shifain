@@ -37,7 +37,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-type Query = { with?: string; otp?: string; sent?: string; email?: string; phone?: string; id?: string; ref?: string; dev?: string; error?: string; then?: string; forgot?: string };
+type Query = { verify?: string; with?: string; otp?: string; sent?: string; email?: string; phone?: string; id?: string; ref?: string; dev?: string; error?: string; then?: string; forgot?: string };
 
 /** What the right-hand column shows. */
 type View = "password" | "otp-email" | "code-email" | "otp-whatsapp" | "code-whatsapp" | "forgot" | "reference" | "code-reference";
@@ -191,6 +191,12 @@ export default async function PatientLoginPage({ params, searchParams }: { param
         <h1 className="pl-title">{t(title, locale)}</h1>
         {lead ? <p className="pl-lead">{lead}</p> : null}
       </div>
+
+      {query.verify === "case" && !error ? (
+        <p className="pl-dev" role="status">
+          {t(LOGIN.heldRequest, locale)}
+        </p>
+      ) : null}
 
       {error ? (
         <p className="pl-alert" role="alert">

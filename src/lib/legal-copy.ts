@@ -15,7 +15,7 @@ export type LegalSection = { title: L; paragraphs: L[] };
 export type LegalDoc = { title: L; lead: L; sections: LegalSection[] };
 
 /** The version date, shown in the reader's language. */
-export const LEGAL_UPDATED = "2026-12-13";
+export const LEGAL_UPDATED = "2026-12-15";
 
 export const LEGAL_COMMON = {
   updated: l("Last updated", "Последнее обновление", "Oxirgi yangilanish"),
@@ -79,6 +79,11 @@ export const PRIVACY: LegalDoc = {
           "Service providers that process it for us: an AI service (Google Gemini, or Anthropic Claude as a backup) reads reports to draft your plan; ElevenLabs turns speech into text and back in voice chat; Resend sends our emails; Telegram and WhatsApp carry messages you choose to receive there; MongoDB Atlas stores our database. They may process data outside your country and outside India.",
           "Сервисы, которые обрабатывают данные по нашему поручению: сервис ИИ (Google Gemini или, как запасной, Anthropic Claude) читает документы, чтобы составить черновик плана; ElevenLabs преобразует речь в текст и обратно в голосовом чате; Resend отправляет наши письма; Telegram и WhatsApp доставляют сообщения, если вы выбрали эти каналы; MongoDB Atlas хранит нашу базу данных. Они могут обрабатывать данные за пределами вашей страны и Индии.",
           "Biz uchun ma'lumotlarni qayta ishlaydigan xizmatlar: sun'iy intellekt xizmati (Google Gemini yoki zaxira sifatida Anthropic Claude) rejangiz loyihasini tuzish uchun hujjatlarni o'qiydi; ElevenLabs ovozli chatda nutqni matnga va aksincha aylantiradi; Resend xatlarimizni yuboradi; Telegram va WhatsApp siz tanlagan xabarlarni yetkazadi; MongoDB Atlas ma'lumotlar bazamizni saqlaydi. Ular ma'lumotlarni mamlakatingiz va Hindistondan tashqarida qayta ishlashi mumkin.",
+        ),
+        l(
+          "Other patients, in Connections: when you sign in to your account, other signed-in patients and family members can see your name, city, country and photo, so people from the same place can find each other. Turn on privacy mode in Connections to hide them. Your phone number is shown only to people whose connection request you accept, and messages are seen only by the two of you. Nothing about your health or your case is shown there.",
+          "Другие пациенты, в разделе «Земляки»: когда вы входите в аккаунт, другие пациенты и члены их семей, вошедшие в аккаунт, видят ваше имя, город, страну и фото, чтобы люди из одних мест могли найти друг друга. Включите режим приватности в разделе «Земляки», чтобы скрыть их. Ваш номер телефона видят только те, чей запрос вы приняли, а сообщения — только вы двое. Ничего о вашем здоровье и вашем случае там не показывается.",
+          "Boshqa bemorlar, «Hamyurtlar» bo'limida: akkauntingizga kirganingizda, akkauntga kirgan boshqa bemorlar va oila a'zolari ismingiz, shahringiz, mamlakatingiz va rasmingizni ko'radi — bir joydan kelganlar bir-birini topishi uchun. Ularni yashirish uchun «Hamyurtlar»da maxfiylik rejimini yoqing. Telefon raqamingiz faqat so'rovini qabul qilganlaringizga ko'rinadi, xabarlarni esa faqat ikkalangiz ko'rasiz. U yerda sog'lig'ingiz yoki ishingiz haqida hech narsa ko'rsatilmaydi.",
         ),
       ],
     },

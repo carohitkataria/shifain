@@ -4,7 +4,13 @@ import { getDb } from "./db";
 import { caseNumber, countryCodeFor, MIN_PHONE_DIGITS, phonesMatch } from "./access-rules";
 import type { Plan } from "./ai/plan-schema";
 
-export type CaseStatus = "new" | "planning" | "planned" | "plan-failed" | "confirmed" | "closed";
+/**
+ * "draft": kept but not opened yet. The request used a phone or email that
+ * already belongs to an account or earlier case, so it waits until that
+ * patient signs in or confirms a code (activateDraft). Nothing is planned,
+ * sent or shown to the patient while it waits.
+ */
+export type CaseStatus = "draft" | "new" | "planning" | "planned" | "plan-failed" | "confirmed" | "closed";
 
 export type CaseReport = {
   /** Matches the stored file's id, so a coordinator can open it. */
@@ -83,8 +89,6 @@ export type PatientPreferences = {
   /** How the patient wants to be reached; the main one first. */
   channels?: import("./journey-rules").ContactChannel[];
   mainChannel?: import("./journey-rules").ContactChannel;
-  /** Whether others from home, here at the same time, may see them in Companions. */
-  companionsVisible?: boolean;
   /** Someone at home to call in an emergency. */
   homeContact?: { name: string; phone: string; relation: string | null } | null;
 };
@@ -210,7 +214,8 @@ export async function casesForPhone(digits: string, limit = 20): Promise<Patient
   const db = await getDb();
   const found = await db
     .collection<PatientCase>("cases")
-    .find({ "patient.phone": { $regex: tailPattern(digits) } } as never)
+    // A draft is not the patient's until they sign in or confirm a code (activateDraft).
+    .find({ "patient.phone": { $regex: tailPattern(digits) }, status: { $ne: "draft" } } as never)
     .sort({ createdAt: -1 })
     .limit(limit * 2)
     .toArray();
@@ -245,7 +250,7 @@ export async function casesForEmail(email: string, limit = 20): Promise<PatientC
   const address = emailMatcher(email);
   const found = await db
     .collection<PatientCase>("cases")
-    .find({ $or: [{ "patient.email": address }, { accountEmail: address }] } as never)
+    .find({ $or: [{ "patient.email": address }, { accountEmail: address }], status: { $ne: "draft" } } as never)
     .sort({ createdAt: -1 })
     .limit(limit)
     .toArray();
