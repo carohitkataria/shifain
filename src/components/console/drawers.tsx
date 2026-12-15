@@ -20,6 +20,7 @@ import {
 import { careContext, type JourneyCase } from "@/lib/journey";
 import { RIDE_PLACES, RIDE_STATUSES, arrivalDate, balanceDue, paidTotal, TELEGRAM_FIRST } from "@/lib/journey-rules";
 import { describeRequest } from "@/lib/cases";
+import { accountForCase, addressLine } from "@/lib/patient-auth";
 import { COUNTRIES } from "@/lib/countries";
 import { listPartners } from "@/lib/partners";
 import { currentActor } from "@/lib/onboarding";
@@ -326,7 +327,15 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
       </Frame>
     );
   }
-  const [ctx, coords, providers, rows, partners] = await Promise.all([careContext(record), consoleCoordinators(), consoleProviders(), caseRows(), listPartners()]);
+  const [ctx, coords, providers, rows, partners, account] = await Promise.all([
+    careContext(record),
+    consoleCoordinators(),
+    consoleProviders(),
+    caseRows(),
+    listPartners(),
+    // The patient's own account (address, gender), when they signed up.
+    accountForCase(record.patient).catch(() => null),
+  ]);
   const row = rows.find((item) => item.id === record._id);
   const here = withDrawer(url, { d: "case", ref: record._id, tab });
   const drivers = providers.filter((item) => item.kind === "driver");
@@ -395,8 +404,10 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                 ["Source", row?.source ?? null],
                 ["Partner", partnerName],
                 ["Country", record.patient.country],
+                ["Address", addressLine(account)],
                 ["Phone", record.patient.phone],
                 ["Email", record.patient.email],
+                ["Gender", account ? (account.gender === "female" ? "Female" : account.gender === "male" ? "Male" : "Prefer not to say") : null],
                 ["Language", record.locale.toUpperCase()],
                 ["Arrival", arrivalDate(record)],
                 ["Quote", record.billing?.quote != null ? `${record.billing.currency} ${record.billing.quote.toLocaleString()}` : null],

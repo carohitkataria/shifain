@@ -192,6 +192,23 @@ export async function accountForPhone(digits: string): Promise<PatientAccount | 
   return candidates.find((account) => phonesMatch(`${account.dial}${account.phone}`, digits)) ?? null;
 }
 
+/** The patient account behind a case: by its email, else by its phone number. */
+export async function accountForCase(patient: { email: string | null; phone: string }): Promise<PatientAccount | null> {
+  if (patient.email) {
+    const byEmail = await getPatientAccount(patient.email);
+    if (byEmail) return byEmail;
+  }
+  return patient.phone ? accountForPhone(patient.phone) : null;
+}
+
+/** "House 12, Main Road, Chennai 600001" from the address given at sign-up; null when there is none. */
+export function addressLine(account: Pick<PatientAccount, "address" | "city" | "postalCode"> | null): string | null {
+  if (!account) return null;
+  const place = [account.city, account.postalCode].filter(Boolean).join(" ");
+  const line = [account.address, place].filter(Boolean).join(", ");
+  return line || null;
+}
+
 /** Whether this address may sign in: it has an account, or a case was opened with it. */
 async function isKnownEmail(email: string): Promise<boolean> {
   const db = await getDb();
