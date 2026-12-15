@@ -39,10 +39,11 @@ export const SECTIONS: Section[] = [
     label: "Catalogue",
     icon: "hospital",
     href: "/admin/hospitals",
-    match: starts("/admin/hospitals", "/admin/doctors", "/admin/import"),
+    match: starts("/admin/hospitals", "/admin/doctors", "/admin/diseases", "/admin/import"),
     tabs: [
       { label: "Hospitals", href: "/admin/hospitals", match: starts("/admin/hospitals") },
       { label: "Doctors", href: "/admin/doctors", match: starts("/admin/doctors") },
+      { label: "Diseases", href: "/admin/diseases", match: starts("/admin/diseases") },
       { label: "Import a sheet", href: "/admin/import" },
     ],
   },

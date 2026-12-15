@@ -11,7 +11,7 @@ export type Disease = {
   primarySpecialtyCode: string;
   specialtyCodes: string[];
   categoryCode: string;
-};
+} & import("./pricing-rules").DiseaseSettings;
 
 export type Treatment = {
   _id: string;
