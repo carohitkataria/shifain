@@ -48,6 +48,13 @@ type Scenario = {
   turns: Turn[];
 };
 
+/** A stable, distinct address per scenario (10.x.y.z), for the per-address limits. */
+function visitorIp(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return `10.${(hash >>> 16) & 255}.${(hash >>> 8) & 255}.${hash & 255}`;
+}
+
 const args = process.argv.slice(2);
 const live = args.includes("--live");
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
@@ -198,7 +205,8 @@ async function play(scenario: Scenario): Promise<Outcome[]> {
         locale: cyrillicPage ? "uz" : scenario.locale,
         detectedLanguage: turn.voice,
         dryRun: true,
-        ip: "127.0.0.1",
+        // Each scenario is its own visitor, so one scenario's sign-in tries never count against another's.
+        ip: visitorIp(scenario.id),
         pageHospitalId: scenario.state?.pageHospitalId ?? null,
       });
       const screen = forScreen(reply as unknown as Record<string, unknown>, cyrillicPage);

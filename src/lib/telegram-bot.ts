@@ -1,4 +1,5 @@
 import "server-only";
+import { activateDraftsForPhone } from "./case-flow";
 import {
   sendMessage,
   answerCallback,
@@ -900,6 +901,8 @@ async function handlePhoneSaved(chatId: number, userId: number, digits: string):
     state: "ready",
     stateData: null,
   });
+  // A request kept as a draft because this number was registered opens now that Telegram vouched for it.
+  await activateDraftsForPhone(digits).catch(() => 0);
   const latest = (await casesForPhone(digits, 1))[0];
   if (latest && !existing?.caseReference) await linkContactToCase("patient", userId, latest._id, null).catch(() => undefined);
 }
@@ -907,6 +910,8 @@ async function handlePhoneSaved(chatId: number, userId: number, digits: string):
 /** The sender's own number (the caller checked the contact is theirs). */
 async function handlePhoneShared(chatId: number, userId: number, phone: string): Promise<void> {
   const digits = normalisePhone(phone);
+  // A request kept as a draft because this number was registered opens now that Telegram vouched for it.
+  await activateDraftsForPhone(digits).catch(() => 0);
   await upsertTelegramContact({
     telegramUserId: userId,
     telegramChatId: chatId,
@@ -956,7 +961,7 @@ async function handlePhoneShared(chatId: number, userId: number, phone: string):
     await updateContactState("patient", userId, "ready");
 
     const statusEmoji = {
-      new: "🆕", planning: "⏳", planned: "✅",
+      draft: "📝", new: "🆕", planning: "⏳", planned: "✅",
       "plan-failed": "⚠️", confirmed: "🎯", closed: "📁",
     } as const;
 
