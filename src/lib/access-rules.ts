@@ -131,3 +131,57 @@ export function codeDestinations(
   if (available.email && email) out.push({ via: "email", to: email });
   return out;
 }
+
+// ---------------------------------------------------------------- a new case for a known contact
+
+/** An account or earlier case that already holds a phone number or email. */
+export type KnownContact = { emails: (string | null | undefined)[]; phones: (string | null | undefined)[] };
+
+/**
+ * Whether a new case may open for these details straight away. When the
+ * phone or email already belongs to an account or an earlier case, only that
+ * patient, signed in (password, one-time code or verified Telegram number),
+ * may open another one; anyone else's request waits as a draft until they
+ * sign in or confirm a code. Details nobody holds yet are free to use.
+ */
+export function mayOpenFor(identity: Identity | null, known: KnownContact[]): boolean {
+  if (known.length === 0) return true;
+  if (!identity) return false;
+  return known.every((holder) =>
+    identity.kind === "email"
+      ? holder.emails.some((email) => sameEmail(email, identity.email))
+      : holder.phones.some((phone) => phonesMatch(phone, identity.digits)),
+  );
+}
+
+// ---------------------------------------------------------------- the referring doctor
+
+export type ReferredCase = {
+  _id: string;
+  patient: { phone: string; email?: string | null };
+  referredBy?: string | null;
+  createdAt: string;
+};
+
+/**
+ * The partner doctor who referred this patient before, found by phone or
+ * email among earlier cases: the first referral inside the attribution
+ * window wins. Null when no partner referred them in that time.
+ */
+export function earlierReferrer(
+  patient: { phone: string; email?: string | null },
+  candidates: ReferredCase[],
+  options: { excludeId: string; windowDays: number; ignore?: ReadonlySet<string>; now?: number },
+): string | null {
+  const since = (options.now ?? Date.now()) - options.windowDays * 86_400_000;
+  const match = candidates
+    .filter((item) => item._id !== options.excludeId && item.referredBy && !options.ignore?.has(item.referredBy))
+    .filter((item) => Date.parse(item.createdAt) >= since)
+    .filter(
+      (item) =>
+        phonesMatch(item.patient.phone, patient.phone) ||
+        (Boolean(patient.email) && sameEmail(item.patient.email, patient.email ?? "")),
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return match?.referredBy ?? null;
+}

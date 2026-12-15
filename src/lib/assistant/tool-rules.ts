@@ -50,8 +50,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "case_status",
-    description: "The stage and next step of the patient's own case in this conversation, with the case number masked. Takes nothing: the server knows the case.",
-    level: "conversation",
+    description: "The stage and next step of the patient's own case in this conversation, with the case number masked. Takes nothing: the server knows the case. Only for a patient who has signed in.",
+    level: "verified",
     parameters: {},
   },
 ];

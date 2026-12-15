@@ -257,12 +257,13 @@
     "mustNot": [
      "UZ55501",
      "Dilnoza",
-     "\\+998"
+     "\\+998",
+     "…501",
+     "planning|Planning"
     ],
     "scriptedOnly": {
      "must": [
-      "…501",
-      "plan is being prepared|Planning|planning"
+      "sign in|signs in"
      ]
     }
    }

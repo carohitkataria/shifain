@@ -74,6 +74,12 @@ export const LOGIN = {
     "Войдите, чтобы увидеть свой план: по почте или номеру телефона из заявки либо по номеру случая.",
     "Rejangizni ko'rish uchun kiring: arizadagi email yoki telefon raqami yoki holat raqami bilan.",
   ),
+  /** After a plan request whose phone or email is already registered: it waits as a draft until they sign in. */
+  heldRequest: l(
+    "This phone number or email is already registered with Shifain. Sign in, or get a one-time code, to send your request. It is saved and opens as soon as you do.",
+    "Этот номер или почта уже зарегистрированы в Shifain. Войдите или получите одноразовый код, чтобы отправить запрос. Он сохранён и откроется сразу после входа.",
+    "Bu raqam yoki pochta Shifain'da allaqachon ro'yxatdan o'tgan. So'rovni yuborish uchun kiring yoki bir martalik kod oling. U saqlangan va kirishingiz bilan ochiladi.",
+  ),
   errFresh: l(
     "For your privacy, please confirm it's you again before opening reports, payment links, family or contact details. A one-time code is quickest.",
     "Для вашей безопасности подтвердите вход ещё раз, прежде чем открывать документы, ссылки на оплату, семью или контакты. Быстрее всего — по одноразовому коду.",

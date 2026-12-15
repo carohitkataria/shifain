@@ -147,6 +147,7 @@ export const DOCTOR_COPY = {
       telegram: l("Via Telegram", "Через Telegram", "Telegram orqali"),
       "web-chat": l("Via website chat", "Через чат на сайте", "Sayt chati orqali"),
       manual: l("Added by coordinator", "Добавлено координатором", "Koordinator qo'shdi"),
+      returning: l("Came back to you (same phone or email)", "Вернулся к вам (тот же телефон или почта)", "Sizga qaytdi (o'sha telefon yoki pochta)"),
     },
     selfReferredNote: l(
       "Patients who came through your link share their details with us directly, so you see their progress but not their medical plan.",
