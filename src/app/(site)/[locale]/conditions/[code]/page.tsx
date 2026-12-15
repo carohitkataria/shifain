@@ -7,6 +7,8 @@ import { getContent } from "@/lib/store";
 import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { accreditationLabels, listSpecialties, priceBandsFor, type Disease, type MatchingRule, type Treatment } from "@/lib/catalogue";
 import { doctorSpecialtyCodes, doctorsFor, hospitalsFor } from "@/lib/directory";
+import { ratesForDiseases } from "@/lib/pricing";
+import { resolvePrice } from "@/lib/pricing-rules";
 import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { estimateFor } from "@/lib/ai/estimate";
 import { CONDITION_COPY } from "@/lib/directory-copy";
@@ -17,6 +19,12 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 const money = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
+/** "$4,500–$7,000", or "INR 300,000" style for other currencies. */
+const priceText = (currency: string | null, min: number | null, max: number | null) => {
+  const amount = (value: number) => (currency === "USD" || !currency ? money(value) : `${currency} ${Math.round(value).toLocaleString("en-IN")}`);
+  if (min === null) return "";
+  return max !== null && max !== min ? `${amount(min)}–${amount(max)}` : amount(min);
+};
 
 export default async function ConditionPage({
   params,
@@ -46,6 +54,10 @@ export default async function ConditionPage({
     hospitalsFor(codes),
     doctorsFor(codes, 12),
   ]);
+  // Hospitals' own prices for this disease (Console → Hospitals → Diseases & rates), and its general estimate.
+  const rates = await ratesForDiseases([code]);
+  const general = resolvePrice(code, disease, rates);
+  const fromPrice = (hospitalId: string) => resolvePrice(code, disease, rates, { hospitalId });
 
   const treatmentById = new Map(treatments.map((item) => [item._id, item]));
   const specialtyName = (value: string) =>
@@ -69,6 +81,31 @@ export default async function ConditionPage({
               {t(CONDITION_COPY.specialty, locale)}: {specialtyName(disease.primarySpecialtyCode)}
               {disease.icd10 ? ` · ICD-10 ${disease.icd10}` : ""}
             </p>
+
+            {disease.description?.en ? <p className="mt-5 leading-relaxed text-ink-soft">{t(disease.description, locale)}</p> : null}
+
+            {disease.stay || general.source === "general" ? (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {disease.stay?.inpatientNights ? (
+                  <span className="chip">
+                    <Icon name="bed" className="h-4 w-4" />
+                    {t(CONDITION_COPY.typicalStay, locale)}: {disease.stay.inpatientNights.min}–{disease.stay.inpatientNights.max} {t(CONDITION_COPY.nights, locale)}
+                  </span>
+                ) : null}
+                {disease.stay?.daysInCountry ? (
+                  <span className="chip">
+                    <Icon name="clock" className="h-4 w-4" />
+                    {disease.stay.daysInCountry.min}–{disease.stay.daysInCountry.max} {t(CONDITION_COPY.daysInIndia, locale)}
+                  </span>
+                ) : null}
+                {general.source === "general" && general.min !== null ? (
+                  <span className="chip" title={t(CONDITION_COPY.generalEstimate, locale)}>
+                    <Icon name="card" className="h-4 w-4" />
+                    {t(CONDITION_COPY.estimate, locale)}: {priceText(general.currency, general.min, general.max)}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
 
             <section className="mt-8">
               <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-ink-soft">
@@ -118,6 +155,14 @@ export default async function ConditionPage({
                         <span className="text-sm text-ink-soft">
                           {[hospital.city, ...accreditationLabels(hospital)].filter(Boolean).join(" · ")}
                         </span>
+                        {(() => {
+                          const price = fromPrice(hospital._id);
+                          return price.source === "hospital" && price.min !== null ? (
+                            <span className="mt-1 text-sm font-semibold text-ink">
+                              {t(CONDITION_COPY.from, locale)} {priceText(price.currency, price.min, price.max)}
+                            </span>
+                          ) : null;
+                        })()}
                       </Link>
                     </li>
                   ))}

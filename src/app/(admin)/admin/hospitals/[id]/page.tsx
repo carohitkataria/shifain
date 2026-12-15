@@ -114,7 +114,15 @@ export default async function HospitalOnboardingPage({
     <AdminShell
       title={hospital.name}
       subtitle={`${[hospital.city, hospital.state, hospital.country].filter(Boolean).join(", ")}${hospital.assignedRm ? ` · RM ${hospital.assignedRm}` : ""}`}
-      action={<StatusPill status={status} />}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Which diseases this hospital and its doctors treat, at what price. */}
+          <Link href={`${base}/rates`} className="inline-flex h-10 items-center rounded-[11px] border border-line bg-white px-4 text-[13px] font-bold text-ink hover:text-brand">
+            Diseases &amp; rates
+          </Link>
+          <StatusPill status={status} />
+        </div>
+      }
       fullWidth
     >
       <Link href="/admin/hospitals" className="mb-5 inline-block text-sm font-bold text-brand hover:underline">
