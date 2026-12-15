@@ -16,6 +16,7 @@ import { MAX_TOTAL_BYTES, hasSomethingToPlanFrom, readIntake } from "@/lib/intak
 import { openCase } from "@/lib/case-flow";
 import { attributeFromCookie } from "@/lib/referrals";
 import { alertTeamPlain } from "@/lib/team-alerts";
+import { draftCookie, mayOpenCaseNow } from "@/lib/contact-gate";
 
 const ENQUIRY_LOG =
   process.env.SHIFAIN_ENQUIRY_LOG || path.join(process.cwd(), ".data", "enquiries.jsonl");
@@ -140,6 +141,17 @@ export async function POST(request: NextRequest) {
 
   try {
     const requested = await requestedFrom(form);
+    // A phone or email that already belongs to an account or earlier case opens a case only for
+    // that patient, signed in. Anyone else's request is kept as a draft and opens once they
+    // sign in or confirm a code (the login page, then api/case/activate).
+    const gate = await mayOpenCaseNow(patient);
+    if (!gate.open) {
+      const draft = await openCase({ locale, patient, intake, source: "website", referredBy: null, requested, consentAt, status: "draft" });
+      const response = NextResponse.redirect(publicUrl(request, `/${locale}/portal/patient/login?verify=case`), 303);
+      const cookie = draftCookie(draft._id);
+      response.cookies.set(cookie.name, cookie.value, cookie.options);
+      return response;
+    }
     const record = await openCase({ locale, patient, intake, source: "website", referredBy: null, requested, consentAt });
     await attributeFromCookie(record, "link");
     if (accountEmail && accountEmail !== email) await linkCaseToAccount(record._id, accountEmail).catch(() => undefined);

@@ -41,6 +41,8 @@ export default async function PlanPage({
   if (!isDatabaseConfigured()) notFound();
   const record = await getCase(reference.trim().toUpperCase()).catch(() => null);
   // A case number alone shows nothing — not even whether the case exists.
+  // A draft has no plan yet: it opens once its patient signs in (api/case/activate checks who they are).
+  if (record?.status === "draft") redirect(`/api/case/activate?locale=${locale}&ref=${record._id}`);
   if (!record || !(await mayViewCase(record))) redirect(`/${locale}/portal/patient/login?error=plan`);
 
   const shell = (body: React.ReactNode, after?: React.ReactNode) => (

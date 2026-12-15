@@ -4,6 +4,8 @@ import { Binary } from "mongodb";
 import { getDb } from "./db";
 import { openCase } from "./case-flow";
 import { attributeFromCookie } from "./referrals";
+import { draftCookie, mayOpenCaseNow } from "./contact-gate";
+import { cookies } from "next/headers";
 import { MAX_REPORT_BYTES, type ReportUpload } from "./reports";
 import {
   type IntakeField,
@@ -270,10 +272,16 @@ export async function readWebIntakeFile(uploadId: string): Promise<{ fileName: s
   return stored?.data ? { fileName: stored.fileName, mimeType: stored.mimeType, data: Buffer.from((stored.data as Binary).buffer) } : null;
 }
 
+/**
+ * Opens the case this conversation gathered. When its phone or email already
+ * belongs to an account or earlier case and this browser is not signed in as
+ * that patient, the case is kept as a draft instead (draft: true): it opens
+ * once they sign in or confirm a code (handleWebTurn, api/case/activate).
+ */
 export async function createCaseFromWebIntake(
   intake: WebIntake,
   locale: Locale = "en",
-): Promise<string> {
+): Promise<{ reference: string; draft: boolean }> {
   const { fields } = intake;
 
   const description = [
@@ -306,14 +314,17 @@ export async function createCaseFromWebIntake(
     }
   }
 
+  const patient = {
+    name: fields.name || "Website patient",
+    phone: fields.phone ? `+${fields.phone.replace(/\D/g, "")}` : "",
+    country: fields.country || "Unknown",
+    email: intake.email ?? null,
+  };
+  const draft = !(await mayOpenCaseNow(patient)).open;
   const record = await openCase({
     locale,
-    patient: {
-      name: fields.name || "Website patient",
-      phone: fields.phone ? `+${fields.phone.replace(/\D/g, "")}` : "",
-      country: fields.country || "Unknown",
-      email: intake.email ?? null,
-    },
+    patient,
+    ...(draft ? { status: "draft" as const } : {}),
     intake: {
       route: uploads.length > 0 ? "reports" : "description",
       statedNeed: fields.treatment || "",
@@ -333,7 +344,17 @@ export async function createCaseFromWebIntake(
     source: "web-chat",
     referredBy: null,
   });
-  await attributeFromCookie(record, "web-chat");
+  if (draft) {
+    // This browser opens the draft after signing in on the website (the portal sends it to api/case/activate).
+    try {
+      const cookie = draftCookie(record._id);
+      (await cookies()).set(cookie.name, cookie.value, cookie.options);
+    } catch {
+      // Outside a request (tests): the chat itself still opens it once its patient signs in.
+    }
+  } else {
+    await attributeFromCookie(record, "web-chat");
+  }
 
   const db = await getDb();
   await db.collection<WebIntake>(COLLECTION).updateOne(
@@ -341,7 +362,7 @@ export async function createCaseFromWebIntake(
     { $set: { complete: true, state: "complete" as IntakeState, caseReference: record._id, updatedAt: new Date().toISOString() } },
   );
 
-  return record._id;
+  return { reference: record._id, draft };
 }
 
 export async function setPendingCommand(sessionId: string, command: Omit<PendingCommand, "expiresAt"> | null): Promise<void> {

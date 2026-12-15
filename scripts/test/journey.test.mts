@@ -1,6 +1,6 @@
 /**
  * The patient journey, without a database: the to-do list, the calendar the
- * plan creates, the plan status tiles, the journey stepper, companions and
+ * plan creates, the plan status tiles, the journey stepper and
  * the messenger suggested for a country.
  *
  *   node --experimental-strip-types scripts/test/journey.test.mts
@@ -8,7 +8,6 @@
 import assert from "node:assert/strict";
 import {
   calendarEvents,
-  companionMatches,
   contactChannels,
   documentList,
   nextEvent,
@@ -20,7 +19,6 @@ import {
   suggestedMessenger,
   todoList,
   type CaseView,
-  type CompanionCandidate,
 } from "../../src/lib/journey-rules.ts";
 
 const NOW = "2026-10-20T10:00:00.000Z";
@@ -135,18 +133,4 @@ const feed = notificationFeed(
 assert.equal(feed[0].kind, "message");
 assert.ok(feed.some((item) => item.kind === "payment"));
 
-// companions: same country, overlapping dates, both visible
-const me: CompanionCandidate = { reference: "A", firstName: "Aziz K.", country: "Uzbekistan", locale: "ru", visible: true, hotelId: "h1", hospitalId: "x", city: "Gurgaon", from: "2026-11-02", to: "2026-11-14" };
-const others: CompanionCandidate[] = [
-  { ...me, reference: "B", firstName: "Bek T." },
-  { ...me, reference: "C", hotelId: "h2", from: "2026-12-01", to: "2026-12-10" },
-  { ...me, reference: "D", country: "Kenya" },
-  { ...me, reference: "E", visible: false },
-  { ...me, reference: "F", hotelId: "h2", hospitalId: "y", city: "gurgaon", from: "2026-11-10", to: null },
-];
-const found = companionMatches(me, others);
-assert.deepEqual(found.hotel.map((item) => item.reference), ["B"]);
-assert.deepEqual(found.hospital.map((item) => item.reference), ["B"]);
-assert.deepEqual(found.city.map((item) => item.reference), ["B", "F"]);
-
-console.log("journey: calendar, to-do, plan tiles, stepper, notifications, companions and channels pass");
+console.log("journey: calendar, to-do, plan tiles, stepper, notifications and channels pass");

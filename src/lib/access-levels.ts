@@ -4,7 +4,7 @@
  * below runs before the command does. Pure, so it can be tested.
  *
  *   public        anyone — treatments, hospitals, doctors, starting prices, the process
- *   conversation  the chat that opened a case — that one case's status, reference masked
+ *   conversation  the chat that opened a case — its plan page link (the browser that opened it may see it)
  *   verified      passed a one-time code, a verified Telegram number or a password —
  *                 plan changes, reports, payments, family, contact details
  *
@@ -40,10 +40,11 @@ export const COMMAND_LEVELS: Record<CommandName, { level: AccessLevel; sensitive
   home: { level: "public" },
   portal: { level: "public" },
   emergency: { level: "public" },
-  // The case this conversation opened: its status, and its plan page (the browser that opened it may see it).
-  case_status: { level: "conversation" },
+  // The plan page of the case this conversation opened (the browser that opened it may see it).
   open_plan: { level: "conversation" },
-  // Everything else about a case is the patient's, once they have proved who they are.
+  // Anything about a case or account is shown in the chat only once the patient has signed in
+  // (a password, a one-time code or a verified Telegram number), including the case's status.
+  case_status: { level: "verified" },
   my_cases: { level: "verified" },
   edit_plan: { level: "verified" },
   set_city: { level: "verified" },

@@ -208,7 +208,7 @@ export type CaseView = JourneyFields & {
   } | null;
   reports: { id?: string; filename: string; kind?: string; source?: string }[];
   appointments?: { id: string; kind: string; date: string; window: string; status: string; confirmedSlot?: string | null; updatedAt: string; requestedAt: string }[];
-  preferences?: { companionsVisible?: boolean; channels?: string[]; mainChannel?: string };
+  preferences?: { channels?: string[]; mainChannel?: string };
 };
 
 export const emptyCare = (): CareTeam => ({
@@ -510,37 +510,6 @@ export function notificationFeed(record: CaseView, desk: { at: string; text: str
     feed.push({ id: `m-${index}-${message.at}`, at: message.at, kind: "message", title: message.text.slice(0, 80), sub: null, section: "messages" });
   }
   return feed.filter((item) => item.at).sort((a, b) => b.at.localeCompare(a.at));
-}
-
-// ---------------------------------------------------------------- companions
-
-export type CompanionCandidate = {
-  reference: string;
-  firstName: string;
-  country: string;
-  locale: string;
-  visible: boolean;
-  hotelId: string | null;
-  hospitalId: string | null;
-  city: string | null;
-  from: string | null;
-  to: string | null;
-};
-
-const overlaps = (a: CompanionCandidate, b: CompanionCandidate) =>
-  !a.from || !b.from || ((b.to ?? b.from) >= a.from && (a.to ?? a.from) >= b.from);
-
-/**
- * People from the same country, here at the same time, who both chose to be
- * seen: grouped by the same hotel, the same hospital, or the same city.
- */
-export function companionMatches(me: CompanionCandidate, others: CompanionCandidate[]) {
-  const pool = others.filter((other) => other.reference !== me.reference && other.visible && other.country === me.country && overlaps(me, other));
-  return {
-    hotel: me.hotelId ? pool.filter((other) => other.hotelId === me.hotelId) : [],
-    hospital: me.hospitalId ? pool.filter((other) => other.hospitalId === me.hospitalId) : [],
-    city: me.city ? pool.filter((other) => other.city && other.city.toLowerCase() === me.city!.toLowerCase()) : [],
-  };
 }
 
 // ---------------------------------------------------------------- channels
