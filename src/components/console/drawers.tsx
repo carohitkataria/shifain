@@ -20,6 +20,38 @@ import {
 import { careContext, type JourneyCase } from "@/lib/journey";
 import { RIDE_PLACES, RIDE_STATUSES, arrivalDate, balanceDue, paidTotal, TELEGRAM_FIRST } from "@/lib/journey-rules";
 import { describeRequest } from "@/lib/cases";
+import { visaOf } from "@/lib/visa";
+import { DETAIL_FIELDS, STEP_OWNER, progress, stateOf, stepsFor, whoseTurn, type VisaDetails, type VisaStep } from "@/lib/visa-rules";
+import { visaDecideAction, visaHospitalLinkAction, visaMarkAction, visaNeededAction, visaUploadAction } from "@/app/(admin)/admin/visa-actions";
+
+const VISA_STEP_LABEL: Record<VisaStep, string> = {
+  details: "Passport details",
+  passport: "Passport bio page",
+  photo: "Photo (white background)",
+  reports: "Medical reports",
+  attendants: "Attendants' passports",
+  letter: "Hospital invitation letter",
+  review: "Documents checked",
+  filed: "Application filed",
+  granted: "E-visa issued",
+};
+const VISA_FIELD_LABEL: Record<keyof VisaDetails, string> = {
+  fullName: "Full name",
+  dateOfBirth: "Date of birth",
+  placeOfBirth: "Place of birth",
+  nationality: "Nationality",
+  passportNumber: "Passport no.",
+  passportIssued: "Issued",
+  passportExpires: "Valid until",
+  passportPlace: "Place of issue",
+  homeAddress: "Home address",
+  fatherName: "Father",
+  motherName: "Mother",
+  maritalStatus: "Marital status",
+  profession: "Profession",
+  arrivalDate: "Arrival",
+  arrivalPort: "Arrival airport",
+};
 import { COUNTRIES } from "@/lib/countries";
 import { listPartners } from "@/lib/partners";
 import { currentActor } from "@/lib/onboarding";
@@ -297,6 +329,7 @@ const CASE_TABS = [
   ["plan", "Plan"],
   ["schedule", "Schedule"],
   ["reports", "Reports"],
+  ["visa", "Visa"],
   ["messages", "Messages"],
   ["family", "Family"],
   ["payments", "Payments"],
@@ -783,6 +816,121 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
         <Note tone="teal" icon="file">
           Files are kept on the case until it is deleted.
         </Note>
+      </div>
+    );
+  }
+
+  if (tab === "visa") {
+    const visa = visaOf(record);
+    const turn = whoseTurn(visa);
+    const { done: stepsDone, total: stepsTotal } = progress(visa);
+    const fileLink = (fileId: string | null) =>
+      fileId ? (
+        <a href={`/api/admin/report/${record._id}/${record._id}-${fileId}`} target="_blank" rel="noopener noreferrer" aria-label="Open the file" className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-ink-muted hover:bg-surface-muted">
+          <CIcon name="download" size={16} />
+        </a>
+      ) : null;
+    const hiddenVisa = (
+      <>
+        <input type="hidden" name="reference" value={record._id} />
+        <input type="hidden" name="back" value={caseBack} />
+      </>
+    );
+    body = (
+      <div className="space-y-3">
+        <Panel>
+          <form action={visaNeededAction} className="flex flex-wrap items-center gap-3">
+            {hiddenVisa}
+            <span className="flex-1 text-[13px]">
+              <b>Visa filed by Shifain</b>
+              <small className="block text-ink-muted">On when the patient kept &quot;Medical visa support&quot; in their plan.</small>
+            </span>
+            <select name="needed" defaultValue={visa.needed ? "on" : "off"} className={`${field} !w-auto`}>
+              <option value="on">Yes</option>
+              <option value="off">No</option>
+            </select>
+            <button className={`${btn.ghost} ${btn.sm}`}>Save</button>
+          </form>
+        </Panel>
+        {visa.needed ? (
+          <>
+            <Note tone={turn ? (turn.owner === "coordinator" ? "amber" : "sky") : "green"} icon={turn ? "clock" : "check"}>
+              {turn
+                ? `${stepsDone} of ${stepsTotal} done. Now: ${turn.owner === "patient" ? "the patient" : turn.owner === "hospital" ? "the hospital (letter)" : "you"} — ${VISA_STEP_LABEL[turn.step]}.`
+                : "Visa issued. The patient has been told."}
+              {visa.applicationId ? ` Application ${visa.applicationId}.` : ""}
+            </Note>
+            <Panel>
+              {stepsFor(visa).map((step) => {
+                const state = stateOf(visa, step);
+                return (
+                  <div key={step} className="border-b border-surface-muted py-2.5 last:border-b-0">
+                    <Row
+                      lead={<Chip icon={state.status === "done" ? "check" : state.status === "rejected" ? "x" : "clock"} tone={state.status === "done" ? "green" : state.status === "rejected" ? "red" : "grey"} small />}
+                      title={VISA_STEP_LABEL[step]}
+                      sub={`${STEP_OWNER[step] === "patient" ? "Patient" : STEP_OWNER[step] === "hospital" ? "Hospital" : "Coordinator"} · ${state.status}${state.note ? ` · ${state.note}` : ""}${state.by ? ` · by ${state.by}` : ""}`}
+                      right={fileLink(state.fileId)}
+                    />
+                    {STEP_OWNER[step] === "patient" && state.status === "done" ? (
+                      <form action={visaDecideAction} className="mt-2 flex flex-wrap gap-2">
+                        {hiddenVisa}
+                        <input type="hidden" name="step" value={step} />
+                        <input name="note" placeholder="What needs fixing (sent to the patient)" className={`${field} min-w-48 flex-1`} />
+                        <button name="decision" value="reject" className={`${btn.danger} ${btn.sm} !h-10`}>
+                          Send back
+                        </button>
+                      </form>
+                    ) : null}
+                    {STEP_OWNER[step] === "patient" && state.status !== "done" ? (
+                      <form action={visaDecideAction} className="mt-2">
+                        {hiddenVisa}
+                        <input type="hidden" name="step" value={step} />
+                        <button name="decision" value="accept" className={`${btn.ghost} ${btn.sm}`}>
+                          Mark done (received another way)
+                        </button>
+                      </form>
+                    ) : null}
+                    {step === "letter" || step === "granted" ? (
+                      <form action={visaUploadAction} encType="multipart/form-data" className="mt-2 flex flex-wrap items-center gap-2">
+                        {hiddenVisa}
+                        <input type="hidden" name="step" value={step} />
+                        <input type="file" name="file" required accept="application/pdf,image/*" className="min-w-48 flex-1 text-[13px]" />
+                        <button className={`${btn.primary} ${btn.sm}`}>{step === "letter" ? "Upload the letter" : "Upload the e-visa"}</button>
+                      </form>
+                    ) : null}
+                    {step === "letter" && state.status !== "done" ? (
+                      <form action={visaHospitalLinkAction} className="mt-2">
+                        {hiddenVisa}
+                        <button className={`${btn.soft} ${btn.sm}`}>Email the hospital its upload link</button>
+                      </form>
+                    ) : null}
+                    {step === "review" && state.status !== "done" ? (
+                      <form action={visaMarkAction} className="mt-2">
+                        {hiddenVisa}
+                        <input type="hidden" name="step" value="review" />
+                        <button className={`${btn.ok} ${btn.sm}`}>All documents checked</button>
+                      </form>
+                    ) : null}
+                    {step === "filed" && state.status !== "done" ? (
+                      <form action={visaMarkAction} className="mt-2 flex flex-wrap gap-2">
+                        {hiddenVisa}
+                        <input type="hidden" name="step" value="filed" />
+                        <input name="applicationId" placeholder="e-Visa application number" className={`${field} min-w-48 flex-1`} />
+                        <button className={`${btn.ok} ${btn.sm} !h-10`}>Record as filed</button>
+                      </form>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </Panel>
+            {visa.details ? (
+              <Panel>
+                <Sect>Passport details</Sect>
+                <Dl rows={DETAIL_FIELDS.map((key) => [VISA_FIELD_LABEL[key], visa.details?.[key] ?? null])} />
+              </Panel>
+            ) : null}
+          </>
+        ) : null}
       </div>
     );
   }
