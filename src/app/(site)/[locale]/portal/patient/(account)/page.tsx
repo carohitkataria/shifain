@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { waitingDraft } from "@/lib/contact-gate";
+import { myProfile } from "@/lib/community";
 import { AppShell, MoreLink, SecHead, caseNeed, href } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
 import { Greeting, OpenSheet } from "@/components/patient-app/client";
@@ -19,6 +20,8 @@ export default async function PatientHome(props: AppProps) {
   // A request kept as a draft until this patient signed in: open it now (api/case/activate).
   if (await waitingDraft()) redirect(`/api/case/activate?locale=${(await props.params).locale}`);
   const app = await loadApp(props);
+  // Everyone signed in has a Connections profile, visible to other patients by default (privacy mode hides it).
+  await myProfile(app.portal).catch(() => null);
   const { locale, record, ctx, today } = app;
   const account = app.portal.account;
   // The name exactly as the patient wrote it — no guessing at titles or which word is the "first" name.

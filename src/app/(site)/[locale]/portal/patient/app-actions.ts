@@ -14,7 +14,6 @@ import {
   removeFamilyMember,
   requestDoctorChange,
   requestRide,
-  sayHello,
   sendPortalMessage,
   setEventNote,
   setPreferences,
@@ -198,13 +197,6 @@ export async function channelsAction(formData: FormData) {
   });
 }
 
-export async function privacyAction(formData: FormData) {
-  await act(formData, async (reference) => {
-    await setPreferences(reference, { companionsVisible: text(formData, "companions") === "on" });
-    return "saved";
-  });
-}
-
 export async function homeContactAction(formData: FormData) {
   await act(formData, async (reference) => {
     const name = text(formData, "name", 80);
@@ -271,14 +263,6 @@ export async function payAction(formData: FormData) {
     await addTask(reference, { title: "Send the patient a payment link", detail: "Asked from the app", due: null, owner: "desk", section: "payments" }, "portal");
     return "pay";
   }, false, "portal-payment-link");
-}
-
-export async function helloAction(formData: FormData) {
-  await act(formData, async (reference) => {
-    const to = text(formData, "to", 40)?.toUpperCase();
-    if (to && to !== reference) await sayHello(reference, to);
-    return "hello";
-  });
 }
 
 /** The patient's gender, from the translator's settings, so their translated words are read in a matching voice. */
