@@ -1,5 +1,5 @@
 import "server-only";
-import { listCities, listSpecialties, publishedHospitals } from "../catalogue";
+import { listCities, listSpecialties, publishedDoctors, publishedHospitals } from "../catalogue";
 import { addCaseFiles } from "../journey";
 import { readReport, type ReportFile } from "./report-reader";
 import { REPORT_WORDS, hospitalList, mergeCondition, withNote } from "./report-rules";
@@ -30,7 +30,9 @@ import { currentPatient } from "../patient-auth";
 import { activateDraft } from "../case-flow";
 import { levelOf } from "../access-levels";
 import { isPatientOf } from "../access-rules";
-import { hospitalNamed } from "./tool-rules";
+import { hospitalNamed, type ToolDoctor, type ToolHospital, type ToolLink, type ToolSchedule } from "./tool-rules";
+import { directoryQuestion, directoryReply, doctorsForAsk, specialtyLabel } from "./directory-rules";
+import { readOr } from "../db";
 import type { ToolContext } from "./tools";
 import { instantAnswer } from "./knowledge";
 import {
@@ -255,11 +257,13 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
         caseSummary:
           "You are collecting the patient's contact details so a coordinator can prepare their free plan and reach them. Answer their question briefly; do not ask for any detail yourself — the system asks next.",
       });
+      // No AI answered: a question about hospitals or doctors is still answered, from the catalogue.
+      const fromCatalogue = answered.source === "scripted" ? await directoryTurn(text, lang, cities) : null;
       return done({
-        reply: `${answered.source === "scripted" ? "" : answered.reply} ${profileQuestion(step, lang)}`.trim(),
+        reply: `${answered.source === "scripted" ? (fromCatalogue ?? "") : answered.reply} ${profileQuestion(step, lang)}`.trim(),
         state: "collecting_profile",
         suggestions: profileSuggestions(step, lang),
-        via: answered.source === "scripted" ? "profile" : "ai",
+        via: answered.source === "scripted" ? (fromCatalogue ? "directory" : "profile") : "ai",
       });
     }
     return done(await askNextOrOpen(input, intake, lang, ""));
@@ -308,6 +312,8 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
       return done(await afterCommand(input, outcome, lang));
     }
     if (source === "scripted") {
+      const fromCatalogue = await directoryTurn(text, lang, cities);
+      if (fromCatalogue) return done({ reply: fromCatalogue, state: "complete", caseReference: intake.caseReference, via: "directory" });
       // No AI could answer: a person will, and the inbox flags this chat for them.
       if (!input.dryRun) await markHumanRequested(sessionId);
       return done({ reply: NO_AI_FOLLOWUP[lang], state: "complete", caseReference: intake.caseReference, via: "scripted" });
@@ -320,6 +326,18 @@ export async function handleWebTurn(input: TurnInput): Promise<TurnReply> {
     handedOver = turn.command === "human";
     const outcome = await runCommand({ ...ctx, intake }, { name: turn.command, slots: slotsFor(turn.command, text, cities) });
     return done(await afterCommand(input, outcome, lang));
+  }
+
+  if (turn.source === "scripted") {
+    // No AI answered. "Which hospital is best for cardiology?" is a question to answer from
+    // the catalogue, not the patient's description of their illness: only the treatment is kept.
+    const fromCatalogue = await directoryTurn(text, lang, cities);
+    if (fromCatalogue) {
+      if (turn.extracted.treatment && !intake.fields.treatment) await updateWebIntakeFields(sessionId, { treatment: turn.extracted.treatment });
+      return done({ reply: fromCatalogue, state: "medical_chat", via: "directory" });
+    }
+    // Any other question gets to a person rather than being taken as the condition.
+    if (!turn.extracted.condition && isQuestionOrStatement(text) && /\?/.test(text) && !input.dryRun) await markHumanRequested(sessionId);
   }
 
   const { readyToSubmit, email, ...fields } = turn.extracted;
@@ -476,6 +494,27 @@ const QUESTION_START =
   /^(what|how|why|which|when|where|who|can|could|will|would|is|are|do|does|should|tell me|i want|i need|что|как|почему|зачем|какой|какая|когда|где|кто|можно|могу|nima|qanday|nega|qachon|qayerda|kim|mumkin)\b/i;
 
 /** Not an answer to "what's your name / number" but something to respond to first. */
+/**
+ * A question about the hospitals or doctors we work with, answered from the
+ * published catalogue (directory-rules.ts): for when no AI is answering.
+ */
+async function directoryTurn(text: string, lang: SayLang, cities: string[]): Promise<string | null> {
+  const specialties = await listSpecialties().catch(() => []);
+  const ask = directoryQuestion(text, cities, specialties, lang);
+  if (!ask) return null;
+  const hospitals = (await publishedHospitals({ limit: 200 }).catch(() => [])) as unknown as ToolHospital[];
+  let doctorRows: { name: string; specialty: string; hospital: string }[] = [];
+  if (ask.kind === "doctors") {
+    const [doctors, links, schedules] = await Promise.all([
+      publishedDoctors(500).catch(() => []) as Promise<unknown> as Promise<ToolDoctor[]>,
+      readOr<ToolLink[]>([], (db) => db.collection<ToolLink>("hospital_doctor_map").find({}).toArray()),
+      readOr<ToolSchedule[]>([], (db) => db.collection<ToolSchedule>("doctor_schedules").find({}).toArray()),
+    ]);
+    doctorRows = doctorsForAsk({ ask, hospitals, doctors, links, schedules, specialties });
+  }
+  return directoryReply({ ask, hospitals, doctorRows, specialtyName: specialtyLabel(ask, specialties), lang });
+}
+
 function isQuestionOrStatement(text: string): boolean {
   const value = text.trim();
   return /\?/.test(value) || QUESTION_START.test(value) || value.split(/\s+/).length >= 6;
