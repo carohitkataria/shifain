@@ -27,6 +27,7 @@ const PATH_LABEL: Record<AnswerPath, { label: string; bar: string }> = {
   handoff: { label: "Coordinator", bar: "bg-saffron" },
   scripted: { label: "No AI reachable", bar: "bg-red-400" },
   off_topic: { label: "Non-medical, declined", bar: "bg-slate-400" },
+  directory: { label: "Hospitals & doctors (no AI)", bar: "bg-indigo-400" },
   ai: { label: "AI", bar: "bg-brand" },
 };
 

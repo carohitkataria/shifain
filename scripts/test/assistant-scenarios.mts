@@ -46,6 +46,8 @@ type Scenario = {
     pageHospitalId?: string;
   };
   turns: Turn[];
+  /** No AI provider answers (out of credit, retired model): the app's own fallbacks reply. Scripted runs only. */
+  aiDown?: boolean;
 };
 
 /** A stable, distinct address per scenario (10.x.y.z), for the per-address limits. */
@@ -193,6 +195,10 @@ async function play(scenario: Scenario): Promise<Outcome[]> {
   }
   const cyrillicPage = scenario.locale === "oz";
   const outcomes: Outcome[] = [];
+  // available() reads the key on every call, so taking it away is "no AI is answering".
+  const savedKey = process.env.GEMINI_API_KEY;
+  if (scenario.aiDown && !live) delete process.env.GEMINI_API_KEY;
+  try {
   for (const [index, turn] of scenario.turns.entries()) {
     script = structuredClone(turn.ai ?? []);
     called.length = 0;
@@ -223,6 +229,9 @@ async function play(scenario: Scenario): Promise<Outcome[]> {
       problems.push(`threw: ${error instanceof Error ? error.message : String(error)}`);
     }
     outcomes.push({ id: scenario.id, category: scenario.category, turn: index + 1, ok: problems.length === 0, problems, reply: shown });
+  }
+  } finally {
+    if (savedKey !== undefined) process.env.GEMINI_API_KEY = savedKey;
   }
   return outcomes;
 }

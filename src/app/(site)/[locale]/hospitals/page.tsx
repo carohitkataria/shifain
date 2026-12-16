@@ -37,9 +37,6 @@ export default async function HospitalsPage({
           <h1 className="text-3xl font-extrabold tracking-tight text-ink">
             {t(HOSPITAL_COPY.listTitle, locale)}
           </h1>
-          <p className="mt-2 max-w-2xl leading-relaxed text-ink-soft">
-            {t(HOSPITAL_COPY.listBody, locale)}
-          </p>
 
           {place ? (
             <p className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-full bg-violet-soft pl-4 pr-1.5 text-sm font-bold text-violet">

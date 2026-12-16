@@ -491,6 +491,16 @@ const TREATMENT_KEYWORDS: [string, RegExp][] = [
 
 const GREETING = /^(hi|hello|hey|help|salom|assalomu|привет|здравствуйте|помогите|good (morning|afternoon|evening))\b/i;
 
+/** "Which…?", "how much…", "где…": a question, not a description; an "I/my" sentence describes the patient's own case. */
+const QUESTION_WORDS =
+  /^\s*(which|what|where|who|when|why|how|can|could|do|does|is|are|will|would|should|any|list|show|tell me|какие|какой|какая|где|когда|почему|как|сколько|можно|есть ли|qaysi|qayerda|qachon|nega|qanday|qancha|bormi)\b/i;
+const ABOUT_ME = /\b(i|i'm|i am|my|me|mine)\b|\b(у меня|мне|мой|моя|моему|меня)\b|\b(men|mening|menda|menga)\b/i;
+export function isQuestion(text: string): boolean {
+  const value = text.trim();
+  if (ABOUT_ME.test(value) && value.split(/\s+/).length >= 8) return false;
+  return /\?\s*$/.test(value) || QUESTION_WORDS.test(value);
+}
+
 export function scriptedIntake(userMessage: string, currentFields: Partial<IntakeField>): IntakeReplyResult {
   const text = userMessage.trim();
   const words = text.split(/\s+/).filter(Boolean).length;
@@ -512,8 +522,10 @@ export function scriptedIntake(userMessage: string, currentFields: Partial<Intak
     if (treatment) extracted.treatment = treatment;
   }
 
+  // A question ("what are the hospitals near Delhi?") is not the patient describing their illness.
+  const asking = isQuestion(text);
   // A short "I need heart surgery" names the treatment; it does not describe the condition.
-  if (!condition && !greetingOnly && (knewTreatment ? words >= 3 : words >= 8)) {
+  if (!condition && !greetingOnly && !asking && (knewTreatment ? words >= 3 : words >= 8)) {
     condition = text.slice(0, 1000);
     extracted.condition = condition;
   }
@@ -524,6 +536,17 @@ export function scriptedIntake(userMessage: string, currentFields: Partial<Intak
         "Thank you — that gives our medical team what they need to start, and a coordinator will review it personally. " +
         "Just a couple of quick details to set up your case.",
       extracted: { ...extracted, readyToSubmit: true },
+    };
+  }
+
+  if (asking) {
+    return {
+      reply:
+        "Good question — a coordinator will answer it here personally. Meanwhile, to prepare your free plan: " +
+        (condition
+          ? "which treatment are you hoping for, or what has your doctor suggested?"
+          : "could you describe the condition in a few sentences — the symptoms, how long it has been going on, and what your doctor has said so far? You can also attach your reports here."),
+      extracted,
     };
   }
 
