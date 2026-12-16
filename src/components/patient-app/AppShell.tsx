@@ -26,10 +26,12 @@ export type Section =
   | "schedule"
   | "history"
   | "help"
-  | "new";
+  | "new"
+  | "trip";
 
 const l = (en: string, ru: string, uz: string): L => ({ en, ru, uz });
 const DONE: Record<string, L> = {
+  case: l("Your case is open. We are preparing your plan.", "Ваш случай открыт. Мы готовим план.", "Holatingiz ochildi. Rejangizni tayyorlayapmiz."),
   saved: APP.saved,
   sent: APP.sent,
   booked: APP.booked,

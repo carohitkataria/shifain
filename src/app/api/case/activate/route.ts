@@ -14,7 +14,7 @@ import { DRAFT_COOKIE, waitingDraft } from "@/lib/contact-gate";
  * The patient signed in (or confirmed a code) after a request that was kept
  * as a draft because its phone or email was already registered. When the
  * signed-in person is that phone or email's owner, the draft opens and they
- * go to its plan page; otherwise it stays a draft for the team to see. The
+ * go to their account's home, which shows the plan being prepared; otherwise it stays a draft for the team to see. The
  * cookie is cleared either way, so this never loops.
  */
 export async function GET(request: NextRequest) {
@@ -38,7 +38,8 @@ export async function GET(request: NextRequest) {
     } else if (identity && record?.status === "draft" && isPatientOf(identity, record) && (await activateDraft(record._id))) {
       if (identity.kind === "email") await linkCaseToAccount(record._id, identity.email).catch(() => undefined);
       await attributeFromCookie(record, "link");
-      target = `/${locale}/plan/${record._id}`;
+      // Signed in: to the account's home, where the plan is shown being prepared.
+      target = `/${locale}/portal/patient?case=${record._id}&done=case`;
       opened = record._id;
     } else if (record?.status === "draft") {
       target = `${portal}?done=draft-other`;

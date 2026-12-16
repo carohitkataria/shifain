@@ -125,6 +125,34 @@ assert.equal(unplanned.find((item) => item.key === "interpreter")!.status, "tbd"
 assert.equal(stagesDone(base, "2026-10-20"), 1); // plan, no visa yet
 assert.equal(stagesDone({ ...booked, documents: [{ key: "visa", status: "issued", reportId: null, note: null, updatedAt: NOW }] }, "2026-11-03"), 3);
 
+// The visa and passport follow where the patient travels from (the patient journey audit, 2026-12-16).
+const visaPlan = { ...plan, suggestedPackage: ["visa-support", "flights"] };
+const fromCountry = (country: string, extra: Partial<CaseView> = {}): CaseView => ({ ...base, status: "planned", plan: visaPlan, patient: { country }, ...extra });
+const visaTile = (record: CaseView) => planTiles(record, { driver: null, hotel: null, interpreter: null }).find((item) => item.key === "visa")!;
+// India: no visa step, no passport demanded, and the visa stage is behind them.
+const indian = fromCountry("India");
+assert.deepEqual([visaTile(indian).status, visaTile(indian).value], ["off", "not-needed"], "India: the visa tile reads 'not needed', never 'upload'");
+assert.equal(documentList(indian)[0].status, "optional", "India: a passport is optional");
+assert.equal(todoList(indian).some((item) => item.id === "doc-passport" || item.kind === "visa"), false, "India: nothing about a visa or passport on the to-do list");
+assert.equal(stagesDone(indian, "2026-10-20"), 2, "India: plan done and the visa stage counts as done");
+// Nepal: the patient confirms no visa is needed; once confirmed it is done.
+const nepali = fromCountry("Nepal");
+assert.deepEqual([visaTile(nepali).status, visaTile(nepali).value], ["due", "confirm"]);
+assert.deepEqual(todoList(nepali).filter((item) => item.kind === "visa").map((item) => [item.title, item.section]), [["confirm", "visa"]]);
+const confirmed = fromCountry("Nepal", { visa: { route: "exempt" } });
+assert.deepEqual([visaTile(confirmed).status, visaTile(confirmed).value], ["ok", "exempt"]);
+assert.equal(todoList(confirmed).some((item) => item.kind === "visa"), false);
+assert.equal(stagesDone(confirmed, "2026-10-20"), 2);
+// A country that needs a visa: with visa support Shifain applies ("applying", not "upload"); without it the patient chooses.
+const uzbek = fromCountry("Uzbekistan", { documents: [{ key: "visa", status: "needed", reportId: null, note: null, updatedAt: NOW }] });
+assert.deepEqual([visaTile(uzbek).status, visaTile(uzbek).value], ["due", "applying"]);
+assert.equal(todoList(uzbek).some((item) => item.id === "doc-visa"), false, "never a bare 'upload your visa': the visa page leads");
+assert.equal(visaTile(fromCountry("Uzbekistan", { plan: { ...plan, suggestedPackage: [] } })).value, "choose");
+const ownUploaded = fromCountry("Uzbekistan", { visa: { route: "own" }, documents: [{ key: "visa", status: "uploaded", reportId: "f", note: null, updatedAt: NOW }] });
+assert.equal(visaTile(ownUploaded).status, "sch", "their own visa uploaded: being checked");
+assert.equal(todoList(ownUploaded).some((item) => item.id === "doc-visa" && item.owner === "desk"), true, "the desk is asked to check it");
+assert.equal(documentList(uzbek)[0].status, "needed", "crossing a border: a passport is needed");
+
 // notifications come from the records' own timestamps, newest first
 const feed = notificationFeed(
   { ...booked, billing: { quote: 1000, currency: "USD", lines: [], payments: [{ id: "p", amount: 400, method: "card", at: "2026-10-21T00:00:00.000Z", note: null }], dueNote: null } },

@@ -38,7 +38,7 @@ export function PlanGrid({ app }: { app: AppData }) {
   return (
     <div className="a-g3">
       {app.tiles.map((tile) => (
-        <Link key={tile.key} href={href(app, tile.key === "balance" ? "payments" : tile.key === "hotel" || tile.key === "pickup" || tile.key === "flights" ? "stay" : tile.key === "visa" ? "documents" : "case")} className="a-st a-tap">
+        <Link key={tile.key} href={href(app, tile.key === "balance" ? "payments" : tile.key === "hotel" || tile.key === "pickup" || tile.key === "flights" ? "stay" : tile.key === "visa" ? "visa" : "case")} className="a-st a-tap">
           <span className={`a-chip ${tileTone(tile.status)}`}>
             <AppIcon name={tile.icon} />
           </span>

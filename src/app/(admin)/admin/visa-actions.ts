@@ -9,7 +9,7 @@ import { changeVisa, letterLink, loadVisa, markStep, uploadForStep } from "@/lib
 import { careContext } from "@/lib/journey";
 import { send } from "@/lib/mailer";
 import { opsEmailHtml } from "@/lib/ops-links";
-import { VISA_STEPS, type VisaStep } from "@/lib/visa-rules";
+import { VISA_ROUTES, VISA_STEPS, type VisaRoute, type VisaStep } from "@/lib/visa-rules";
 
 /**
  * The coordinator's visa actions, from the case's Visa tab: accept or send
@@ -106,11 +106,12 @@ export async function visaHospitalLinkAction(formData: FormData) {
   finish(formData, reference, email ? `Link emailed to ${email}` : `No hospital email on file. Send this link: ${link}`);
 }
 
-/** Turn visa support on or off for the case. */
+/** How the patient's visa is handled: Shifain applies, their own visa, none needed, or back to the patient's choice. */
 export async function visaNeededAction(formData: FormData) {
   await guard();
   const reference = text(formData, "reference", 40);
-  const needed = formData.get("needed") === "on";
-  await changeVisa(reference, (visa) => ({ ...visa, needed }), "coordinator", needed ? "visa support on" : "visa support off");
-  finish(formData, reference, needed ? "Visa support on" : "Visa support off");
+  const value = text(formData, "route", 10);
+  const route = (VISA_ROUTES as readonly string[]).includes(value) ? (value as VisaRoute) : null;
+  await changeVisa(reference, (visa) => ({ ...visa, route }), "coordinator", route ? `route set to ${route}` : "route cleared: the patient chooses");
+  finish(formData, reference, route ? `Visa route: ${route}` : "Visa route cleared");
 }

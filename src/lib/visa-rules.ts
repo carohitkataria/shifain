@@ -76,8 +76,23 @@ export const DETAIL_FIELDS = [
 
 export const DATE_FIELDS: readonly (keyof VisaDetails)[] = ["dateOfBirth", "passportIssued", "passportExpires", "arrivalDate"];
 
+/**
+ * How the patient's visa is handled, once they have said:
+ *   apply   Shifain files the e-Medical visa (the checklist below)
+ *   own     they already have a visa and upload it
+ *   exempt  they confirmed none is needed (only offered where India asks none)
+ */
+export const VISA_ROUTES = ["apply", "own", "exempt"] as const;
+export type VisaRoute = (typeof VISA_ROUTES)[number];
+
+/** A visa the patient already holds, as they typed it (the file itself is on the case). */
+export type OwnVisa = { number: string; validUntil: string; fileId: string | null };
+
 export type VisaFile = {
   needed: boolean;
+  /** The patient's choice; null until they make it. */
+  route?: VisaRoute | null;
+  own?: OwnVisa | null;
   details: VisaDetails | null;
   steps: Partial<Record<VisaStep, StepState>>;
   /** The e-visa application number, once filed. */
@@ -154,9 +169,90 @@ export function detailProblems(details: Partial<VisaDetails>, today: string): Pa
   return problems;
 }
 
-/** Whether the visa is Shifain's to file: the patient kept "medical visa support" in their plan. */
-export function visaNeeded(record: { preferences?: { packages?: Record<string, boolean> } | null; plan?: { suggestedPackage?: string[] } | null }): boolean {
+// ---------------------------------------------------------------- who needs a visa at all
+
+/**
+ * Countries whose citizens enter India without a visa (Visa policy of India;
+ * MEA, and the India–Maldives visa facilitation agreement of 2018). Treatment
+ * longer than the stay allowed still needs a medical visa, so the patient
+ * confirms rather than us deciding for them.
+ */
+export const VISA_FREE: Record<string, { stay: string }> = {
+  Nepal: { stay: "no limit" },
+  Bhutan: { stay: "no limit" },
+  Maldives: { stay: "up to 90 days in any 180" },
+};
+
+/** "domestic": already in India, no visa at all; "visa-free": none needed, the patient confirms; "visa": a visa is needed. */
+export type VisaRequirement = "domestic" | "visa-free" | "visa";
+
+export const isIndia = (country: string | null | undefined) => /^\s*(india|bharat|hindiston|индия)\s*$/i.test(country ?? "");
+
+export function visaRequirement(country: string | null | undefined): VisaRequirement {
+  if (isIndia(country)) return "domestic";
+  const name = (country ?? "").trim().toLowerCase();
+  return Object.keys(VISA_FREE).some((free) => free.toLowerCase() === name) ? "visa-free" : "visa";
+}
+
+type VisaRecord = {
+  patient?: { country?: string | null } | null;
+  preferences?: { packages?: Record<string, boolean> } | null;
+  plan?: { suggestedPackage?: string[] } | null;
+  visa?: Pick<VisaFile, "route"> | null;
+};
+
+/** Whether the patient kept "medical visa support" (Shifain files it) in their plan. */
+export function visaSupportChosen(record: VisaRecord): boolean {
   const chosen = record.preferences?.packages?.["visa-support"];
   if (typeof chosen === "boolean") return chosen;
   return Boolean(record.plan?.suggestedPackage?.includes("visa-support"));
+}
+
+/** Whether there is a visa step for this patient at all: never for a patient in India. */
+export function visaNeeded(record: VisaRecord): boolean {
+  return visaRequirement(record.patient?.country) !== "domestic";
+}
+
+/**
+ * Where the patient stands on the visa:
+ *   none      in India: no visa step
+ *   confirm   a visa-free country: confirm none is needed, or pick a way to get one
+ *   choose    a visa is needed: apply through Shifain, or upload one already held
+ *   apply     Shifain files it (the checklist)
+ *   own       they upload their own visa
+ *   exempt    confirmed: no visa needed
+ * With visa support in the plan and nothing chosen yet, Shifain applies (the
+ * patient can still switch to uploading their own).
+ */
+export type VisaPath = "none" | "confirm" | "choose" | VisaRoute;
+
+export function visaPath(record: VisaRecord): VisaPath {
+  const requirement = visaRequirement(record.patient?.country);
+  if (requirement === "domestic") return "none";
+  const route = record.visa?.route ?? null;
+  if (route === "exempt") return requirement === "visa-free" ? "exempt" : "choose";
+  if (route) return route;
+  if (requirement === "visa-free") return "confirm";
+  return visaSupportChosen(record) ? "apply" : "choose";
+}
+
+/** The routes a patient may pick: "no visa needed" only where India asks none. */
+export function routesFor(country: string | null | undefined): VisaRoute[] {
+  const requirement = visaRequirement(country);
+  if (requirement === "domestic") return [];
+  return requirement === "visa-free" ? ["exempt", "apply", "own"] : ["apply", "own"];
+}
+
+/** Problems with a visa the patient already holds: its expiry must be a date, after today. */
+export function ownVisaProblems(own: { number: string; validUntil: string }, today: string): ("number" | "date" | "expired")[] {
+  const out: ("number" | "date" | "expired")[] = [];
+  if (!own.number.trim()) out.push("number");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(own.validUntil)) out.push("date");
+  else if (own.validUntil <= today) out.push("expired");
+  return out;
+}
+
+/** A planner suggestion fitted to where the patient lives: no visa support for someone already in India. */
+export function fitPackagesToCountry<T extends string>(packages: T[], country: string | null | undefined): T[] {
+  return isIndia(country) ? packages.filter((item) => item !== "visa-support") : packages;
 }

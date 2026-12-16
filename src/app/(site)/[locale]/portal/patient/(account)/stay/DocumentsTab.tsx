@@ -6,8 +6,7 @@ import { APP } from "@/lib/patient-app-copy";
 import { loadApp, type AppProps } from "@/lib/patient-app";
 import { documentList, type DocStatus } from "@/lib/journey-rules";
 import { t } from "@/lib/localize";
-import { visaOf } from "@/lib/visa";
-import { progress } from "@/lib/visa-rules";
+import { visaProgress } from "@/lib/visa";
 import { VISA } from "@/lib/visa-copy";
 import { uploadAction } from "../../app-actions";
 
@@ -36,12 +35,11 @@ export async function DocumentsTab(props: AppProps) {
   const docs = documentList(record);
   const fileFor = (key: string) => [...record.reports].reverse().find((file) => file.docKey === key && file.id);
   const travellers = (record.family ?? []).filter((member) => member.travelling);
-  const visa = visaOf(record);
-  const visaDone = progress(visa);
+  const visaDone = visaProgress(record);
 
   return (
     <AppShell app={app} section="stay" tabs={STAY_TABS("documents")}>
-      {visa.needed ? (
+      {visaDone ? (
         <Link href={href(app, "visa")} className="a-card a-li a-tap" style={{ marginBottom: 12 }}>
           <span className={`a-chip ${visaDone.done === visaDone.total ? "c-green" : "c-amber"}`}>
             <AppIcon name="passport" />
