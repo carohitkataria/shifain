@@ -6,7 +6,7 @@ import { addCaseFiles, addTask, careContext, sendPortalMessage, type JourneyCase
 import { getSettings } from "./settings";
 import { send } from "./mailer";
 import { opsEmailHtml, siteBase } from "./ops-links";
-import { emptyVisa, handoffs, stateOf, stepsFor, visaNeeded, whoseTurn, type StepState, type VisaDetails, type VisaFile, type VisaStep } from "./visa-rules";
+import { emptyVisa, handoffs, progress, stateOf, stepsFor, visaNeeded, visaPath, whoseTurn, type StepState, type VisaDetails, type VisaFile, type VisaPath, type VisaRoute, type VisaStep } from "./visa-rules";
 import type { PlanEdit } from "./cases";
 
 /**
@@ -23,14 +23,28 @@ const now = () => new Date().toISOString();
 /** The case's visa file, with what the case already shows filled in (reports sent, companions). */
 export function visaOf(record: VisaCase): VisaFile {
   const companions = typeof record.preferences?.companions === "number" ? Math.max(0, Math.min(2, record.preferences.companions)) : 0;
-  const stored = record.visa ?? emptyVisa(visaNeeded(record), companions);
-  const visa: VisaFile = { ...stored, attendants: stored.attendants ?? companions };
+  const stored = record.visa ?? emptyVisa(false, companions);
+  // Whether there is a visa step at all comes from where the patient travels from (none for India).
+  const visa: VisaFile = { ...stored, needed: visaNeeded(record), route: stored.route ?? null, own: stored.own ?? null, attendants: stored.attendants ?? companions };
   // Reports sent with the case count: the patient does not upload them twice.
   const hasReports = (record.reports ?? []).some((item) => (item.kind ?? "report") === "report");
   if (hasReports && stateOf(visa, "reports").status === "pending") {
     visa.steps = { ...visa.steps, reports: { status: "done", fileId: null, note: "Sent with the case", at: record.createdAt, by: "patient" } };
   }
   return visa;
+}
+
+/** Where the patient stands on the visa (visa-rules.ts visaPath). */
+export const visaPathOf = (record: VisaCase): VisaPath => visaPath(record);
+
+/** Progress for a summary line: the checklist when Shifain applies, one item otherwise; null when there is no visa step. */
+export function visaProgress(record: VisaCase): { done: number; total: number } | null {
+  const path = visaPath(record);
+  if (path === "none") return null;
+  if (path === "apply") return progress(visaOf(record));
+  if (path === "exempt") return { done: 1, total: 1 };
+  if (path === "own") return { done: record.visa?.own?.fileId ? 1 : 0, total: 1 };
+  return { done: 0, total: 1 };
 }
 
 export async function loadVisa(reference: string): Promise<{ record: VisaCase; visa: VisaFile } | null> {
@@ -54,8 +68,65 @@ export async function changeVisa(reference: string, change: (visa: VisaFile) => 
     { _id: reference },
     { $set: { visa: after, updatedAt: now() }, $push: { planEdits: { at: now(), via, change: `Visa: ${what}` } } } as never,
   );
-  await tellNext(loaded.record, before, after).catch((error) => console.error("[shifain] visa hand-off failed", reference, error));
+  // The checklist's hand-offs apply only while Shifain is the one applying.
+  if (visaPath({ ...loaded.record, visa: after }) === "apply") {
+    await tellNext(loaded.record, before, after).catch((error) => console.error("[shifain] visa hand-off failed", reference, error));
+  }
   return after;
+}
+
+/**
+ * The patient's choice: Shifain applies, they upload their own visa, or (from
+ * a visa-free country) none is needed. "Apply" turns visa support on in the
+ * plan; the other two turn it off. The coordinator hears of every choice.
+ */
+export async function chooseRoute(reference: string, route: VisaRoute): Promise<boolean> {
+  const after = await changeVisa(reference, (visa) => ({ ...visa, route }), "portal", route === "apply" ? "apply through Shifain" : route === "own" ? "patient has their own visa" : "patient confirmed no visa is needed");
+  if (!after) return false;
+  const db = await getDb();
+  await db.collection<VisaCase>("cases").updateOne({ _id: reference }, { $set: { "preferences.packages.visa-support": route === "apply" } } as never);
+  // The plan's package too, once there is a plan (a plan still being written picks up the preference).
+  await db
+    .collection<VisaCase>("cases")
+    .updateOne({ _id: reference, plan: { $ne: null } } as never, (route === "apply" ? { $addToSet: { "plan.suggestedPackage": "visa-support" } } : { $pull: { "plan.suggestedPackage": "visa-support" } }) as never);
+  const loaded = await loadVisa(reference);
+  if (loaded) {
+    await tellCoordinator(
+      loaded.record,
+      route === "exempt" ? `Visa: patient confirmed none is needed — case ${reference}` : route === "own" ? `Visa: patient will upload their own — case ${reference}` : `Visa: patient asked us to apply — case ${reference}`,
+      [
+        route === "exempt"
+          ? `${loaded.record.patient.name} (case ${reference}, from ${loaded.record.patient.country}) confirmed they do not need a visa for India.`
+          : route === "own"
+            ? `${loaded.record.patient.name} (case ${reference}) already has a visa and will upload it on their Visa page.`
+            : `${loaded.record.patient.name} (case ${reference}) asked Shifain to apply for their e-Medical visa. Their checklist is open.`,
+      ],
+    ).catch(() => undefined);
+  }
+  return true;
+}
+
+/** The patient's own visa: the file goes on the case for the desk to verify; its number and expiry are kept with it. */
+export async function uploadOwnVisa(reference: string, file: File, own: { number: string; validUntil: string }): Promise<boolean> {
+  const added = await addCaseFiles(reference, [file], { source: "patient", kind: "document", docKey: "visa" }, "portal");
+  if (!added.length) return false;
+  await changeVisa(reference, (visa) => ({ ...visa, route: "own", own: { number: own.number, validUntil: own.validUntil, fileId: added[0].id ?? null } }), "portal", "own visa uploaded");
+  const loaded = await loadVisa(reference);
+  if (loaded) {
+    await tellCoordinator(loaded.record, `Visa uploaded by the patient: case ${reference}`, [
+      `${loaded.record.patient.name} uploaded their own visa (number ${own.number}, valid until ${own.validUntil}).`,
+      "Please check it covers medical treatment and the dates, then mark the visa document verified.",
+    ]).catch(() => undefined);
+  }
+  return true;
+}
+
+async function tellCoordinator(record: VisaCase, subject: string, lines: string[]): Promise<void> {
+  const [ctx, settings] = await Promise.all([careContext(record), getSettings()]);
+  const to = ctx.coordinator?.email || settings.opsEmail || process.env.OPS_EMAIL?.trim() || null;
+  if (!to) return;
+  const body = [...lines, "", `Open the case: ${siteBase()}/admin/cases?d=case&ref=${encodeURIComponent(record._id)}&tab=visa`];
+  await send(to, subject, body.join("\n"), opsEmailHtml(body)).catch(() => false);
 }
 
 export const markStep = (step: VisaStep, state: Partial<StepState>, by: string) => (visa: VisaFile): VisaFile => ({

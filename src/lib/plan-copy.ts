@@ -163,6 +163,7 @@ export const PLAN_COPY = {
   days: l("days in India in total", "дней в Индии всего", "kun Hindistonda jami"),
   itinerary: l("Your journey", "Ваш маршрут", "Sizning safaringiz"),
   packageTitle: l("Your package", "Ваш пакет", "Sizning paketingiz"),
+  saveChoices: l("Choose and save your trip options", "Выбрать и сохранить параметры поездки", "Safar parametrlarini tanlash va saqlash"),
   packageNote: l(
     "Switch anything off that you do not need. The estimate updates as you go.",
     "Отключите всё, что вам не нужно. Смета пересчитается сразу.",

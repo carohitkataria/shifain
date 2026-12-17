@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -14,6 +15,7 @@ import { isDatabaseConfigured } from "@/lib/db";
 import { attractionsFor, listDiseases, listTreatments, priceBandsFor } from "@/lib/catalogue";
 import { estimateFor } from "@/lib/ai/estimate";
 import { PACKAGE_LINES, PLAN_COPY } from "@/lib/plan-copy";
+import { isIndia } from "@/lib/visa-rules";
 import { TOUR_COPY } from "@/lib/intake-copy";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
@@ -175,7 +177,10 @@ export default async function PlanPage({
             optional: false,
             preselected: true,
           },
-          ...Object.entries(PACKAGE_LINES).map(([id, line]) => ({
+          // No visa line for a patient already in India.
+          ...Object.entries(PACKAGE_LINES)
+            .filter(([id]) => id !== "visa-support" || !isIndia(record.patient.country))
+            .map(([id, line]) => ({
             id,
             icon: line.icon,
             title: t(line.label, locale),
@@ -321,6 +326,10 @@ export default async function PlanPage({
                   free: t(PLAN_COPY.included, locale),
                 }}
               />
+              {/* The ticks above only update the estimate; the choices themselves are saved on the trip draft. */}
+              <Link href={`/${locale}/portal/patient/trip?case=${record._id}`} className="btn-primary mt-4 inline-flex">
+                {t(PLAN_COPY.saveChoices, locale)}
+              </Link>
             </>
           ) : (
             <p className="rounded-2xl bg-surface-muted p-5 leading-relaxed text-ink-soft">

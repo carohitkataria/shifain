@@ -12,6 +12,9 @@ import { APP } from "@/lib/patient-app-copy";
 import { doctorOptions, indiaNow, loadApp, telHref, tgHref, waHref, type AppProps } from "@/lib/patient-app";
 import { STAGES, arrivalDate, nextEvent, stagesDone } from "@/lib/journey-rules";
 import { t } from "@/lib/localize";
+import { PlanWaiting } from "@/components/PlanWaiting";
+import { HOME_PLAN } from "@/lib/trip-copy";
+import { tripOf } from "@/lib/trip";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +55,7 @@ export default async function PatientHome(props: AppProps) {
   const due = balanceOf(app);
   const patientTodo = app.todo;
   const { slots } = await doctorOptions(ctx);
+  const trip = tripOf(record as { trip?: never });
 
   return (
     <AppShell
@@ -74,6 +78,34 @@ export default async function PatientHome(props: AppProps) {
           </>
         ) : null}
       </Greeting>
+
+      {/* Where the plan stands: being written in the background, with a coordinator, or ready — and the trip draft. */}
+      {record.status !== "closed" && (record.status === "planning" || !record.plan || trip.status !== "sent") ? (
+        <section className="a-card a-pad" style={{ marginTop: 14 }} aria-labelledby="plan-card">
+          <div className="a-row" style={{ gap: 10, alignItems: "center" }}>
+            {record.status === "planning" ? <PlanWaiting reference={record._id} /> : <AppIcon name={record.plan ? "check" : "clock"} />}
+            <h2 id="plan-card" style={{ fontSize: 16, margin: 0 }}>
+              {t(record.status === "planning" ? HOME_PLAN.workingTitle : record.plan ? HOME_PLAN.readyTitle : HOME_PLAN.handTitle, locale)}
+            </h2>
+          </div>
+          <p className="a-tiny a-muted" style={{ marginTop: 6 }}>
+            {t(record.status === "planning" ? HOME_PLAN.workingBody : record.plan ? HOME_PLAN.readyBody : HOME_PLAN.handBody, locale)}
+          </p>
+          <div className="a-actions" style={{ marginTop: 12 }}>
+            {record.plan && record.status !== "planning" ? (
+              <Link href={`/${locale}/plan/${record._id}`} className="a-btn a-btn-p">
+                <AppIcon name="file" />
+                {t(HOME_PLAN.viewPlan, locale)}
+              </Link>
+            ) : null}
+            <Link href={href(app, "trip")} className={`a-btn ${record.plan && record.status !== "planning" ? "a-btn-s" : "a-btn-p"}`}>
+              <AppIcon name="plane" />
+              {t(HOME_PLAN.trip, locale)}
+            </Link>
+          </div>
+          {trip.savedAt ? <small className="a-tiny a-muted" style={{ display: "block", marginTop: 8 }}>{t(trip.status === "sent" ? HOME_PLAN.tripSent : HOME_PLAN.tripDraft, locale)}</small> : null}
+        </section>
+      ) : null}
 
       <Link href={href(app, "case")} className="a-card a-pad a-tap" style={{ marginTop: 14 }}>
         <div className="a-row a-between">
@@ -303,6 +335,10 @@ export default async function PatientHome(props: AppProps) {
                 <AppIcon name="file" />
                 {t(APP.quickTiles.reports, locale)}
               </Link>
+              <Link href={href(app, "trip")} className="a-tile">
+                <AppIcon name="plane" />
+                {t(HOME_PLAN.trip, locale)}
+              </Link>
               <Link href={href(app, "stay")} className="a-tile">
                 <AppIcon name="bed" />
                 {t(APP.quickTiles.stay, locale)}
@@ -319,10 +355,6 @@ export default async function PatientHome(props: AppProps) {
               <Link href={href(app, "payments")} className="a-tile">
                 <AppIcon name="wallet" />
                 {t(APP.quickTiles.payments, locale)}
-              </Link>
-              <Link href={href(app, "documents")} className="a-tile">
-                <AppIcon name="passport" />
-                {t(APP.quickTiles.documents, locale)}
               </Link>
               <OpenSheet id="sos" className="a-tile red">
                 <AppIcon name="phone" />

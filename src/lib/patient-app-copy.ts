@@ -34,6 +34,7 @@ export const APP = {
     history: l("History", "История", "Tarix"),
     help: l("Help", "Помощь", "Yordam"),
     new: l("New case", "Новый случай", "Yangi holat"),
+    trip: l("Plan your trip", "Спланируйте поездку", "Safarni rejalashtiring"),
   },
   sos: l("SOS", "SOS", "SOS"),
   back: l("Back", "Назад", "Orqaga"),
@@ -184,6 +185,19 @@ export const APP = {
     ticket: l("Flight e-ticket", "Электронный билет", "Elektron chipta"),
     consent: l("Treatment consent", "Согласие на лечение", "Davolanishga rozilik"),
     insurance: l("Travel insurance", "Страховка", "Sug'urta"),
+  },
+  /** The visa tile and to-do line, by where the patient stands (visa-rules.ts visaPath). */
+  visaState: {
+    "not-needed": l("Not needed", "Не нужна", "Kerak emas"),
+    exempt: l("Not required", "Не требуется", "Talab qilinmaydi"),
+    confirm: l("Confirm", "Подтвердите", "Tasdiqlang"),
+    choose: l("Choose", "Выберите", "Tanlang"),
+    applying: l("Applying", "Оформляем", "Rasmiylashtirilmoqda"),
+    own: l("Upload yours", "Загрузите свою", "O'zingiznikini yuklang"),
+  },
+  visaTodo: {
+    confirm: l("Visa: confirm you don't need one", "Виза: подтвердите, что она не нужна", "Viza: kerak emasligini tasdiqlang"),
+    choose: l("Visa: apply with us or upload yours", "Виза: оформить с нами или загрузить свою", "Viza: biz orqali oling yoki o'zingiznikini yuklang"),
   },
   docStatus: {
     needed: l("Upload", "Загрузить", "Yuklash"),

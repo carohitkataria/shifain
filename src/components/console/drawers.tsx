@@ -21,8 +21,18 @@ import { careContext, type JourneyCase } from "@/lib/journey";
 import { RIDE_PLACES, RIDE_STATUSES, arrivalDate, balanceDue, paidTotal, TELEGRAM_FIRST } from "@/lib/journey-rules";
 import { describeRequest } from "@/lib/cases";
 import { accountForCase, addressLine } from "@/lib/patient-auth";
-import { visaOf } from "@/lib/visa";
-import { DETAIL_FIELDS, STEP_OWNER, progress, stateOf, stepsFor, whoseTurn, type VisaDetails, type VisaStep } from "@/lib/visa-rules";
+import { visaOf, visaPathOf } from "@/lib/visa";
+import { tripSummary, type TripChoices } from "@/lib/trip-rules";
+import { DETAIL_FIELDS, STEP_OWNER, progress, stateOf, stepsFor, visaRequirement, whoseTurn, type VisaDetails, type VisaPath, type VisaStep } from "@/lib/visa-rules";
+
+const VISA_PATH_LABEL: Record<VisaPath, string> = {
+  none: "no visa",
+  confirm: "waiting for the patient to confirm no visa is needed",
+  choose: "waiting for the patient to choose: apply with us or upload their own",
+  apply: "Shifain applies (checklist below)",
+  own: "the patient uploads their own visa",
+  exempt: "the patient confirmed no visa is needed",
+};
 import { visaDecideAction, visaHospitalLinkAction, visaMarkAction, visaNeededAction, visaUploadAction } from "@/app/(admin)/admin/visa-actions";
 
 const VISA_STEP_LABEL: Record<VisaStep, string> = {
@@ -541,8 +551,16 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
   if (tab === "plan") {
     const plan = record.plan;
     const [diseases, treatments, cities] = await Promise.all([listDiseases().catch(() => []), listTreatments().catch(() => []), listCities().catch(() => [])]);
+    // The patient's own trip choices (portal "Plan your trip"), as they last saved them.
+    const tripDraft = (record as { trip?: TripChoices }).trip ?? null;
+    const tripHospital = tripDraft?.hospitalId ? await readOr(null, (db) => db.collection<{ _id: string; name: string }>("hospitals").findOne({ _id: tripDraft.hospitalId! }, { projection: { name: 1 } })) : null;
     body = (
       <div className="space-y-3">
+        {tripDraft ? (
+          <Note tone={tripDraft.status === "sent" ? "amber" : "sky"} icon="plane">
+            {`Patient's trip choices (${tripDraft.status === "sent" ? `sent ${tripDraft.sentAt?.slice(0, 10) ?? ""}` : `draft, saved ${tripDraft.savedAt?.slice(0, 10) ?? ""}`}): ${tripSummary(tripDraft, tripHospital?.name ?? null).join(" · ")}`}
+          </Note>
+        ) : null}
         {record.status === "plan-failed" || record.status === "new" || !plan ? (
           <form action={rerunPlannerAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="id" value={record._id} />
@@ -833,6 +851,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
 
   if (tab === "visa") {
     const visa = visaOf(record);
+    const visaPath = visaPathOf(record);
     const turn = whoseTurn(visa);
     const { done: stepsDone, total: stepsTotal } = progress(visa);
     const fileLink = (fileId: string | null) =>
@@ -853,17 +872,32 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
           <form action={visaNeededAction} className="flex flex-wrap items-center gap-3">
             {hiddenVisa}
             <span className="flex-1 text-[13px]">
-              <b>Visa filed by Shifain</b>
-              <small className="block text-ink-muted">On when the patient kept &quot;Medical visa support&quot; in their plan.</small>
+              <b>Visa route</b>
+              <small className="block text-ink-muted">
+                {visaPath === "none"
+                  ? `From ${record.patient.country}: travelling within India, no visa.`
+                  : `From ${record.patient.country}${visaRequirement(record.patient.country) === "visa-free" ? " (visa-free for India)" : ""}. Now: ${VISA_PATH_LABEL[visaPath]}.`}
+              </small>
             </span>
-            <select name="needed" defaultValue={visa.needed ? "on" : "off"} className={`${field} !w-auto`}>
-              <option value="on">Yes</option>
-              <option value="off">No</option>
-            </select>
-            <button className={`${btn.ghost} ${btn.sm}`}>Save</button>
+            {visaPath !== "none" ? (
+              <>
+                <select name="route" defaultValue={visa.route ?? ""} className={`${field} !w-auto`}>
+                  <option value="">Patient chooses</option>
+                  <option value="apply">Shifain applies</option>
+                  <option value="own">Patient has own visa</option>
+                  {visaRequirement(record.patient.country) === "visa-free" ? <option value="exempt">No visa needed</option> : null}
+                </select>
+                <button className={`${btn.ghost} ${btn.sm}`}>Save</button>
+              </>
+            ) : null}
           </form>
         </Panel>
-        {visa.needed ? (
+        {visaPath === "own" && visa.own ? (
+          <Note tone="sky" icon="passport">
+            {`Patient's own visa ${visa.own.number}, valid until ${visa.own.validUntil}. Check it in Documents and mark it verified.`}
+          </Note>
+        ) : null}
+        {visaPath === "apply" ? (
           <>
             <Note tone={turn ? (turn.owner === "coordinator" ? "amber" : "sky") : "green"} icon={turn ? "clock" : "check"}>
               {turn

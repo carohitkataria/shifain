@@ -5,6 +5,8 @@
  * coordinator desk, admin) and can be tested without a database.
  */
 
+import { visaPath, type VisaPath, type VisaRoute } from "./visa-rules";
+
 // ---------------------------------------------------------------- types
 
 export type ProviderKind = "driver" | "hotel" | "interpreter";
@@ -208,8 +210,16 @@ export type CaseView = JourneyFields & {
   } | null;
   reports: { id?: string; filename: string; kind?: string; source?: string }[];
   appointments?: { id: string; kind: string; date: string; window: string; status: string; confirmedSlot?: string | null; updatedAt: string; requestedAt: string }[];
-  preferences?: { channels?: string[]; mainChannel?: string };
+  preferences?: { channels?: string[]; mainChannel?: string; packages?: Record<string, boolean> };
+  /** Where the patient travels from: a patient already in India needs no visa or passport. */
+  patient?: { country?: string | null };
+  /** The patient's visa choice (visa.ts holds the rest). */
+  visa?: { route?: VisaRoute | null } | null;
 };
+
+/** Where the patient stands on the visa; null for a record without a country (older callers). */
+export const visaPathOf = (record: Partial<Pick<CaseView, "patient" | "preferences" | "plan" | "visa">>): VisaPath | null =>
+  record.patient?.country ? visaPath(record) : null;
 
 export const emptyCare = (): CareTeam => ({
   coordinatorId: null,
@@ -250,10 +260,15 @@ export function arrivalDate(record: Pick<CaseView, "journey" | "care">): string 
 export const paidTotal = (billing: Billing | undefined) => (billing?.payments ?? []).reduce((sum, item) => sum + item.amount, 0);
 export const balanceDue = (billing: Billing | undefined) => (billing?.quote != null ? Math.max(0, billing.quote - paidTotal(billing)) : null);
 
-/** The default checklist: a passport is always needed; the desk adds the rest as they apply. */
-export function documentList(record: Pick<CaseView, "documents">): DocItem[] {
+/**
+ * The default checklist: a passport is needed by anyone crossing a border (a
+ * patient already in India may add one, nothing more); the desk adds the rest
+ * as they apply.
+ */
+export function documentList(record: Pick<CaseView, "documents"> & Partial<Pick<CaseView, "patient" | "preferences" | "plan" | "visa">>): DocItem[] {
   const stored = record.documents ?? [];
-  const passport = stored.find((item) => item.key === "passport") ?? { key: "passport" as const, status: "needed" as const, reportId: null, note: null, updatedAt: "" };
+  const domestic = visaPathOf(record) === "none";
+  const passport = stored.find((item) => item.key === "passport") ?? { key: "passport" as const, status: domestic ? ("optional" as const) : ("needed" as const), reportId: null, note: null, updatedAt: "" };
   return [passport, ...stored.filter((item) => item.key !== "passport")].sort((a, b) => DOC_KEYS.indexOf(a.key) - DOC_KEYS.indexOf(b.key));
 }
 
@@ -271,9 +286,10 @@ export function stagesDone(record: CaseView, today: string): number {
     return Boolean(item && (item.status === "done" || (item.date && item.date < today) || (item.date === today && item.status === "booked" && kind !== "flight-out")));
   };
   const visa = documentList(record).find((item) => item.key === "visa");
+  const path = visaPathOf(record);
   const checks = [
     Boolean(record.plan) && record.status !== "planning",
-    visa ? visa.status === "issued" || visa.status === "verified" : doneBy("visa"),
+    path === "none" || path === "exempt" || (visa ? visa.status === "issued" || visa.status === "verified" : doneBy("visa")),
     doneBy("flight-in") || doneBy("pickup"),
     doneBy("admission"),
     doneBy("procedure"),
@@ -315,14 +331,30 @@ export function planTiles(record: CaseView, names: { driver?: string | null; hot
   // Before there is a plan nothing is "not needed" yet: a visa usually is, and the plan will say.
   const off = (key: string, tile: PlanTile): PlanTile => (wants(key) ? tile : { ...tile, status: record.plan ? "off" : "tbd", value: null });
 
+  const visaDoc: PlanTile = {
+    key: "visa",
+    icon: "shield",
+    status: visa ? (visa.status === "issued" || visa.status === "verified" ? "ok" : visa.status === "uploaded" ? "sch" : "due") : dated(journeyOf(record, "visa"), false),
+    value: visa?.status ?? journeyOf(record, "visa")?.status ?? null,
+    detail: visa?.note ?? null,
+  };
+  // The visa tile follows where the patient stands (visa-rules.ts), not only the plan's package.
+  const path = visaPathOf(record);
+  const visaTile: PlanTile =
+    path === null
+      ? off("visa", visaDoc)
+      : path === "none"
+        ? { ...visaDoc, status: "off", value: "not-needed", detail: null }
+        : path === "exempt"
+          ? { ...visaDoc, status: "ok", value: "exempt", detail: null }
+          : path === "confirm" || path === "choose"
+            ? { ...visaDoc, status: "due", value: path, detail: null }
+            : visa && visa.status !== "needed"
+              ? visaDoc
+              : { ...visaDoc, status: "due", value: path === "apply" ? "applying" : "own" };
+
   return [
-    off("visa", {
-      key: "visa",
-      icon: "shield",
-      status: visa ? (visa.status === "issued" || visa.status === "verified" ? "ok" : "due") : dated(journeyOf(record, "visa"), false),
-      value: visa?.status ?? journeyOf(record, "visa")?.status ?? null,
-      detail: visa?.note ?? null,
-    }),
+    visaTile,
     off("flights", { key: "flights", icon: "plane", status: dated(flightIn, flightIn?.status === "booked"), value: flightIn?.date ?? null, detail: flightIn?.place ?? null }),
     off("pickup", { key: "pickup", icon: "car", status: names.driver ? "ok" : "due", value: names.driver ?? null, detail: null }),
     off("hotel", { key: "hotel", icon: "bed", status: names.hotel ? "ok" : "due", value: names.hotel ?? null, detail: record.care?.room ?? null }),
@@ -345,7 +377,7 @@ export function planTiles(record: CaseView, names: { driver?: string | null; hot
 export type TodoItem = {
   id: string;
   /** What kind of open item it is, for its icon and wording. */
-  kind: "task" | "document" | "family-passport" | "ride" | "call" | "doctor-change" | "balance" | "missing-report";
+  kind: "task" | "document" | "family-passport" | "ride" | "call" | "doctor-change" | "balance" | "missing-report" | "visa";
   /** Waiting on the patient, or on the desk. */
   owner: "patient" | "desk";
   title: string;
@@ -361,7 +393,12 @@ export function todoList(record: CaseView): TodoItem[] {
     if (task.status !== "open") continue;
     items.push({ id: `task-${task.id}`, kind: "task", owner: task.owner, title: task.title, sub: task.due ?? task.detail, section: task.section ?? "tasks", at: task.createdAt });
   }
+  // A visa decision waiting on the patient: confirm none is needed, or choose how to get one.
+  const path = visaPathOf(record);
+  if (path === "confirm" || path === "choose") items.push({ id: "visa-choice", kind: "visa", owner: "patient", title: path, sub: null, section: "visa", at: "" });
   for (const doc of documentList(record)) {
+    // The visa itself is the visa page's to ask for, never a bare "upload your visa".
+    if (doc.key === "visa" && path !== null && doc.status === "needed") continue;
     if (doc.status === "needed") items.push({ id: `doc-${doc.key}`, kind: "document", owner: "patient", title: doc.key, sub: doc.note, section: "documents", at: doc.updatedAt });
     if (doc.status === "uploaded") items.push({ id: `doc-${doc.key}`, kind: "document", owner: "desk", title: doc.key, sub: "uploaded", section: "documents", at: doc.updatedAt });
   }

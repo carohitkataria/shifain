@@ -5,7 +5,7 @@
  *   node --experimental-strip-types scripts/test/visa.test.mts
  */
 import assert from "node:assert/strict";
-import { detailProblems, emptyVisa, handoffs, progress, stepsFor, visaNeeded, whoseTurn, type StepState, type VisaFile, type VisaStep } from "../../src/lib/visa-rules.ts";
+import { detailProblems, emptyVisa, fitPackagesToCountry, handoffs, ownVisaProblems, progress, routesFor, stepsFor, visaNeeded, visaPath, visaRequirement, visaSupportChosen, whoseTurn, type StepState, type VisaFile, type VisaStep } from "../../src/lib/visa-rules.ts";
 
 const done: StepState = { status: "done", fileId: "f", note: null, at: "2026-12-15", by: "x" };
 const withSteps = (steps: VisaStep[], base: VisaFile = emptyVisa(true)): VisaFile => ({ ...base, steps: { ...base.steps, ...Object.fromEntries(steps.map((step) => [step, done])) } });
@@ -64,9 +64,39 @@ assert.equal(detailProblems({ ...good, passportExpires: "2027-06-30" }, "2026-12
 assert.equal(detailProblems({ ...good, passportExpires: "2027-08-01" }, "2026-12-15").passportExpires, undefined, "six months after arrival is enough");
 
 // When the visa is Shifain's to file.
-assert.equal(visaNeeded({ plan: { suggestedPackage: ["visa-support", "flights"] } }), true);
-assert.equal(visaNeeded({ plan: { suggestedPackage: ["visa-support"] }, preferences: { packages: { "visa-support": false } } }), false, "the patient switched it off");
-assert.equal(visaNeeded({ plan: { suggestedPackage: [] }, preferences: { packages: { "visa-support": true } } }), true, "the patient switched it on");
-assert.equal(visaNeeded({}), false);
+// Visa support chosen: the plan's package, unless the patient switched it.
+assert.equal(visaSupportChosen({ plan: { suggestedPackage: ["visa-support", "flights"] } }), true);
+assert.equal(visaSupportChosen({ plan: { suggestedPackage: ["visa-support"] }, preferences: { packages: { "visa-support": false } } }), false, "the patient switched it off");
+assert.equal(visaSupportChosen({ plan: { suggestedPackage: [] }, preferences: { packages: { "visa-support": true } } }), true, "the patient switched it on");
+assert.equal(visaSupportChosen({}), false);
+
+// Who needs a visa: nobody already in India; Nepal, Bhutan and the Maldives confirm; everyone else applies or uploads.
+assert.equal(visaRequirement("India"), "domestic");
+assert.equal(visaRequirement(" india "), "domestic");
+for (const country of ["Nepal", "Bhutan", "Maldives"]) assert.equal(visaRequirement(country), "visa-free", country);
+for (const country of ["Uzbekistan", "Kazakhstan", "Bangladesh", "Nigeria"]) assert.equal(visaRequirement(country), "visa", country);
+const from = (country: string, extra: Record<string, unknown> = {}) => ({ patient: { country }, ...extra });
+assert.equal(visaNeeded(from("India", { plan: { suggestedPackage: ["visa-support"] } })), false, "an Indian patient never gets a visa step, whatever the planner suggested");
+assert.equal(visaNeeded(from("Uzbekistan")), true);
+assert.equal(visaPath(from("India")), "none");
+assert.equal(visaPath(from("Nepal")), "confirm", "visa-free: the patient confirms");
+assert.equal(visaPath(from("Nepal", { visa: { route: "exempt" } })), "exempt");
+assert.equal(visaPath(from("Maldives", { visa: { route: "apply" } })), "apply", "a long stay from the Maldives can still apply");
+assert.equal(visaPath(from("Uzbekistan")), "choose", "a visa is needed and nothing chosen: apply with us or upload your own");
+assert.equal(visaPath(from("Uzbekistan", { plan: { suggestedPackage: ["visa-support"] } })), "apply", "visa support in the plan: Shifain applies");
+assert.equal(visaPath(from("Uzbekistan", { plan: { suggestedPackage: ["visa-support"] }, visa: { route: "own" } })), "own", "uploading their own visa is always open");
+assert.equal(visaPath(from("Uzbekistan", { visa: { route: "exempt" } })), "choose", "'no visa needed' is not accepted from a country that needs one");
+assert.deepEqual(routesFor("India"), []);
+assert.deepEqual(routesFor("Bhutan"), ["exempt", "apply", "own"]);
+assert.deepEqual(routesFor("Uzbekistan"), ["apply", "own"]);
+
+// The planner's suggestion: no visa support for a patient already in India.
+assert.deepEqual(fitPackagesToCountry(["visa-support", "flights"], "India"), ["flights"]);
+assert.deepEqual(fitPackagesToCountry(["visa-support", "flights"], "Uzbekistan"), ["visa-support", "flights"]);
+
+// A visa the patient already holds: number and a future expiry.
+assert.deepEqual(ownVisaProblems({ number: "E123", validUntil: "2027-03-01" }, "2026-12-16"), []);
+assert.deepEqual(ownVisaProblems({ number: " ", validUntil: "soon" }, "2026-12-16"), ["number", "date"]);
+assert.deepEqual(ownVisaProblems({ number: "E123", validUntil: "2026-12-01" }, "2026-12-16"), ["expired"]);
 
 console.log("visa: steps, whose turn, hand-offs and passport details pass");
