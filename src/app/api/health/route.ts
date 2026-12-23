@@ -6,6 +6,7 @@ import { isTelegramConfigured } from "@/lib/telegram";
 import { isElevenLabsConfigured } from "@/lib/elevenlabs";
 import { isWhatsAppConfigured } from "@/lib/whatsapp";
 import { isTelegramGatewayConfigured } from "@/lib/telegram-gateway";
+import { canSendSms } from "@/lib/sms";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export async function GET() {
       telegram: isTelegramConfigured("patient"),
       whatsapp: isWhatsAppConfigured(),
       telegramGateway: isTelegramGatewayConfigured(),
+      sms: canSendSms(),
       voice: isElevenLabsConfigured(),
       baseUrl: Boolean(process.env.BASE_URL),
     };

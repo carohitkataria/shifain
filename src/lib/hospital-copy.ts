@@ -61,6 +61,8 @@ export const HOSPITAL_COPY = {
   airport: l("Nearest international airport", "Ближайший международный аэропорт", "Eng yaqin xalqaro aeroport"),
   km: l("km", "км", "km"),
   map: l("Open in maps", "Открыть на карте", "Xaritada ochish"),
+  mapProfile: l("View on Google Maps", "Открыть в Google Картах", "Google Xaritada ko'rish"),
+  directions: l("Directions", "Как добраться", "Yo'nalish"),
   gallery: l("Gallery", "Галерея", "Galereya"),
   tour: l("Virtual tour", "Виртуальный тур", "Virtual sayohat"),
   video: l("Introduction video", "Видео о клинике", "Tanishtiruv videosi"),

@@ -123,6 +123,8 @@ export type HospitalOnboardingFields = {
   emergencyPhone?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** The hospital's Google Maps Business Profile (its share link); the page links to it for directions. */
+  googleMapsUrl?: string | null;
   nearestAirport?: string | null;
   airportDistanceKm?: number | null;
   aboutRu?: string | null;

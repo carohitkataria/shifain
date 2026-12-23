@@ -9,7 +9,9 @@ import {
   getPatientAccount,
   findCaseForSignIn,
   endPatientSession,
+  pendingSignUp,
   requestEmailCode,
+  requirePhoneForSignUp,
   revokeOtherSessions,
   startPatientEmailSession,
   startPatientSession,
@@ -20,7 +22,8 @@ import {
 import { MIN_PASSWORD, checkPassword, setAccountPassword } from "@/lib/patient-password";
 import { casesForEmail } from "@/lib/cases";
 import { provenIdentity, sendCaseCode, verifyCaseCode } from "@/lib/case-codes";
-import { requestPhoneCode, verifyPhoneCode, type PhoneCodeRequest } from "@/lib/phone-codes";
+import { canSendPhoneCodes, requestPhoneCode, spendPhoneCode, verifyPhoneCode, type PhoneCodeRequest } from "@/lib/phone-codes";
+import { hashPassword } from "@/lib/password-hash";
 import { allowHit } from "@/lib/rate-limit";
 import { audit, type AuditMethod } from "@/lib/audit";
 import { COUNTRIES } from "@/lib/countries";
@@ -170,6 +173,11 @@ export async function signUpAction(formData: FormData) {
   // Required: female, male, or "prefer not to say" (stored as no gender).
   const gender = String(formData.get("gender") ?? "");
   if (gender === "male" || gender === "female") details.gender = gender;
+  // The password the account opens with, chosen here; kept only as a hash until the codes come back.
+  const password = String(formData.get("password") ?? "").slice(0, 200);
+  const passwordAgain = String(formData.get("passwordAgain") ?? "").slice(0, 200);
+  if (password.length < MIN_PASSWORD) redirect(`${page}?error=password-short`);
+  if (password !== passwordAgain) redirect(`${page}?error=password-mismatch`);
   const known = details.country === "Other" || COUNTRIES.some((country) => country.name === details.country);
   const agreed = formData.get("agree") === "yes";
   const address = Boolean(details.address && details.city && /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(details.postalCode ?? ""));
@@ -186,12 +194,62 @@ export async function signUpAction(formData: FormData) {
     redirect(`${page}?error=details`);
   }
 
-  const result = await requestEmailCode(email, details).catch((error): CodeRequest => {
+  const result = await requestEmailCode(email, details, await hashPassword(password)).catch((error): CodeRequest => {
     console.error("[shifain] could not issue a sign-up code", error);
     return { status: "mail-failed" };
   });
   // The code step, and the portal after it, open in the preferred language.
-  redirect(await afterCode(`/${preferred}/portal/patient/signup`, email, result));
+  let next = await afterCode(`/${preferred}/portal/patient/signup`, email, result);
+  // The mobile number is proved too, by a code sent the way its country prefers (SMS, WhatsApp or
+  // Telegram). Text messages cost money, so a few per network an hour; if no code can go, the email code alone opens the account.
+  if (result.status !== "mail-failed" && canSendPhoneCodes() && allowHit(`signup-phone-ip:${await clientIp()}`, 5, 60 * 60_000)) {
+    const phone = await requestPhoneCode(`${details.dial}${details.phone}`, { signUp: true }).catch((error): PhoneCodeRequest => {
+      console.error("[shifain] could not issue a sign-up phone code", error);
+      return { status: "failed" };
+    });
+    if (phone.status === "sent" || phone.status === "dev") {
+      await requirePhoneForSignUp(email);
+      next += `&pc=1${phone.status === "sent" && phone.via ? `&via=${phone.via}` : ""}${phone.status === "dev" ? `&pdev=${phone.code}` : ""}`;
+    }
+  }
+  redirect(next);
+}
+
+/**
+ * The sign-up's code step: the email code, and the mobile code when one went
+ * out. The mobile code is checked first without being spent, so a wrong email
+ * code does not cost it; the account opens, with the password chosen on the
+ * form, only once both are right.
+ */
+export async function verifySignUpAction(formData: FormData) {
+  const locale = localeOf(formData);
+  const email = field(formData, "email", 200);
+  const page = `/${locale}/portal/patient/signup`;
+  const pending = await pendingSignUp(email).catch(() => null);
+  const again = (error: string) => `${page}?sent=1${pending?.phoneCheck ? "&pc=1" : ""}&error=${error}`;
+  let phoneVerified = false;
+  if (pending?.phoneCheck) {
+    const ok = await verifyPhoneCode(pending.phone, field(formData, "phoneCode", 12), { consume: false }).catch(() => null);
+    if (!ok) {
+      await logSignIn("email-code", false);
+      await setPendingContact({ email });
+      redirect(again("phone-code"));
+    }
+    phoneVerified = true;
+  }
+  const verified = await verifyEmailCode(email, field(formData, "code", 12), { phoneVerified }).catch((error) => {
+    console.error("[shifain] could not check a sign-up code", error);
+    return null;
+  });
+  await logSignIn("email-code", Boolean(verified));
+  if (!verified) {
+    await setPendingContact({ email });
+    redirect(again("code"));
+  }
+  if (pending?.phoneCheck) await spendPhoneCode(pending.phone).catch(() => undefined);
+  await clearPendingContact();
+  await startPatientEmailSession(verified);
+  redirect(`/${locale}/portal/patient?welcome=1`);
 }
 
 export async function verifyEmailCodeAction(formData: FormData) {

@@ -1,5 +1,6 @@
 "use server";
 
+import { googleMapsLink } from "@/lib/maps-rules";
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -152,6 +153,7 @@ async function saveBasics(hospital: Hospital, formData: FormData) {
       pincode: text(formData.get("pincode")),
       lat: decimal(formData.get("lat"), -90, 90),
       lng: decimal(formData.get("lng"), -180, 180),
+      googleMapsUrl: googleMapsLink(text(formData.get("googleMapsUrl"))),
       nearestAirport: text(formData.get("nearestAirport")),
       nearestAirportIata: /^[A-Z]{3}$/.test(iata) ? iata : null,
       airportDistanceKm: decimal(formData.get("airportDistanceKm"), 0, 2000),

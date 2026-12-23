@@ -4,6 +4,7 @@
  * portal, the chat, the plan page and the Telegram bot.
  */
 import { COUNTRIES } from "./countries";
+import { countryOfNumber, phoneChannelOrder } from "./phone-channel-rules";
 import type { FamilyAccess, FamilyMember } from "./journey-rules";
 
 // ---------------------------------------------------------------- phone numbers
@@ -111,7 +112,7 @@ export function mayViewPlan(input: { viewer: Viewer | null; team: boolean; refer
 
 // ---------------------------------------------------------------- where a code may go
 
-export type CodeDestination = { via: "telegram" | "whatsapp" | "email"; to: string };
+export type CodeDestination = { via: "telegram" | "whatsapp" | "sms" | "email"; to: string };
 
 /**
  * Where a one-time code for a case may be sent: only to contacts already on
@@ -121,13 +122,27 @@ export type CodeDestination = { via: "telegram" | "whatsapp" | "email"; to: stri
  */
 export function codeDestinations(
   record: { patient: { phone: string; email?: string | null }; accountEmail?: string | null },
-  available: { telegramVerifiedPhones: string[]; whatsapp: boolean; email: boolean; /** The Telegram Gateway: a code to the number's Telegram, no bot chat needed. */ telegramGateway?: boolean },
+  available: {
+    telegramVerifiedPhones: string[];
+    whatsapp: boolean;
+    email: boolean;
+    /** The Telegram Gateway: a code to the number's Telegram, no bot chat needed. */
+    telegramGateway?: boolean;
+    sms?: boolean;
+  },
 ): CodeDestination[] {
   const out: CodeDestination[] = [];
   const phone = normalisePhone(record.patient.phone);
-  if (phone.length >= MIN_PHONE_DIGITS && available.telegramVerifiedPhones.some((verified) => phonesMatch(verified, phone))) out.push({ via: "telegram", to: phone });
-  else if (available.telegramGateway && phone.length >= MIN_PHONE_DIGITS) out.push({ via: "telegram", to: phone });
-  if (available.whatsapp && phone.length >= MIN_PHONE_DIGITS) out.push({ via: "whatsapp", to: phone });
+  if (phone.length >= MIN_PHONE_DIGITS) {
+    // A Telegram chat whose number Telegram vouched for comes first; then the number's country decides.
+    const botChat = available.telegramVerifiedPhones.some((verified) => phonesMatch(verified, phone));
+    if (botChat) out.push({ via: "telegram", to: phone });
+    for (const channel of phoneChannelOrder(countryOfNumber(phone))) {
+      if (channel === "telegram" && available.telegramGateway && !botChat) out.push({ via: "telegram", to: phone });
+      if (channel === "whatsapp" && available.whatsapp) out.push({ via: "whatsapp", to: phone });
+      if (channel === "sms" && available.sms) out.push({ via: "sms", to: phone });
+    }
+  }
   const email = record.patient.email || record.accountEmail || null;
   if (available.email && email) out.push({ via: "email", to: email });
   return out;
