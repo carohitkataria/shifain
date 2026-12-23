@@ -154,6 +154,8 @@ export type PatientAccount = SignUpDetails & {
   /** scrypt hash of the password, once the patient has set one (see patient-password.ts). */
   passwordHash?: string;
   passwordSetAt?: string;
+  /** When the mobile number was proved by a one-time code (at sign-up). */
+  phoneVerifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -167,6 +169,10 @@ type SignInCode = {
   expiresAt: Date;
   /** Present when the code finishes a sign-up; the account is created only once the code is entered. */
   signUp?: SignUpDetails | null;
+  /** The sign-up's password, already hashed (never the password itself); set on the account with it. */
+  signUpPasswordHash?: string | null;
+  /** A code also went to the sign-up's mobile number, and must come back with this one. */
+  signUpPhoneCheck?: boolean;
 };
 
 const hashCode = (email: string, code: string) =>
@@ -253,7 +259,7 @@ export type CodeRequest =
  * patient here. A sign-up always gets a code; the account exists only once the
  * code comes back.
  */
-export async function requestEmailCode(emailInput: string, signUp: SignUpDetails | null = null): Promise<CodeRequest> {
+export async function requestEmailCode(emailInput: string, signUp: SignUpDetails | null = null, passwordHash: string | null = null): Promise<CodeRequest> {
   const email = normaliseEmail(emailInput);
   if (!signUp && !(await isKnownEmail(email))) return { status: "sent" };
 
@@ -275,6 +281,8 @@ export async function requestEmailCode(emailInput: string, signUp: SignUpDetails
         createdAt: now,
         expiresAt: new Date(now.getTime() + CODE_TTL_MINUTES * 60 * 1000),
         signUp,
+        signUpPasswordHash: signUp ? passwordHash : null,
+        signUpPhoneCheck: false,
       },
     },
     { upsert: true },
@@ -306,8 +314,24 @@ export async function requestEmailCode(emailInput: string, signUp: SignUpDetails
   return signUp ? { status: "mail-failed" } : { status: "sent" };
 }
 
-/** Checks a code. For a sign-up, this is when the account is created. Returns the email, or null. */
-export async function verifyEmailCode(emailInput: string, code: string): Promise<string | null> {
+/** The sign-up waiting on this address's code: the whole mobile number, and whether a code went to it too. */
+export async function pendingSignUp(emailInput: string): Promise<{ phone: string; phoneCheck: boolean } | null> {
+  const record = await (await getDb()).collection<SignInCode>("signin_codes").findOne({ _id: normaliseEmail(emailInput) }, { projection: { signUp: 1, signUpPhoneCheck: 1, expiresAt: 1 } });
+  if (!record?.signUp || new Date(record.expiresAt).getTime() < Date.now()) return null;
+  return { phone: `${record.signUp.dial}${record.signUp.phone}`, phoneCheck: Boolean(record.signUpPhoneCheck) };
+}
+
+/** Notes that a code also went to the sign-up's mobile number: it must be entered too. */
+export async function requirePhoneForSignUp(emailInput: string): Promise<void> {
+  await (await getDb()).collection<SignInCode>("signin_codes").updateOne({ _id: normaliseEmail(emailInput), signUp: { $ne: null } } as never, { $set: { signUpPhoneCheck: true } });
+}
+
+/**
+ * Checks a code. For a sign-up, this is when the account is created, with the
+ * password chosen on the form; `phoneVerified` records that the mobile code
+ * was checked too. Returns the email, or null.
+ */
+export async function verifyEmailCode(emailInput: string, code: string, options: { phoneVerified?: boolean } = {}): Promise<string | null> {
   const email = normaliseEmail(emailInput);
   const db = await getDb();
   const codes = db.collection<SignInCode>("signin_codes");
@@ -326,20 +350,21 @@ export async function verifyEmailCode(emailInput: string, code: string): Promise
   }
 
   // One code, one sign-in.
+  // A sign-up that also sent a mobile code needs that code checked first.
+  if (record.signUp && record.signUpPhoneCheck && !options.phoneVerified) return null;
   await codes.deleteOne({ _id: email });
-  if (record.signUp) await saveAccount(email, record.signUp);
+  if (record.signUp) await saveAccount(email, record.signUp, { passwordHash: record.signUpPasswordHash ?? null, phoneVerified: Boolean(options.phoneVerified) });
   return email;
 }
 
-/** Creates the account, or brings an existing one's details up to date. */
-async function saveAccount(email: string, details: SignUpDetails): Promise<void> {
+/** Creates the account, or brings an existing one's details up to date; with the sign-up's password when one was chosen. */
+async function saveAccount(email: string, details: SignUpDetails, extra: { passwordHash?: string | null; phoneVerified?: boolean } = {}): Promise<void> {
   const now = new Date().toISOString();
   const db = await getDb();
-  await db.collection<PatientAccount>("patient_accounts").updateOne(
-    { _id: email },
-    { $set: { ...details, email, updatedAt: now }, $setOnInsert: { createdAt: now } },
-    { upsert: true },
-  );
+  const set: Partial<PatientAccount> = { ...details, email, updatedAt: now };
+  if (extra.passwordHash) Object.assign(set, { passwordHash: extra.passwordHash, passwordSetAt: now });
+  if (extra.phoneVerified) set.phoneVerifiedAt = now;
+  await db.collection<PatientAccount>("patient_accounts").updateOne({ _id: email }, { $set: set, $setOnInsert: { createdAt: now } }, { upsert: true });
 }
 
 /** A patient signing in with Google has proved the address; give them an account if they have none. */

@@ -91,14 +91,14 @@ export default async function PatientLoginPage({ params, searchParams }: { param
   const id = (query.id ?? "").slice(0, 200);
   const ref = (query.ref ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
   const whatsapp = canSendPhoneCodes();
-  // With the Telegram Gateway the phone code goes to Telegram first, WhatsApp second: the words say so.
+  // With SMS or the Telegram Gateway set up, a phone code goes the way the number's country prefers: the words say so.
   const senders = phoneCodeSenders();
-  const viaTelegram = senders.telegram;
-  const sentVia = query.via === "telegram" || query.via === "whatsapp" ? query.via : null;
+  const phoneMulti = senders.telegram || senders.sms;
+  const sentVia = query.via === "telegram" || query.via === "whatsapp" || query.via === "sms" ? query.via : null;
   const telegram = isDatabaseConfigured() && Boolean(await botUsername().catch(() => null));
   // Never in production: there a code only ever travels by email or WhatsApp.
   const devCode = process.env.NODE_ENV !== "production" && /^\d{6}$/.test(query.dev ?? "") ? query.dev : null;
-  const error = query.error === "whatsapp" && viaTelegram ? LOGIN.errPhoneSend : query.error ? ERRORS[query.error] ?? APP.errors.reference : null;
+  const error = query.error === "whatsapp" && phoneMulti ? LOGIN.errPhoneSend : query.error ? ERRORS[query.error] ?? APP.errors.reference : null;
 
   const heading: Record<View, [L, React.ReactNode]> = {
     password: [LOGIN.title, null],
@@ -110,13 +110,13 @@ export default async function PatientLoginPage({ params, searchParams }: { param
       </>,
     ],
     "otp-whatsapp": [
-      reset ? LOGIN.forgotTitle : viaTelegram ? LOGIN.otpPhoneTitle : LOGIN.otpWhatsTitle,
-      t(!viaTelegram ? LOGIN.otpWhatsLead : senders.whatsapp ? LOGIN.otpPhoneLead : LOGIN.otpPhoneLeadTelegram, locale),
+      reset ? LOGIN.forgotTitle : phoneMulti ? LOGIN.otpPhoneTitle : LOGIN.otpWhatsTitle,
+      t(!phoneMulti ? LOGIN.otpWhatsLead : LOGIN.otpPhoneLead, locale),
     ],
     "code-whatsapp": [
-      sentVia === "telegram" ? LOGIN.codeTitleTelegram : sentVia === "whatsapp" || !viaTelegram ? LOGIN.codeTitleWhats : LOGIN.codeTitlePhone,
+      sentVia === "telegram" ? LOGIN.codeTitleTelegram : sentVia === "sms" ? LOGIN.codeTitleSms : sentVia === "whatsapp" || !phoneMulti ? LOGIN.codeTitleWhats : LOGIN.codeTitlePhone,
       <>
-        {t(sentVia === "telegram" ? LOGIN.codeLeadTelegram : sentVia === "whatsapp" || !viaTelegram ? LOGIN.codeLeadWhats : LOGIN.codeLeadPhone, locale)} <b>{phone}</b>
+        {t(sentVia === "telegram" ? LOGIN.codeLeadTelegram : sentVia === "sms" ? LOGIN.codeLeadSms : sentVia === "whatsapp" || !phoneMulti ? LOGIN.codeLeadWhats : LOGIN.codeLeadPhone, locale)} <b>{phone}</b>
       </>,
     ],
     forgot: [LOGIN.forgotTitle, t(LOGIN.forgotLead, locale)],
@@ -143,7 +143,7 @@ export default async function PatientLoginPage({ params, searchParams }: { param
       {whatsapp ? (
         <Link href={`${here}?otp=whatsapp${thenQuery}`} className="pl-tile">
           <MessageCircle size={19} strokeWidth={1.75} aria-hidden="true" />
-          {viaTelegram ? t(LOGIN.phoneTile, locale) : "WhatsApp"}
+          {phoneMulti ? t(LOGIN.phoneTile, locale) : "WhatsApp"}
         </Link>
       ) : null}
       {telegram ? <TelegramTile locale={locale} reset={reset} className="pl-tile" statusClassName="pl-tile-status" /> : null}
@@ -310,7 +310,7 @@ export default async function PatientLoginPage({ params, searchParams }: { param
             </span>
           </label>
           <button className="pl-primary">
-            {t(viaTelegram ? LOGIN.sendPhone : LOGIN.sendWhats, locale)}
+            {t(phoneMulti ? LOGIN.sendPhone : LOGIN.sendWhats, locale)}
             <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
           </button>
           {back}

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, KeyRound, Languages, LogIn, ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/patient-app/AuthShell";
 import { SignUpFields } from "@/components/patient-app/SignUpFields";
+import { PasswordInput } from "@/components/patient-app/PasswordInput";
 import { currentPatient } from "@/lib/patient-auth";
 import { readPendingContact } from "@/lib/pending-signin";
 import { isDatabaseConfigured } from "@/lib/db";
@@ -10,17 +11,20 @@ import { APP } from "@/lib/patient-app-copy";
 import { LOGIN, SIGNUP } from "@/lib/patient-login-copy";
 import { LOCALES, LOCALE_META, DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { t } from "@/lib/localize";
-import { signUpAction, verifyEmailCodeAction } from "../actions";
+import { signUpAction, verifySignUpAction } from "../actions";
 import { LEGAL_COMMON } from "@/lib/legal-copy";
+import { MIN_PASSWORD } from "@/lib/password-hash";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Create an account, in the same frame as the sign-in page: name, gender,
- * address, contact number, email, how to be reached and preferred language;
- * then a six-digit code to the email.
+ * address, contact number, email, how to be reached, preferred language and a
+ * password; then a six-digit code to the email and, where a phone sender is
+ * set up, one to the mobile (SMS, WhatsApp or Telegram, as the country
+ * prefers). The account opens with that password once the codes come back.
  */
-export default async function PatientSignUpPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ sent?: string; email?: string; dev?: string; error?: string }> }) {
+export default async function PatientSignUpPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ sent?: string; email?: string; dev?: string; error?: string; pc?: string; via?: string; pdev?: string }> }) {
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const query = await searchParams;
@@ -30,8 +34,19 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
   const login = `/${locale}/portal/patient/login`;
   // Never in production: there the code only ever travels by email.
   const devCode = process.env.NODE_ENV !== "production" && /^\d{6}$/.test(query.dev ?? "") ? query.dev : null;
-  const error = query.error ? (query.error === "mail" ? APP.errors.mailSignUp : query.error === "code" ? APP.errors.code : APP.errors.details) : null;
+  const ERRORS: Record<string, typeof APP.errors.code> = {
+    mail: APP.errors.mailSignUp,
+    code: APP.errors.code,
+    "phone-code": SIGNUP.errPhoneCode,
+    "password-short": SIGNUP.errPasswordShort,
+    "password-mismatch": SIGNUP.errPasswordMismatch,
+  };
+  const error = query.error ? (ERRORS[query.error] ?? APP.errors.details) : null;
   const codeStep = Boolean(query.sent && email);
+  // A code also went to the mobile: where, if we know (sms, whatsapp or telegram).
+  const phoneStep = codeStep && query.pc === "1";
+  const via = query.via === "sms" || query.via === "whatsapp" || query.via === "telegram" ? query.via : null;
+  const phoneDev = process.env.NODE_ENV !== "production" && /^\d{6}$/.test(query.pdev ?? "") ? query.pdev : null;
 
   return (
     <AuthShell locale={locale} page="signup">
@@ -51,25 +66,45 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
       ) : null}
 
       {codeStep ? (
-        <form action={verifyEmailCodeAction} className="pl-form">
+        <form action={verifySignUpAction} className="pl-form">
           <input type="hidden" name="locale" value={locale} />
           <input type="hidden" name="email" value={email} />
-          <input type="hidden" name="from" value="signup" />
           <p className="pl-lead">
-            {t(SIGNUP.codeLead, locale)} <b>{email}</b>
+            {t(phoneStep ? SIGNUP.bothCodes : SIGNUP.codeLead, locale)} <b>{email}</b>
+            {phoneStep ? (
+              <>
+                {" "}
+                {t(via ? SIGNUP.phoneCodeLead[via] : SIGNUP.phoneCodeLeadAny, locale)}
+              </>
+            ) : null}
           </p>
-          {devCode ? (
+          {devCode || phoneDev ? (
             <p className="pl-dev">
-              {t(APP.devCode, locale)}: <b>{devCode}</b>
+              {t(APP.devCode, locale)}: <b>{devCode ?? "—"}</b>
+              {phoneDev ? (
+                <>
+                  {" · "}
+                  {t(SIGNUP.phoneCode, locale)}: <b>{phoneDev}</b>
+                </>
+              ) : null}
             </p>
           ) : null}
           <label className="pl-field">
-            <span className="pl-label">{t(LOGIN.code, locale)}</span>
+            <span className="pl-label">{t(phoneStep ? SIGNUP.emailCode : LOGIN.code, locale)}</span>
             <span className="pl-input">
               <KeyRound size={18} strokeWidth={1.75} aria-hidden="true" />
-              <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} autoFocus placeholder="••••••" className="pl-otp" />
+              <input name="code" required inputMode="numeric" autoComplete={phoneStep ? "off" : "one-time-code"} pattern="\d{6}" maxLength={6} autoFocus placeholder="••••••" className="pl-otp" />
             </span>
           </label>
+          {phoneStep ? (
+            <label className="pl-field">
+              <span className="pl-label">{t(SIGNUP.phoneCode, locale)}</span>
+              <span className="pl-input">
+                <KeyRound size={18} strokeWidth={1.75} aria-hidden="true" />
+                <input name="phoneCode" required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="••••••" className="pl-otp" />
+              </span>
+            </label>
+          ) : null}
           <button className="pl-primary">
             {t(APP.openAccount, locale)}
             <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
@@ -146,6 +181,17 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
               </select>
             </span>
           </label>
+
+          <div className="pl-two">
+            <label className="pl-field">
+              <span className="pl-label">{t(SIGNUP.password, locale)}</span>
+              <PasswordInput name="password" id="pl-new-password" autoComplete="new-password" minLength={MIN_PASSWORD} show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(SIGNUP.passwordPlaceholder, locale)} />
+            </label>
+            <label className="pl-field">
+              <span className="pl-label">{t(SIGNUP.passwordAgain, locale)}</span>
+              <PasswordInput name="passwordAgain" id="pl-new-password-again" autoComplete="new-password" minLength={MIN_PASSWORD} show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(SIGNUP.passwordAgainPlaceholder, locale)} />
+            </label>
+          </div>
 
           <label className="pl-check pl-agree">
             <input type="checkbox" name="agree" value="yes" required />

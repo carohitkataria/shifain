@@ -85,6 +85,15 @@ export function BasicsStep({ hospital, masters, back }: { hospital: Hospital; ma
             <TextField label="Nearest international airport" name="nearestAirport" span={2} defaultValue={hospital.nearestAirport} placeholder="Indira Gandhi International" />
             <TextField label="IATA code" name="nearestAirportIata" span={1} defaultValue={hospital.nearestAirportIata} placeholder="DEL" />
             <TextField label="Distance (km)" name="airportDistanceKm" type="number" step="0.1" span={1} min={0} defaultValue={hospital.airportDistanceKm} />
+            <TextField
+              label="Google Maps business profile"
+              name="googleMapsUrl"
+              type="url"
+              span={6}
+              defaultValue={hospital.googleMapsUrl}
+              placeholder="https://maps.app.goo.gl/…"
+              hint="On Google Maps, open the hospital's own listing, tap Share and paste the link. The public page links to it for directions; its rating is never shown on Shifain."
+            />
           </div>
           <datalist id="countries">
             {COUNTRIES.map((country) => (

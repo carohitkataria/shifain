@@ -7,6 +7,7 @@ import { isMailConfigured, send } from "./mailer";
 import { isWhatsAppConfigured, sendWhatsAppCode } from "./whatsapp";
 import { isTelegramConfigured, sendMessage } from "./telegram";
 import { isTelegramGatewayConfigured, sendTelegramGatewayCode } from "./telegram-gateway";
+import { canSendSms, sendSmsCode } from "./sms";
 import type { TelegramContact } from "./crm-messages";
 import type { PatientCase } from "./cases";
 import { toUzCyrillic } from "./uz-cyrillic";
@@ -23,7 +24,7 @@ const TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const RESEND_AFTER_MS = 60_000;
 
-export type CodeChannel = "telegram" | "whatsapp" | "email";
+export type CodeChannel = "telegram" | "whatsapp" | "sms" | "email";
 
 type CaseCode = { _id: string; codeHash: string; attempts: number; via: CodeChannel; createdAt: Date; expiresAt: Date };
 
@@ -72,6 +73,7 @@ async function channelsFor(record: PatientCase): Promise<{ via: CodeChannel; sen
     whatsapp: isWhatsAppConfigured(),
     email: isMailConfigured(),
     telegramGateway: isTelegramGatewayConfigured(),
+    sms: canSendSms(),
   });
   return destinations.map((destination) => {
     const words = (code: string) => wordsFor(record.locale, record._id, code);
@@ -88,6 +90,7 @@ async function channelsFor(record: PatientCase): Promise<{ via: CodeChannel; sen
       };
     }
     if (destination.via === "whatsapp") return { via: "whatsapp" as const, send: (code: string) => sendWhatsAppCode(destination.to, code) };
+    if (destination.via === "sms") return { via: "sms" as const, send: (code: string) => (canSendSms(destination.to) ? sendSmsCode(destination.to, code, words(code).text, TTL_MINUTES) : Promise.resolve(false)) };
     return { via: "email" as const, send: (code: string) => send(destination.to, words(code).subject, words(code).text) };
   });
 }

@@ -4,24 +4,38 @@ import { getDb } from "./db";
 import { accountForPhone, keyedHash, normalisePhone, safeEqual } from "./patient-auth";
 import { isWhatsAppConfigured, sendWhatsAppCode } from "./whatsapp";
 import { isTelegramGatewayConfigured, sendTelegramGatewayCode } from "./telegram-gateway";
+import { canSendSms, sendSmsCode } from "./sms";
+import { channelsForNumber, type PhoneChannel } from "./phone-channel-rules";
 import { familyCasesFor, type PatientCase } from "./cases";
 
 /**
- * One-time sign-in codes sent to a mobile number: first through the Telegram
- * Gateway (about a cent a code, every country, only charged when the number is
- * on Telegram), then on WhatsApp. Kept as a keyed hash, good for ten minutes
- * and five tries, one per minute per number. (The Telegram bot sign-in needs
- * no code: the bot confirms the number itself, see telegram-login.ts.)
+ * One-time codes sent to a mobile number, by SMS, WhatsApp or the Telegram
+ * Gateway, in the order the number's country prefers (phone-channel-rules.ts:
+ * India by SMS first, the CIS by Telegram first, most others by WhatsApp
+ * first). Only senders that are set up are tried. Kept as a keyed hash, good
+ * for ten minutes and five tries, one per minute per number. (The Telegram bot
+ * sign-in needs no code: the bot confirms the number itself, see telegram-login.ts.)
  */
 const TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const RESEND_AFTER_MS = 60_000;
 
-export type PhoneChannel = "telegram" | "whatsapp";
+export type { PhoneChannel };
 type PhoneCode = { _id: string; codeHash: string; attempts: number; channel: PhoneChannel; createdAt: Date; expiresAt: Date };
 
 /** "sent" says where it went when we know (an unknown number gets a plain "sent", nothing sent). */
 export type PhoneCodeRequest = { status: "sent"; via?: PhoneChannel } | { status: "failed" } | { status: "invalid" } | { status: "dev"; code: string };
+
+const SMS_TEXT = (code: string) => `${code} is your Shifain verification code. It works for ${TTL_MINUTES} minutes. Do not share it with anyone.`;
+
+/** The senders set up on this server, by channel. */
+export const phoneCodeSenders = (): Record<PhoneChannel, boolean> => ({ sms: canSendSms(), whatsapp: isWhatsAppConfigured(), telegram: isTelegramGatewayConfigured() });
+
+const SEND: Record<PhoneChannel, (digits: string, code: string) => Promise<boolean>> = {
+  sms: (digits, code) => (canSendSms(digits) ? sendSmsCode(digits, code, SMS_TEXT(code), TTL_MINUTES) : Promise.resolve(false)),
+  whatsapp: (digits, code) => sendWhatsAppCode(digits, code),
+  telegram: (digits, code) => sendTelegramGatewayCode(digits, code, TTL_MINUTES * 60),
+};
 
 const tailOf = (digits: string) => digits.slice(-9);
 
@@ -43,10 +57,11 @@ async function isKnownPhone(digits: string): Promise<boolean> {
  * Sends a code. An unknown number gets the same "sent" as a known one, so the
  * form cannot be used to find out who is a patient here.
  */
-export async function requestPhoneCode(phoneInput: string): Promise<PhoneCodeRequest> {
+export async function requestPhoneCode(phoneInput: string, options: { signUp?: boolean } = {}): Promise<PhoneCodeRequest> {
   const digits = normalisePhone(phoneInput);
   if (digits.length < 8 || digits.length > 15) return { status: "invalid" };
-  if (!(await isKnownPhone(digits))) return { status: "sent" };
+  // Signing in: only numbers we know. Signing up: the visitor's own new number, proved by this code.
+  if (!options.signUp && !(await isKnownPhone(digits))) return { status: "sent" };
 
   const now = new Date();
   const codes = (await getDb()).collection<PhoneCode>("phone_codes");
@@ -56,18 +71,23 @@ export async function requestPhoneCode(phoneInput: string): Promise<PhoneCodeReq
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   await codes.updateOne(
     { _id: digits },
-    { $set: { codeHash: keyedHash(`${digits}:${code}`), attempts: 0, channel: "whatsapp", createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000) } },
+    { $set: { codeHash: keyedHash(`${digits}:${code}`), attempts: 0, channel: "sms", createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000) } },
     { upsert: true },
   );
   await codes.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "expiresAt_ttl" }).catch(() => undefined);
 
-  if (await sendTelegramGatewayCode(digits, code, TTL_MINUTES * 60)) {
-    await codes.updateOne({ _id: digits }, { $set: { channel: "telegram" } });
-    return { status: "sent", via: "telegram" };
+  for (const channel of channelsForNumber(digits, phoneCodeSenders())) {
+    const sent = await SEND[channel](digits, code).catch((error) => {
+      console.error(`[shifain] phone code by ${channel} failed`, error);
+      return false;
+    });
+    if (sent) {
+      await codes.updateOne({ _id: digits }, { $set: { channel } });
+      return { status: "sent", via: channel };
+    }
   }
-  if (await sendWhatsAppCode(digits, code)) return { status: "sent", via: "whatsapp" };
-  if (process.env.NODE_ENV !== "production" && !isTelegramGatewayConfigured() && !isWhatsAppConfigured()) {
-    console.info(`[shifain] no phone code sender configured; sign-in code for ${digits}: ${code}`);
+  if (process.env.NODE_ENV !== "production" && !Object.values(phoneCodeSenders()).some(Boolean)) {
+    console.info(`[shifain] no phone code sender configured; code for ${digits}: ${code}`);
     return { status: "dev", code };
   }
   await codes.deleteOne({ _id: digits });
@@ -75,7 +95,8 @@ export async function requestPhoneCode(phoneInput: string): Promise<PhoneCodeReq
 }
 
 /** Checks a code; the number's digits when it is right, otherwise null. One code, one sign-in. */
-export async function verifyPhoneCode(phoneInput: string, code: string): Promise<string | null> {
+export async function verifyPhoneCode(phoneInput: string, code: string, options: { consume?: boolean } = {}): Promise<string | null> {
+  const consume = options.consume ?? true;
   const digits = normalisePhone(phoneInput);
   const codes = (await getDb()).collection<PhoneCode>("phone_codes");
   const record = await codes.findOne({ _id: digits });
@@ -88,12 +109,15 @@ export async function verifyPhoneCode(phoneInput: string, code: string): Promise
     await codes.updateOne({ _id: digits }, { $inc: { attempts: 1 } });
     return null;
   }
-  await codes.deleteOne({ _id: digits });
+  // Checked together with another code (sign-up), it is spent only once both are right.
+  if (consume) await codes.deleteOne({ _id: digits });
   return digits;
 }
 
-/** Which phone senders are set up. */
-export const phoneCodeSenders = () => ({ telegram: isTelegramGatewayConfigured(), whatsapp: isWhatsAppConfigured() });
+/** Spends a code checked earlier with consume: false. */
+export async function spendPhoneCode(phoneInput: string): Promise<void> {
+  await (await getDb()).collection<PhoneCode>("phone_codes").deleteOne({ _id: normalisePhone(phoneInput) });
+}
 
 /** Whether phone codes can be offered here: a sender is set up, or this is local development. */
-export const canSendPhoneCodes = () => isTelegramGatewayConfigured() || isWhatsAppConfigured() || process.env.NODE_ENV !== "production";
+export const canSendPhoneCodes = () => Object.values(phoneCodeSenders()).some(Boolean) || process.env.NODE_ENV !== "production";

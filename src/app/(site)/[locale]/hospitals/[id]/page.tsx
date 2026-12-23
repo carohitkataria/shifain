@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { mapsLinks } from "@/lib/maps-rules";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -178,12 +179,8 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
 
   const media = hospital.media;
   const place = [hospital.address, hospital.city, hospital.state, hospital.pincode, hospital.country].filter(Boolean).join(", ");
-  const mapQuery =
-    hospital.lat != null && hospital.lng != null
-      ? `${hospital.lat},${hospital.lng}`
-      : place.toLowerCase().includes(hospital.name.toLowerCase())
-        ? place
-        : `${hospital.name}, ${place}`;
+  // The Business Profile when the desk pasted one, else a search by name and address (maps-rules.ts).
+  const maps = mapsLinks(hospital);
   const airport = hospital.nearestAirport
     ? `${hospital.nearestAirport}${hospital.nearestAirportIata ? ` (${hospital.nearestAirportIata})` : ""}`
     : hospital.nearestAirportIata;
@@ -729,19 +726,20 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
                       </div>
                     </div>
                   ) : null}
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline"
-                  >
-                    <Icon name="route" className="h-4 w-4" />
-                    {t(HOSPITAL_COPY.map, locale)}
-                  </a>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2">
+                    <a href={maps.profile} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
+                      <Icon name="pin" className="h-4 w-4" />
+                      {t(maps.hasProfile ? HOSPITAL_COPY.mapProfile : HOSPITAL_COPY.map, locale)}
+                    </a>
+                    <a href={maps.directions} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline">
+                      <Icon name="route" className="h-4 w-4" />
+                      {t(HOSPITAL_COPY.directions, locale)}
+                    </a>
+                  </div>
                 </dl>
                 <iframe
                   title={t(P.mapTitle(name), locale)}
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=14&output=embed`}
+                  src={maps.embed}
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                   className="h-64 w-full rounded-2xl border-0 ring-1 ring-line md:h-full md:min-h-64"
