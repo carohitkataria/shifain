@@ -8,6 +8,7 @@ import { APP } from "@/lib/patient-app-copy";
 import { initials, loadApp, mapsHref, telHref, tgHref, waHref, type AppProps } from "@/lib/patient-app";
 import { OPEN_RIDE, journeyOf, rideStep } from "@/lib/journey-rules";
 import { t } from "@/lib/localize";
+import { HOME_PLAN } from "@/lib/trip-copy";
 import { cancelRideAction } from "../../app-actions";
 import { DocumentsTab } from "./DocumentsTab";
 
@@ -253,7 +254,14 @@ async function StayTabPage(props: AppProps, tab: Exclude<StayTab, "documents">) 
           </ul>
         </section>
       ) : (
-        <p className="a-card a-pad a-tiny a-muted">{t(APP.noFlights, locale)}</p>
+        <div className="a-card a-pad">
+          <p className="a-tiny a-muted">{t(APP.noFlights, locale)}</p>
+          {/* Booked a flight already, or want us to? Say so on the trip draft. */}
+          <Link href={href(app, "trip")} className="a-btn a-btn-p a-w" style={{ marginTop: 10 }}>
+            <AppIcon name="plane" />
+            {t(HOME_PLAN.trip, locale)}
+          </Link>
+        </div>
       )}
 
       {tab !== "nearby" ? null : near ? (

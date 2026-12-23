@@ -166,8 +166,10 @@ export async function POST(request: NextRequest) {
     } else if (account?.channels?.length) {
       await setPreferences(record._id, { channels: account.channels, mainChannel: account.mainChannel ?? account.channels[0] }).catch(() => undefined);
     }
-    // This browser opened the case, so it may see the plan without signing in.
-    const response = NextResponse.redirect(publicUrl(request, `/${locale}/plan/${record._id}`), 303);
+    // A signed-in patient lands on their account's home, which shows the plan being prepared;
+    // anyone else on the plan page, which this browser may see without signing in.
+    const target = signedIn ? `/${locale}/portal/patient?case=${record._id}&done=case` : `/${locale}/plan/${record._id}`;
+    const response = NextResponse.redirect(publicUrl(request, target), 303);
     const opened = openedCookie(request.cookies.get(OPENED_COOKIE)?.value, record._id);
     response.cookies.set(opened.name, opened.value, opened.options);
     return response;

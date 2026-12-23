@@ -1,0 +1,19 @@
+[
+  { "id": "no-ai-best-hospital-then-near-delhi-en", "category": "no-ai", "locale": "en", "aiDown": true, "turns": [
+    { "say": "Which hospital is best for cardiology?", "via": "directory",
+      "must": ["don't rank hospitals", "Artemis Hospital", "attach your reports"], "mustNot": ["Apollo", "describe the condition in a few sentences"] },
+    { "say": "What are the hospitals available near delhi?", "via": "directory",
+      "must": ["Delhi and around", "Artemis Hospital", "Medanta"], "mustNot": ["Apollo", "full name", "set up your case"] },
+    { "say": "My father has had chest pain for two months and the angiography showed two blocked arteries",
+      "mustNot": ["Apollo"] }
+  ] },
+  { "id": "no-ai-question-not-condition-en", "category": "no-ai", "locale": "en", "aiDown": true, "turns": [
+    { "say": "I need heart surgery" },
+    { "say": "How long will the whole trip take?", "via": "scripted",
+      "must": ["coordinator will answer"], "mustNot": ["full name", "set up your case"] }
+  ] },
+  { "id": "no-ai-hospitals-ru", "category": "no-ai", "locale": "ru", "aiDown": true, "turns": [
+    { "say": "Какие клиники в Дели лечат сердце?", "via": "directory",
+      "must": ["Больницы, с которыми мы работаем", "Artemis Hospital"], "mustNot": ["Apollo"] }
+  ] }
+]

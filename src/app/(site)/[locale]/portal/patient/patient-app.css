@@ -1866,3 +1866,74 @@ textarea.a-input {
     padding-bottom: 24px;
   }
 }
+
+/* Visa: the form on the left, the checklist on the right (on a phone, the checklist first). */
+.a-visa {
+  display: grid;
+  gap: 14px;
+}
+.a-visa-side {
+  order: -1;
+}
+@media (min-width: 900px) {
+  .a-visa {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+  .a-visa-side {
+    order: 0;
+    position: sticky;
+    top: 16px;
+  }
+}
+.a-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.a-check:last-child {
+  border-bottom: 0;
+}
+.a-check-dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--line-2);
+  color: var(--muted);
+}
+.a-check-dot .a-i {
+  width: 14px;
+  height: 14px;
+}
+.a-check.done .a-check-dot {
+  background: var(--green, #1f9d55);
+  color: #fff;
+}
+.a-check.rejected .a-check-dot {
+  background: var(--rose, #e45c86);
+  color: #fff;
+}
+.a-check.now b {
+  color: var(--primary);
+}
+.a-bar {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--line-2);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.a-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--green, #1f9d55);
+}
+.a-field-bad .a-input {
+  border-color: var(--rose, #e45c86);
+}

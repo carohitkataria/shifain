@@ -51,6 +51,8 @@ export function todoView(item: TodoItem, app: AppData): TodoView {
       return { icon: "phone", tone: "c-off", title: t(APP.todoKinds.call, locale), sub: fmtDay(item.sub, locale), to };
     case "doctor-change":
       return { icon: "swapdoc", tone: "c-off", title: t(APP.todoKinds["doctor-change"], locale), sub: t(APP.todoKinds.waiting, locale), to };
+    case "visa":
+      return { icon: "passport", tone: "c-amber", title: t(APP.visaTodo[item.title === "confirm" ? "confirm" : "choose"], locale), sub: null, to: "visa" };
     case "balance":
       return { icon: "wallet", tone: "c-amber", title: t(APP.todoKinds.balance, locale), sub: `${money(Number(item.title), app.record?.billing?.currency ?? "USD")}${item.sub ? ` · ${item.sub}` : ""}`, to };
   }
@@ -61,6 +63,7 @@ export const tileTone = (status: PlanTile["status"]) => (status === "ok" ? "c-gr
 /** The short word under a plan tile: a date, a name, an amount, or the status. */
 export function tileValue(tile: PlanTile, app: AppData): string {
   const { locale } = app;
+  if (tile.key === "visa" && tile.value && tile.value in APP.visaState) return t(APP.visaState[tile.value as keyof typeof APP.visaState], locale);
   if (tile.status === "off" || tile.status === "tbd") return t(APP.tileStatus[tile.status], locale);
   if (!tile.value) return t(APP.tileStatus[tile.status], locale);
   if (/^\d{4}-\d{2}-\d{2}$/.test(tile.value)) return fmtDay(tile.value, locale);

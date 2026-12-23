@@ -6,6 +6,8 @@ import { APP } from "@/lib/patient-app-copy";
 import { loadApp, type AppProps } from "@/lib/patient-app";
 import { documentList, type DocStatus } from "@/lib/journey-rules";
 import { t } from "@/lib/localize";
+import { visaProgress } from "@/lib/visa";
+import { VISA } from "@/lib/visa-copy";
 import { uploadAction } from "../../app-actions";
 
 const DOC_ICON: Record<string, string> = { passport: "passport", visa: "shield", invitation: "mail", ticket: "plane", consent: "edit", insurance: "shield" };
@@ -33,9 +35,22 @@ export async function DocumentsTab(props: AppProps) {
   const docs = documentList(record);
   const fileFor = (key: string) => [...record.reports].reverse().find((file) => file.docKey === key && file.id);
   const travellers = (record.family ?? []).filter((member) => member.travelling);
+  const visaDone = visaProgress(record);
 
   return (
     <AppShell app={app} section="stay" tabs={STAY_TABS("documents")}>
+      {visaDone ? (
+        <Link href={href(app, "visa")} className="a-card a-li a-tap" style={{ marginBottom: 12 }}>
+          <span className={`a-chip ${visaDone.done === visaDone.total ? "c-green" : "c-amber"}`}>
+            <AppIcon name="passport" />
+          </span>
+          <span className="a-t">
+            <b>{t(VISA.title, locale)}</b>
+            <small>{t(VISA.progress(visaDone.done, visaDone.total), locale)}</small>
+          </span>
+          <AppIcon name="right" />
+        </Link>
+      ) : null}
       <ul className="a-card a-list">
         {docs.map((doc) => {
           const [chip, pill] = TONE[doc.status];

@@ -1,0 +1,74 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { ownedCase } from "@/lib/patient-portal";
+import { chooseRoute, saveDetails, uploadForStep, uploadOwnVisa } from "@/lib/visa";
+import { DETAIL_FIELDS, detailProblems, ownVisaProblems, routesFor, type VisaDetails, type VisaRoute, type VisaStep } from "@/lib/visa-rules";
+import { allowHit } from "@/lib/rate-limit";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+
+/**
+ * The patient's visa actions: save the passport details, upload a document.
+ * Only the case's own patient (not a family viewer) may change it.
+ */
+
+const PATIENT_UPLOADS: readonly VisaStep[] = ["passport", "photo", "reports", "attendants"];
+
+function localeOf(formData: FormData): Locale {
+  const value = String(formData.get("locale") ?? "");
+  return isLocale(value) ? value : DEFAULT_LOCALE;
+}
+
+async function patientCase(formData: FormData) {
+  const locale = localeOf(formData);
+  const reference = String(formData.get("reference") ?? "").trim().toUpperCase().slice(0, 40);
+  const owned = reference ? await ownedCase(reference) : null;
+  if (!owned || owned.viewer.role !== "patient") redirect(`/${locale}/portal/patient/login`);
+  const back = (note: string) => `/${locale}/portal/patient/visa?case=${encodeURIComponent(reference)}&${note}`;
+  return { locale, reference, back, country: owned.record.patient.country };
+}
+
+export async function saveVisaDetailsAction(formData: FormData) {
+  const { reference, back, country } = await patientCase(formData);
+  if (!routesFor(country).length) redirect(back("err=route"));
+  const details = Object.fromEntries(DETAIL_FIELDS.map((field) => [field, String(formData.get(field) ?? "").trim().slice(0, field === "homeAddress" ? 300 : 120)])) as VisaDetails;
+  details.passportNumber = details.passportNumber.toUpperCase().replace(/\s+/g, "");
+  const problems = detailProblems(details, new Date().toISOString().slice(0, 10));
+  await saveDetails(reference, details, Object.keys(problems).length === 0);
+  redirect(back(Object.keys(problems).length ? "check=1" : "ok=saved"));
+}
+
+export async function uploadVisaFileAction(formData: FormData) {
+  const { reference, back, country } = await patientCase(formData);
+  // No visa step for a patient travelling within India.
+  if (!routesFor(country).length) redirect(back("err=route"));
+  const step = String(formData.get("step") ?? "") as VisaStep;
+  const file = formData.get("file");
+  if (!PATIENT_UPLOADS.includes(step) || !(file instanceof File) || file.size === 0 || !allowHit(`visa-upload:${reference}`, 40, 60 * 60_000)) redirect(back("err=file"));
+  // The photo must be a picture; the rest may be a PDF or a picture (checked from the file's bytes).
+  if (step === "photo" && !/^image\//.test(file.type)) redirect(back("err=file"));
+  const ok = await uploadForStep(reference, step, file, "patient", "portal");
+  redirect(back(ok ? "ok=uploaded" : "err=file"));
+}
+
+/** The patient's choice of how to get the visa; "no visa needed" only from a country India lets in without one. */
+export async function visaRouteAction(formData: FormData) {
+  const { reference, back, country } = await patientCase(formData);
+  const route = String(formData.get("route") ?? "") as VisaRoute;
+  if (!routesFor(country).includes(route)) redirect(back("err=route"));
+  await chooseRoute(reference, route);
+  redirect(back(`ok=${route}`));
+}
+
+/** A visa the patient already holds: the file, its number and how long it is valid. */
+export async function ownVisaAction(formData: FormData) {
+  const { reference, back, country } = await patientCase(formData);
+  if (!routesFor(country).includes("own")) redirect(back("err=route"));
+  const own = { number: String(formData.get("number") ?? "").trim().toUpperCase().slice(0, 40), validUntil: String(formData.get("validUntil") ?? "").trim().slice(0, 10) };
+  const problems = ownVisaProblems(own, new Date().toISOString().slice(0, 10));
+  if (problems.length) redirect(back(`own=${problems.join(",")}`));
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0 || !allowHit(`visa-upload:${reference}`, 40, 60 * 60_000)) redirect(back("err=file"));
+  const ok = await uploadOwnVisa(reference, file, own);
+  redirect(back(ok ? "ok=uploaded" : "err=file"));
+}

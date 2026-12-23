@@ -3,7 +3,8 @@ import { after } from "next/server";
 import { loadGrounding } from "./catalogue";
 import { createCase, describeRequest, getCase, savePlan, savePlanFailure, type CaseRequest, type CaseSource, type CaseStatus, type PatientCase } from "./cases";
 import { getDb } from "./db";
-import { generatePlan } from "./ai/plan";
+import { generatePlan, PLAN_PACKAGE_OPTIONS, type Plan } from "./ai/plan";
+import { fitPackagesToCountry } from "./visa-rules";
 import { listReports, readReport, storeReports } from "./reports";
 import { getSettings } from "./settings";
 import { notifyOps } from "./mailer";
@@ -122,6 +123,20 @@ export async function activateDraftsForPhone(digits: string): Promise<number> {
   return opened;
 }
 
+/**
+ * Lays the patient's own package choices over a fresh plan (asking for an
+ * update never undoes "no hotel, please"), and drops visa support for a
+ * patient already in India.
+ */
+function fitPlan(plan: Plan, record: Pick<PatientCase, "patient" | "preferences">): void {
+  for (const [service, include] of Object.entries(record.preferences?.packages ?? {})) {
+    const has = plan.suggestedPackage.includes(service as never);
+    if (include && !has && (PLAN_PACKAGE_OPTIONS as readonly string[]).includes(service)) plan.suggestedPackage.push(service as never);
+    if (!include && has) plan.suggestedPackage = plan.suggestedPackage.filter((item) => item !== service);
+  }
+  plan.suggestedPackage = fitPackagesToCountry(plan.suggestedPackage, record.patient.country);
+}
+
 /** Tells the team and the patient a case opened, then makes its plan. Runs after the response. */
 async function announceAndPlan(record: PatientCase, reports: Intake["forPlanner"]): Promise<void> {
   const settings = await getSettings();
@@ -162,6 +177,9 @@ async function announceAndPlan(record: PatientCase, reports: Intake["forPlanner"
     );
     // A day out is offered at all only while the site is offering them.
     if (!settings.offerTourism) plan.leisureSuitable = false;
+    // Choices the patient made while the plan was being written (their trip draft, a visa route) win.
+    const fresh = await getCase(record._id).catch(() => null);
+    fitPlan(plan, fresh ?? record);
     await savePlan(record._id, plan);
     await sendCaseUpdate(record._id, "planned", record.patient.phone).catch(() => undefined);
   } catch (error) {
@@ -236,11 +254,7 @@ export async function replanCase(reference: string, { force = false }: { force?:
         await loadGrounding(),
       );
       if (!settings.offerTourism) plan.leisureSuitable = false;
-      for (const [service, include] of Object.entries(prefs.packages ?? {})) {
-        const has = plan.suggestedPackage.includes(service as never);
-        if (include && !has) plan.suggestedPackage.push(service as never);
-        if (!include && has) plan.suggestedPackage = plan.suggestedPackage.filter((item) => item !== service);
-      }
+      fitPlan(plan, record);
       await savePlan(reference, plan);
       await sendCaseUpdate(reference, "planned", record.patient.phone).catch(() => undefined);
     } catch (error) {
