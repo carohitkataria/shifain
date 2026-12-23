@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { Binary } from "mongodb";
 import { getDb } from "./db";
 import { sniffMediaType } from "./upload-guard";
+import { optimizeImage, type ImageKind } from "./image-optimize.mjs";
 
 /**
  * Files attached to hospitals and doctors during onboarding: logos, gallery
@@ -28,6 +29,8 @@ export type MediaAsset = {
 /** Pictures a patient may see once the owner is published; certificates and agreements never. */
 export const PUBLIC_KINDS: MediaKind[] = ["logo", "cover", "gallery", "photo"];
 
+const isImageKind = (kind: MediaKind): kind is ImageKind => kind === "logo" || kind === "cover" || kind === "gallery" || kind === "photo";
+
 export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 const IMAGE = /^image\/(png|jpeg|webp|gif)$/;
 const DOCUMENT = /^(application\/pdf|image\/(png|jpeg|webp))$/;
@@ -43,8 +46,18 @@ export async function storeMedia(file: File | null | undefined, owner: { type: M
   if (!acceptable(file, kind)) return null;
   const body = Buffer.from(await file.arrayBuffer());
   // The bytes must be the kind the browser claimed, or the file is not stored.
-  const mediaType = sniffMediaType(body);
-  if (!mediaType || !(kind === "certificate" || kind === "agreement" ? DOCUMENT : IMAGE).test(mediaType)) return null;
+  const sniffed = sniffMediaType(body);
+  if (!sniffed || !(kind === "certificate" || kind === "agreement" ? DOCUMENT : IMAGE).test(sniffed)) return null;
+  // Pictures patients see are shrunk to the size the pages use and stored as WebP.
+  let stored: { body: Buffer; mediaType: string } = { body, mediaType: sniffed };
+  if (isImageKind(kind)) {
+    try {
+      stored = await optimizeImage(body, kind);
+    } catch {
+      return null;
+    }
+  }
+  const name = file.name.slice(0, 160) || kind;
   const id = `m-${crypto.randomBytes(9).toString("base64url")}`;
   const db = await getDb();
   await db.collection("media_assets").insertOne({
@@ -52,10 +65,10 @@ export async function storeMedia(file: File | null | undefined, owner: { type: M
     ownerType: owner.type,
     ownerId: owner.id,
     kind,
-    filename: file.name.slice(0, 160) || kind,
-    mediaType,
-    bytes: body.byteLength,
-    data: new Binary(body),
+    filename: stored.mediaType === sniffed ? name : `${name.replace(/\.[a-z0-9]+$/i, "")}.webp`,
+    mediaType: stored.mediaType,
+    bytes: stored.body.byteLength,
+    data: new Binary(stored.body),
     uploadedAt: new Date().toISOString(),
   } as never);
   return id;

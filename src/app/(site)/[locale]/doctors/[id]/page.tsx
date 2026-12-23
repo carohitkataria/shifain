@@ -79,7 +79,7 @@ export default async function DoctorProfile({ params }: { params: Promise<{ loca
           <header className="card mt-4 flex flex-wrap items-start gap-5 p-6 sm:p-8">
             {doctor.photoId ? (
               // eslint-disable-next-line @next/next/no-img-element -- stored upload, served by our own route
-              <img src={mediaUrl(doctor.photoId)} alt={doctor.name} className="h-24 w-24 flex-none rounded-full object-cover ring-1 ring-line" />
+              <img src={mediaUrl(doctor.photoId)} alt={doctor.name} width={96} height={96} decoding="async" className="h-24 w-24 flex-none rounded-full object-cover ring-1 ring-line" />
             ) : (
               <span className="flex h-24 w-24 flex-none items-center justify-center rounded-full bg-violet text-2xl font-bold text-white" aria-hidden="true">
                 {initials}
