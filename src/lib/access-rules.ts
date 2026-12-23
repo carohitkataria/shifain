@@ -121,11 +121,12 @@ export type CodeDestination = { via: "telegram" | "whatsapp" | "email"; to: stri
  */
 export function codeDestinations(
   record: { patient: { phone: string; email?: string | null }; accountEmail?: string | null },
-  available: { telegramVerifiedPhones: string[]; whatsapp: boolean; email: boolean },
+  available: { telegramVerifiedPhones: string[]; whatsapp: boolean; email: boolean; /** The Telegram Gateway: a code to the number's Telegram, no bot chat needed. */ telegramGateway?: boolean },
 ): CodeDestination[] {
   const out: CodeDestination[] = [];
   const phone = normalisePhone(record.patient.phone);
   if (phone.length >= MIN_PHONE_DIGITS && available.telegramVerifiedPhones.some((verified) => phonesMatch(verified, phone))) out.push({ via: "telegram", to: phone });
+  else if (available.telegramGateway && phone.length >= MIN_PHONE_DIGITS) out.push({ via: "telegram", to: phone });
   if (available.whatsapp && phone.length >= MIN_PHONE_DIGITS) out.push({ via: "whatsapp", to: phone });
   const email = record.patient.email || record.accountEmail || null;
   if (available.email && email) out.push({ via: "email", to: email });

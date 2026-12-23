@@ -18,7 +18,7 @@ import {
   type InboxChannel,
 } from "@/lib/console";
 import { careContext, type JourneyCase } from "@/lib/journey";
-import { RIDE_PLACES, RIDE_STATUSES, arrivalDate, balanceDue, paidTotal, TELEGRAM_FIRST } from "@/lib/journey-rules";
+import { RIDE_PLACES, RIDE_STATUSES, arrivalDate, balanceDue, paidTotal, TELEGRAM_FIRST, familyPassportNeeded } from "@/lib/journey-rules";
 import { describeRequest } from "@/lib/cases";
 import { accountForCase, addressLine } from "@/lib/patient-auth";
 import { visaOf, visaPathOf } from "@/lib/visa";
@@ -1020,7 +1020,8 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                 {member.relation} · {member.travelling ? "travelling" : "at home"} · {member.access.join(", ") || "no access"}
               </small>
             </div>
-            {member.travelling ? (
+            {member.travelling && !familyPassportNeeded(record) ? <small className="text-xs text-ink-muted">No passport needed (patient in India)</small> : null}
+            {member.travelling && familyPassportNeeded(record) ? (
               <>
                 <select name="passport" defaultValue={member.passport} aria-label="Passport" className={`${field} !h-9 !w-32`}>
                   <option value="missing">Passport missing</option>

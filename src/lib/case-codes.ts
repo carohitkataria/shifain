@@ -6,6 +6,7 @@ import { codeDestinations, normalisePhone, phonesMatch } from "./access-rules";
 import { isMailConfigured, send } from "./mailer";
 import { isWhatsAppConfigured, sendWhatsAppCode } from "./whatsapp";
 import { isTelegramConfigured, sendMessage } from "./telegram";
+import { isTelegramGatewayConfigured, sendTelegramGatewayCode } from "./telegram-gateway";
 import type { TelegramContact } from "./crm-messages";
 import type { PatientCase } from "./cases";
 import { toUzCyrillic } from "./uz-cyrillic";
@@ -70,11 +71,14 @@ async function channelsFor(record: PatientCase): Promise<{ via: CodeChannel; sen
     telegramVerifiedPhones: chats.map((chat) => chat.phone),
     whatsapp: isWhatsAppConfigured(),
     email: isMailConfigured(),
+    telegramGateway: isTelegramGatewayConfigured(),
   });
   return destinations.map((destination) => {
     const words = (code: string) => wordsFor(record.locale, record._id, code);
     if (destination.via === "telegram") {
-      const chat = chats.find((item) => phonesMatch(item.phone, destination.to))!;
+      const chat = chats.find((item) => phonesMatch(item.phone, destination.to));
+      // No bot chat for this number: the Telegram Gateway reaches its Telegram directly.
+      if (!chat) return { via: "telegram" as const, send: (code: string) => sendTelegramGatewayCode(destination.to, code, TTL_MINUTES * 60) };
       return {
         via: "telegram" as const,
         send: async (code: string) => {

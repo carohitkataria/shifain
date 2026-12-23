@@ -54,6 +54,12 @@ assert.deepEqual(
   [],
   "a Telegram chat with another number is not the case's",
 );
+// The Telegram Gateway reaches the case's own number with no bot chat; a verified chat is still used first, never twice.
+assert.deepEqual(codeDestinations(record, { telegramVerifiedPhones: [], whatsapp: true, email: false, telegramGateway: true }), [
+  { via: "telegram", to: "998901234567" },
+  { via: "whatsapp", to: "998901234567" },
+]);
+assert.equal(codeDestinations(record, { ...all, telegramGateway: true }).filter((item) => item.via === "telegram").length, 1);
 for (const destination of codeDestinations(record, all)) {
   assert.ok(destination.to === "998901234567" || destination.to === "aziz@example.com", "never anything but the case's own contacts");
 }

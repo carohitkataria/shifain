@@ -3,20 +3,25 @@ import crypto from "node:crypto";
 import { getDb } from "./db";
 import { accountForPhone, keyedHash, normalisePhone, safeEqual } from "./patient-auth";
 import { isWhatsAppConfigured, sendWhatsAppCode } from "./whatsapp";
+import { isTelegramGatewayConfigured, sendTelegramGatewayCode } from "./telegram-gateway";
 import { familyCasesFor, type PatientCase } from "./cases";
 
 /**
- * One-time sign-in codes sent to a mobile number — today on WhatsApp. Kept as
- * a keyed hash, good for ten minutes and five tries, one per minute per number.
- * (Telegram needs no code: the bot confirms the number itself, see telegram-login.ts.)
+ * One-time sign-in codes sent to a mobile number: first through the Telegram
+ * Gateway (about a cent a code, every country, only charged when the number is
+ * on Telegram), then on WhatsApp. Kept as a keyed hash, good for ten minutes
+ * and five tries, one per minute per number. (The Telegram bot sign-in needs
+ * no code: the bot confirms the number itself, see telegram-login.ts.)
  */
 const TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const RESEND_AFTER_MS = 60_000;
 
-type PhoneCode = { _id: string; codeHash: string; attempts: number; channel: "whatsapp"; createdAt: Date; expiresAt: Date };
+export type PhoneChannel = "telegram" | "whatsapp";
+type PhoneCode = { _id: string; codeHash: string; attempts: number; channel: PhoneChannel; createdAt: Date; expiresAt: Date };
 
-export type PhoneCodeRequest = { status: "sent" } | { status: "failed" } | { status: "invalid" } | { status: "dev"; code: string };
+/** "sent" says where it went when we know (an unknown number gets a plain "sent", nothing sent). */
+export type PhoneCodeRequest = { status: "sent"; via?: PhoneChannel } | { status: "failed" } | { status: "invalid" } | { status: "dev"; code: string };
 
 const tailOf = (digits: string) => digits.slice(-9);
 
@@ -56,9 +61,13 @@ export async function requestPhoneCode(phoneInput: string): Promise<PhoneCodeReq
   );
   await codes.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "expiresAt_ttl" }).catch(() => undefined);
 
-  if (await sendWhatsAppCode(digits, code)) return { status: "sent" };
-  if (process.env.NODE_ENV !== "production" && !isWhatsAppConfigured()) {
-    console.info(`[shifain] no WhatsApp sender configured; sign-in code for ${digits}: ${code}`);
+  if (await sendTelegramGatewayCode(digits, code, TTL_MINUTES * 60)) {
+    await codes.updateOne({ _id: digits }, { $set: { channel: "telegram" } });
+    return { status: "sent", via: "telegram" };
+  }
+  if (await sendWhatsAppCode(digits, code)) return { status: "sent", via: "whatsapp" };
+  if (process.env.NODE_ENV !== "production" && !isTelegramGatewayConfigured() && !isWhatsAppConfigured()) {
+    console.info(`[shifain] no phone code sender configured; sign-in code for ${digits}: ${code}`);
     return { status: "dev", code };
   }
   await codes.deleteOne({ _id: digits });
@@ -83,5 +92,8 @@ export async function verifyPhoneCode(phoneInput: string, code: string): Promise
   return digits;
 }
 
-/** Whether WhatsApp codes can be offered here: a sender is set up, or this is local development. */
-export const canSendPhoneCodes = () => isWhatsAppConfigured() || process.env.NODE_ENV !== "production";
+/** Which phone senders are set up. */
+export const phoneCodeSenders = () => ({ telegram: isTelegramGatewayConfigured(), whatsapp: isWhatsAppConfigured() });
+
+/** Whether phone codes can be offered here: a sender is set up, or this is local development. */
+export const canSendPhoneCodes = () => isTelegramGatewayConfigured() || isWhatsAppConfigured() || process.env.NODE_ENV !== "production";

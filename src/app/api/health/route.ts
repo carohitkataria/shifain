@@ -5,6 +5,7 @@ import { isMailConfigured } from "@/lib/mailer";
 import { isTelegramConfigured } from "@/lib/telegram";
 import { isElevenLabsConfigured } from "@/lib/elevenlabs";
 import { isWhatsAppConfigured } from "@/lib/whatsapp";
+import { isTelegramGatewayConfigured } from "@/lib/telegram-gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export async function GET() {
       ai: Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY),
       telegram: isTelegramConfigured("patient"),
       whatsapp: isWhatsAppConfigured(),
+      telegramGateway: isTelegramGatewayConfigured(),
       voice: isElevenLabsConfigured(),
       baseUrl: Boolean(process.env.BASE_URL),
     };

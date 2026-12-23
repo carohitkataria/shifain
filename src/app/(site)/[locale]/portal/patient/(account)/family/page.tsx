@@ -4,7 +4,7 @@ import { OpenSheet, UploadButton } from "@/components/patient-app/client";
 import { AddFamilySheet } from "@/components/patient-app/sheets";
 import { APP } from "@/lib/patient-app-copy";
 import { initials, loadApp, type AppProps } from "@/lib/patient-app";
-import { FAMILY_ACCESS } from "@/lib/journey-rules";
+import { FAMILY_ACCESS, familyPassportNeeded } from "@/lib/journey-rules";
 import { t } from "@/lib/localize";
 import { familyUpdateAction, uploadAction } from "../../app-actions";
 
@@ -25,6 +25,8 @@ export default async function FamilyPage(props: AppProps) {
   }
   const isPatient = portal.viewer?.role === "patient";
   const family = record.family ?? [];
+  // A patient already in India: their family travels without a passport.
+  const passports = familyPassportNeeded(record);
 
   return (
     <AppShell app={app} section="family" sheets={isPatient ? <AddFamilySheet app={app} section="family" /> : null}>
@@ -49,7 +51,7 @@ export default async function FamilyPage(props: AppProps) {
                         {t(APP.access[access], locale)}
                       </span>
                     ))}
-                    {member.travelling ? <span className={`a-pill ${member.passport === "missing" ? "t-due" : "t-ok"}`}>{t(member.passport === "missing" ? APP.passportNeeded : APP.passportOk, locale)}</span> : null}
+                    {passports && member.travelling ? <span className={`a-pill ${member.passport === "missing" ? "t-due" : "t-ok"}`}>{t(member.passport === "missing" ? APP.passportNeeded : APP.passportOk, locale)}</span> : null}
                   </span>
                 </span>
                 <AppIcon name="right" />
@@ -72,7 +74,7 @@ export default async function FamilyPage(props: AppProps) {
                     <label className="a-tog-label a-li" style={{ padding: "12px 0" }}>
                       <span className="a-t">
                         <b>{t(APP.travelling, locale)}</b>
-                        <small>{t(APP.travellingHint, locale)}</small>
+                        <small>{t(passports ? APP.travellingHint : APP.travellingHintDomestic, locale)}</small>
                       </span>
                       <input type="checkbox" name="travelling" defaultChecked={member.travelling} />
                       <span className="a-toggle-ui" />
@@ -87,7 +89,7 @@ export default async function FamilyPage(props: AppProps) {
                       </button>
                     </div>
                   </form>
-                  {member.travelling && member.passport === "missing" ? (
+                  {passports && member.travelling && member.passport === "missing" ? (
                     <form action={uploadAction} style={{ marginTop: 10 }}>
                       <Hidden app={app} section="family" />
                       <input type="hidden" name="familyId" value={member.id} />

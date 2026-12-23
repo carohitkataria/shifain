@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import {
+  familyPassportNeeded,
   calendarEvents,
   contactChannels,
   documentList,
@@ -152,6 +153,13 @@ const ownUploaded = fromCountry("Uzbekistan", { visa: { route: "own" }, document
 assert.equal(visaTile(ownUploaded).status, "sch", "their own visa uploaded: being checked");
 assert.equal(todoList(ownUploaded).some((item) => item.id === "doc-visa" && item.owner === "desk"), true, "the desk is asked to check it");
 assert.equal(documentList(uzbek)[0].status, "needed", "crossing a border: a passport is needed");
+// A travelling family member: a passport only when the patient crosses a border.
+const companion = { id: "m1", name: "Asha", relation: "spouse" as const, phone: null, email: null, travelling: true, access: [], passport: "missing" as const, addedAt: NOW };
+assert.equal(familyPassportNeeded(fromCountry("India")), false, "India: family travel without a passport");
+assert.equal(todoList(fromCountry("India", { family: [companion] })).some((item) => item.kind === "family-passport"), false, "India: no 'passport needed' for the family");
+assert.equal(familyPassportNeeded(fromCountry("Uzbekistan")), true);
+assert.equal(todoList(fromCountry("Uzbekistan", { family: [companion] })).some((item) => item.kind === "family-passport"), true, "abroad: the companion's passport is asked for");
+assert.equal(familyPassportNeeded({}), true, "no country known: keep asking");
 
 // notifications come from the records' own timestamps, newest first
 const feed = notificationFeed(
