@@ -296,7 +296,7 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
         <div className="flex gap-4">
           {doctor.photoId ? (
             // eslint-disable-next-line @next/next/no-img-element -- stored upload, served by our own route
-            <img src={mediaUrl(doctor.photoId)} alt="" className="h-24 w-20 flex-none rounded-xl object-cover" />
+            <img src={mediaUrl(doctor.photoId)} alt="" width={80} height={96} loading="lazy" decoding="async" className="h-24 w-20 flex-none rounded-xl object-cover" />
           ) : (
             <span className="flex h-24 w-20 flex-none items-center justify-center rounded-xl bg-violet-soft text-2xl font-extrabold text-violet" aria-hidden="true">
               {initials(doctor.name)}
@@ -383,13 +383,13 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
               <div className="mt-6 grid gap-5 md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
                 {media?.coverId ? (
                   // eslint-disable-next-line @next/next/no-img-element -- stored upload, served by our own route
-                  <img src={mediaUrl(media.coverId)} alt={name} className="aspect-[4/3] w-full rounded-2xl object-cover md:aspect-auto md:h-full" />
+                  <img src={mediaUrl(media.coverId)} alt={name} width={1600} height={1200} fetchPriority="high" decoding="async" className="aspect-[4/3] w-full rounded-2xl object-cover md:aspect-auto md:h-full" />
                 ) : (
                   <div className="relative flex min-h-60 flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-violet via-brand to-brand-deep p-5 text-white sm:p-6 md:h-full md:min-h-72">
                     <Icon name="hospital" className="absolute -right-6 -top-6 h-48 w-48 text-white/10" />
                     {media?.logoId ? (
                       // eslint-disable-next-line @next/next/no-img-element -- stored upload, served by our own route
-                      <img src={mediaUrl(media.logoId)} alt="" className="mb-auto h-14 w-14 rounded-xl bg-white object-contain p-1" />
+                      <img src={mediaUrl(media.logoId)} alt="" width={56} height={56} decoding="async" className="mb-auto h-14 w-14 rounded-xl bg-white object-contain p-1" />
                     ) : (
                       <span className="mb-auto flex h-14 w-14 items-center justify-center rounded-xl bg-white/15 text-xl font-black" aria-hidden="true">
                         {initials(hospital.name)}
@@ -685,7 +685,7 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
                     {media.galleryIds.map((fileId) => (
                       <li key={fileId}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- stored upload, served by our own route */}
-                        <img src={mediaUrl(fileId)} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
+                        <img src={mediaUrl(fileId)} alt="" width={640} height={480} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-xl object-cover" />
                       </li>
                     ))}
                   </ul>

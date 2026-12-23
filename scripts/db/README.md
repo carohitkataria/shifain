@@ -70,15 +70,21 @@ stay internal until they have agreed to be listed.
 
 ## Partner pictures
 
-`wellmed-media.mjs` stores Wellmed Hospitals' logo, facility photos and doctor photos, taken from
-the hospital's own site, in `media_assets` exactly as a console upload would be, and links them to
-the hospital and doctor records. Run it once after the records exist:
+Hospital and doctor pictures are optimized before they are stored: WebP, shrunk to the size the
+pages show them, metadata stripped (`src/lib/image-optimize.mjs`). Console uploads go through the
+same step.
+
+`media/manifest.json` lists the pictures for published partner hospitals, each with the page it
+came from. Two steps, so the database step needs no outside network:
 
 ```bash
-MONGODB_URI="mongodb+srv://…" node scripts/db/wellmed-media.mjs
+NODE_USE_ENV_PROXY=1 node scripts/db/prepare-media.mjs    # download + optimize into scripts/db/media
+MONGODB_URI="mongodb+srv://…" node scripts/db/hospital-media.mjs --dry-run
+MONGODB_URI="mongodb+srv://…" node scripts/db/hospital-media.mjs
 ```
 
-It is safe to re-run, and it never replaces a picture someone has since chosen in the console.
+`hospital-media.mjs` is safe to re-run, and never replaces a logo, cover or photo someone has since
+chosen in the console.
 
 ## Where the starter data came from
 

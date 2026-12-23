@@ -35,7 +35,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     headers: {
       "Content-Type": viewable ? asset.mediaType : "application/octet-stream",
       "Content-Disposition": `${viewable ? "inline" : "attachment"}; filename="${asset.filename.replace(/["\r\n]/g, "")}"`,
-      "Cache-Control": open ? "public, max-age=3600" : "no-store, private",
+      // A picture's bytes never change under its id (a replacement gets a new id), so browsers and
+      // the CDN may keep it a day and refresh it quietly for a week after.
+      "Cache-Control": open ? "public, max-age=86400, stale-while-revalidate=604800" : "no-store, private",
       "X-Content-Type-Options": "nosniff",
       ...(open ? {} : { "X-Robots-Tag": "noindex, nofollow" }),
     },
