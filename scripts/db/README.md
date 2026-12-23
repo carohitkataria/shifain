@@ -68,6 +68,24 @@ tie-up.
 Doctors carry `consentToList`, which starts `false`. A doctor's name and profile
 stay internal until they have agreed to be listed.
 
+## Partner pictures
+
+Hospital and doctor pictures are optimized before they are stored: WebP, shrunk to the size the
+pages show them, metadata stripped (`src/lib/image-optimize.mjs`). Console uploads go through the
+same step.
+
+`media/manifest.json` lists the pictures for published partner hospitals, each with the page it
+came from. Two steps, so the database step needs no outside network:
+
+```bash
+NODE_USE_ENV_PROXY=1 node scripts/db/prepare-media.mjs    # download + optimize into scripts/db/media
+MONGODB_URI="mongodb+srv://…" node scripts/db/hospital-media.mjs --dry-run
+MONGODB_URI="mongodb+srv://…" node scripts/db/hospital-media.mjs
+```
+
+`hospital-media.mjs` is safe to re-run, and never replaces a logo, cover or photo someone has since
+chosen in the console.
+
 ## Where the starter data came from
 
 `sources` records the origin of every seeded row and whether it may be
