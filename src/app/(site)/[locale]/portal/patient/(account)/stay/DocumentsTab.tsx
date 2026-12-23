@@ -4,7 +4,7 @@ import { AppIcon } from "@/components/patient-app/AppIcon";
 import { UploadButton } from "@/components/patient-app/client";
 import { APP } from "@/lib/patient-app-copy";
 import { loadApp, type AppProps } from "@/lib/patient-app";
-import { documentList, type DocStatus } from "@/lib/journey-rules";
+import { documentList, familyPassportNeeded, type DocStatus } from "@/lib/journey-rules";
 import { t } from "@/lib/localize";
 import { visaProgress } from "@/lib/visa";
 import { VISA } from "@/lib/visa-copy";
@@ -34,7 +34,7 @@ export async function DocumentsTab(props: AppProps) {
   const isPatient = portal.viewer?.role === "patient";
   const docs = documentList(record);
   const fileFor = (key: string) => [...record.reports].reverse().find((file) => file.docKey === key && file.id);
-  const travellers = (record.family ?? []).filter((member) => member.travelling);
+  const travellers = familyPassportNeeded(record) ? (record.family ?? []).filter((member) => member.travelling) : [];
   const visaDone = visaProgress(record);
 
   return (

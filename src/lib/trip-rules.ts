@@ -96,7 +96,8 @@ export function parseTrip(input: Record<string, string | undefined>, today: stri
       arrivalDate,
       returnDate,
       flightBooking,
-      flight: flightBooking === "self" ? flight : base.flight,
+      // Shifain books: where from is all we need. Booked themselves: the whole flight.
+      flight: flightBooking === "self" ? flight : flightBooking === "shifain" ? { ...base.flight, from: flight.from } : base.flight,
       cab: pick(CAB_CHOICES, input.cab, base.cab),
       hotel: pick(HOTEL_CHOICES, input.hotel, base.hotel),
       hotelNote: clip(input.hotelNote, 300),
@@ -136,7 +137,7 @@ export function tripSummary(trip: TripChoices, hospitalName: string | null): str
     `Dates: ${trip.arrivalDate ? `arrive ${trip.arrivalDate}` : "arrival not decided"}${trip.returnDate ? `, return ${trip.returnDate}` : ""}`,
     `Flights: ${
       trip.flightBooking === "shifain"
-        ? "Shifain to book"
+        ? `Shifain to book${trip.flight.from ? ` from ${trip.flight.from}` : ""}`
         : trip.flightBooking === "self"
           ? `booked by the patient — ${[trip.flight.airline, trip.flight.number, trip.flight.from ? `from ${trip.flight.from}` : "", trip.flight.arrivalTime ? `lands ${trip.flight.arrivalTime}` : ""].filter(Boolean).join(" ")}`
           : "to decide later"
@@ -148,4 +149,70 @@ export function tripSummary(trip: TripChoices, hospitalName: string | null): str
   ];
   if (trip.note) lines.push(`Note: ${trip.note}`);
   return lines;
+}
+
+// ---------------------------------------------------------------- the day-by-day view
+
+/** How a step of the trip stands: arranged by Shifain, the patient's own, not decided yet, or not needed. */
+export type StepState = "arranged" | "own" | "open" | "off";
+export type StepKind = "flight-in" | "pickup" | "hotel-in" | "treatment" | "car" | "hotel-out" | "drop" | "flight-out";
+/** Which tab of the planner changes this step. */
+export type StepTab = "flights" | "hospital" | "stay" | "car";
+export type TripStep = { kind: StepKind; state: StepState; tab: StepTab; title?: string; detail?: string };
+export type TripDay = { day: number; date: string | null; role: "arrival" | "treatment" | "departure"; steps: TripStep[] };
+
+const DAY_MS = 86_400_000;
+const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+/** Nights between arrival and return, or null until both are chosen. */
+export const tripNights = (trip: Pick<TripChoices, "arrivalDate" | "returnDate">): number | null =>
+  trip.arrivalDate && trip.returnDate ? Math.max(0, Math.round((Date.parse(trip.returnDate) - Date.parse(trip.arrivalDate)) / DAY_MS)) : null;
+
+const firstNumber = (label: string) => {
+  const match = /(\d+)/.exec(label);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * The trip laid out day by day, the way a package planner shows it: arrival
+ * (flight, pickup, check-in), the plan's treatment days, departure (check-out,
+ * drop, flight home). Each step says whether Shifain arranges it, the patient
+ * does, it is still open, or not needed — and which tab changes it.
+ */
+export function tripDays(trip: TripChoices, itinerary: readonly { day: string; title: string; detail: string }[]): TripDay[] {
+  const flightState: StepState = trip.flightBooking === "shifain" ? "arranged" : trip.flightBooking === "self" ? "own" : "open";
+  const hotelState: StepState = trip.hotel === "shifain" ? "arranged" : trip.hotel === "self" ? "own" : "off";
+  const pickup: StepState = trip.cab === "none" ? "off" : "arranged";
+  const drop: StepState = trip.cab === "pickup-drop" || trip.cab === "daily" ? "arranged" : "off";
+
+  // Plan lines by their first day number ("Day 3", "Days 4–5"); lines without one go on the first treatment day.
+  const byDay = new Map<number, { title: string; detail: string }[]>();
+  for (const item of itinerary) {
+    const n = Math.max(1, firstNumber(item.day) ?? 1);
+    byDay.set(n, [...(byDay.get(n) ?? []), { title: item.title, detail: item.detail }]);
+  }
+  const nights = tripNights(trip);
+  const lastPlanDay = Math.max(0, ...byDay.keys());
+  const total = Math.max(2, nights != null ? nights + 1 : 0, lastPlanDay + (nights != null ? 0 : 1));
+
+  const days: TripDay[] = [];
+  for (let n = 1; n <= total; n++) {
+    const role: TripDay["role"] = n === 1 ? "arrival" : n === total ? "departure" : "treatment";
+    const steps: TripStep[] = [];
+    if (role === "arrival") {
+      steps.push({ kind: "flight-in", state: flightState, tab: "flights" });
+      steps.push({ kind: "pickup", state: pickup, tab: "car" });
+      steps.push({ kind: "hotel-in", state: hotelState, tab: "stay" });
+    }
+    const plans = byDay.get(n) ?? [];
+    if (plans.length && trip.cab === "daily" && role !== "arrival") steps.push({ kind: "car", state: "arranged", tab: "car" });
+    for (const item of plans) steps.push({ kind: "treatment", state: "arranged", tab: "hospital", title: item.title, detail: item.detail });
+    if (role === "departure") {
+      steps.push({ kind: "hotel-out", state: hotelState, tab: "stay" });
+      steps.push({ kind: "drop", state: drop, tab: "car" });
+      steps.push({ kind: "flight-out", state: flightState, tab: "flights" });
+    }
+    days.push({ day: n, date: trip.arrivalDate ? addDays(trip.arrivalDate, n - 1) : null, role, steps });
+  }
+  return days;
 }

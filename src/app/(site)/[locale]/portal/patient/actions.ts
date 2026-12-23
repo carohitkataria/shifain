@@ -259,7 +259,7 @@ export async function passwordLoginAction(formData: FormData) {
   redirect(`/${locale}/portal/patient`);
 }
 
-/** WhatsApp code, step one. A number we do not know gets the same "sent" as one we do. */
+/** Phone code (Telegram Gateway, else WhatsApp), step one. A number we do not know gets the same "sent" as one we do. */
 export async function requestPhoneCodeAction(formData: FormData) {
   const locale = localeOf(formData);
   const page = `/${locale}/portal/patient/login`;
@@ -275,6 +275,8 @@ export async function requestPhoneCodeAction(formData: FormData) {
   await setPendingContact({ phone });
   if (result.status === "failed") redirect(`${page}?otp=whatsapp&error=whatsapp${then}`);
   const params = new URLSearchParams({ otp: "whatsapp", sent: "1" });
+  // Where it went, when we know: the code screen then says "Check Telegram" or "Check WhatsApp".
+  if (result.status === "sent" && result.via) params.set("via", result.via);
   if (result.status === "dev") params.set("dev", result.code);
   redirect(`${page}?${params.toString()}${then}`);
 }

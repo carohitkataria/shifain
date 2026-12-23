@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { emptyTrip, packagesFromTrip, parseTrip, tripSummary } from "../../src/lib/trip-rules.ts";
+import { emptyTrip, packagesFromTrip, parseTrip, tripDays, tripNights, tripSummary } from "../../src/lib/trip-rules.ts";
 
 const TODAY = "2026-12-16";
 const HOSPITALS = ["h-medanta-the-medicity-gurgaon", "h-wellmed-hospitals-gurgaon"];
@@ -55,6 +55,34 @@ assert.equal(backwards.trip.returnDate, null);
 assert.deepEqual(parseTrip({ flightBooking: "self" }, TODAY, HOSPITALS).problems, ["flight-details"]);
 // Flight details are kept only when they booked it themselves.
 assert.equal(parseTrip({ flightBooking: "shifain", flightNumber: "HY421" }, TODAY, HOSPITALS).trip.flight.number, "");
+// Shifain books: the city they fly from is kept, it is what we book from.
+assert.equal(parseTrip({ flightBooking: "shifain", flightFrom: "Tashkent" }, TODAY, HOSPITALS).trip.flight.from, "Tashkent");
+assert.match(tripSummary({ ...emptyTrip(), flightBooking: "shifain", flight: { from: "Tashkent", airline: "", number: "", arrivalTime: "" } }, null)[2], /Shifain to book from Tashkent/);
+
+// The day-by-day plan: arrival, the plan's treatment days, departure.
+const itinerary = [
+  { day: "Day 1", title: "Consultation", detail: "Cardiologist" },
+  { day: "Day 2", title: "Angiography", detail: "Day care" },
+  { day: "Days 3–4", title: "Rest", detail: "Hotel" },
+];
+const dated = { ...emptyTrip(), arrivalDate: "2027-01-10", returnDate: "2027-01-15", cab: "daily" as const, flightBooking: "shifain" as const };
+assert.equal(tripNights(dated), 5);
+const days = tripDays(dated, itinerary);
+assert.equal(days.length, 6, "5 nights: six days");
+assert.deepEqual(days.map((day) => day.date), ["2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15"]);
+assert.deepEqual(days[0].steps.map((step) => step.kind), ["flight-in", "pickup", "hotel-in", "treatment"]);
+assert.deepEqual(days[1].steps.map((step) => step.kind), ["car", "treatment"], "a daily car on hospital days");
+assert.deepEqual(days.at(-1)!.steps.map((step) => step.kind), ["hotel-out", "drop", "flight-out"]);
+assert.equal(days[0].steps[0].state, "arranged");
+// Nothing chosen yet: dates unknown, the flight open, the car and the stay as the defaults say.
+const blank = tripDays(emptyTrip(), []);
+assert.equal(blank.length, 2);
+assert.equal(blank[0].date, null);
+assert.deepEqual(blank[0].steps.map((step) => [step.kind, step.state]), [["flight-in", "open"], ["pickup", "arranged"], ["hotel-in", "arranged"]]);
+// No car, own stay: shown as not needed / their own, never dropped from the day.
+const own = tripDays({ ...emptyTrip(), cab: "none", hotel: "self" }, itinerary);
+assert.equal(own.length, 4, "no dates: the plan's last day, then the day home");
+assert.deepEqual(own.at(-1)!.steps.map((step) => [step.kind, step.state]), [["hotel-out", "own"], ["drop", "off"], ["flight-out", "open"]]);
 
 // The plan's package follows the choices; "decide later" leaves the flights line alone.
 assert.deepEqual(packagesFromTrip(full.trip), { "airport-transfers": true, accommodation: true, interpreter: true, flights: false });

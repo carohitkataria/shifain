@@ -221,6 +221,13 @@ export type CaseView = JourneyFields & {
 export const visaPathOf = (record: Partial<Pick<CaseView, "patient" | "preferences" | "plan" | "visa">>): VisaPath | null =>
   record.patient?.country ? visaPath(record) : null;
 
+/**
+ * Whether the people travelling with the patient need a passport: not for a
+ * patient already in India (their family travels on an ID, no border). Unknown
+ * country keeps the old rule (needed).
+ */
+export const familyPassportNeeded = (record: Partial<Pick<CaseView, "patient" | "preferences" | "plan" | "visa">>): boolean => visaPathOf(record) !== "none";
+
 export const emptyCare = (): CareTeam => ({
   coordinatorId: null,
   hospitalId: null,
@@ -402,8 +409,9 @@ export function todoList(record: CaseView): TodoItem[] {
     if (doc.status === "needed") items.push({ id: `doc-${doc.key}`, kind: "document", owner: "patient", title: doc.key, sub: doc.note, section: "documents", at: doc.updatedAt });
     if (doc.status === "uploaded") items.push({ id: `doc-${doc.key}`, kind: "document", owner: "desk", title: doc.key, sub: "uploaded", section: "documents", at: doc.updatedAt });
   }
+  const passports = familyPassportNeeded(record);
   for (const member of record.family ?? []) {
-    if (member.travelling && member.passport === "missing") {
+    if (passports && member.travelling && member.passport === "missing") {
       items.push({ id: `fam-${member.id}`, kind: "family-passport", owner: "patient", title: member.name, sub: null, section: "family", at: member.addedAt });
     }
   }

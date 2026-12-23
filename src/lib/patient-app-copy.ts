@@ -346,6 +346,7 @@ export const APP = {
   noFamily: l("Add the people travelling with you, or following from home.", "Добавьте тех, кто едет с вами или следит из дома.", "Siz bilan boradigan yoki uydan kuzatadiganlarni qo'shing."),
   travelling: l("Travelling", "Едет со мной", "Men bilan boradi"),
   travellingHint: l("Adds them to visa, flights & hotel", "Добавить к визе, билетам и отелю", "Viza, chipta va mehmonxonaga qo'shiladi"),
+  travellingHintDomestic: l("Adds them to flights, car & hotel. No passport needed", "Добавить к билетам, машине и отелю. Паспорт не нужен", "Chipta, mashina va mehmonxonaga qo'shiladi. Pasport kerak emas"),
   canSee: l("Can see", "Может видеть", "Ko'ra oladi"),
   access: {
     reports: l("Reports", "Документы", "Hujjatlar"),
