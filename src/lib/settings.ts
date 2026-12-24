@@ -125,6 +125,7 @@ export function environmentCheck(): EnvCheck[] {
     { name: "TELEGRAM_PARTNER_BOT_TOKEN", set: has("TELEGRAM_PARTNER_BOT_TOKEN"), required: false, what: "Partner/doctor-facing Telegram bot. Falls back to TELEGRAM_BOT_TOKEN." },
     { name: "TELEGRAM_PATIENT_BOT_USERNAME", set: has("TELEGRAM_PATIENT_BOT_USERNAME"), required: false, what: "The patient bot's @username for “Message us on Telegram” and Telegram sign-in. Read from Telegram when not set." },
     { name: "OPS_EMAIL", set: has("OPS_EMAIL"), required: false, what: "Where “action needed” alerts go (failed plans, unsaved files) if no ops email is set in Settings." },
+    { name: "GOOGLE_PLACES_API_KEY", set: has("GOOGLE_PLACES_API_KEY"), required: false, what: "Google Places API (New) key. Hospital pages show the live Google rating and review count for hospitals with a Google place ID. Restrict the key to the Places API and this server's IP." },
     { name: "MSG91_AUTH_KEY", set: has("MSG91_AUTH_KEY"), required: false, what: "MSG91 auth key. With MSG91_OTP_TEMPLATE_ID, sign-in codes reach Indian numbers by SMS (India prefers SMS). Needs DLT registration." },
     { name: "MSG91_OTP_TEMPLATE_ID", set: has("MSG91_OTP_TEMPLATE_ID"), required: false, what: "The DLT-approved MSG91 OTP template id (its text holds ##OTP##)." },
     { name: "TWILIO_ACCOUNT_SID", set: has("TWILIO_ACCOUNT_SID"), required: false, what: "Twilio account. With TWILIO_AUTH_TOKEN and a sender, sign-in codes go by SMS to other countries (and India without MSG91)." },

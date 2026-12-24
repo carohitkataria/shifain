@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { mapsLinks } from "@/lib/maps-rules";
+import { googleRating } from "@/lib/google-places";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -101,7 +102,7 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
   const hospital = await listedHospital(id);
   if (!hospital) notFound();
 
-  const [content, specialties, categories, doctors, coe, packages, group, capabilities, conditions] = await Promise.all([
+  const [content, specialties, categories, doctors, coe, packages, group, capabilities, conditions, rating] = await Promise.all([
     getContent(),
     listSpecialties(),
     listCategories(),
@@ -111,6 +112,8 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
     groupName(hospital.groupId),
     capabilityNames(),
     conditionsFor(hospital.specialtyCodes ?? []),
+    // Read live for each view: Google's terms do not allow storing the rating.
+    googleRating(hospital.googlePlaceId),
   ]);
 
   // "Artemis Hospital, Gurgaon": the city is part of how patients name a hospital.
@@ -365,6 +368,24 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
                 <Icon name="pin" className="mt-0.5 h-5 w-5 flex-none" />
                 {[hospital.city, hospital.state, hospital.country].filter(Boolean).join(", ")}
               </p>
+              {rating ? (
+                <a
+                  href={rating.url ?? maps.profile}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex flex-wrap items-center gap-x-1.5 text-sm text-ink-soft hover:text-ink"
+                  aria-label={t(HOSPITAL_COPY.googleRatingLabel(rating.rating.toFixed(1), rating.count.toLocaleString(locale === "en" ? "en-IN" : "ru-RU")), locale)}
+                >
+                  <span className="font-extrabold text-ink">{rating.rating.toFixed(1)}</span>
+                  <span aria-hidden="true" className="tracking-tight text-amber-500">
+                    {"★★★★★".slice(0, Math.round(rating.rating))}
+                    <span className="text-line">{"★★★★★".slice(Math.round(rating.rating))}</span>
+                  </span>
+                  <span className="font-semibold">
+                    {t(HOSPITAL_COPY.googleReviews(rating.count.toLocaleString(locale === "en" ? "en-IN" : "ru-RU")), locale)}
+                  </span>
+                </a>
+              ) : null}
               {hospital.legalName || group || hospital.ownership ? (
                 <p className="mt-1 text-sm text-ink-muted">
                   {[

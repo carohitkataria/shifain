@@ -125,6 +125,10 @@ export type HospitalOnboardingFields = {
   lng?: number | null;
   /** The hospital's Google Maps Business Profile (its share link); the page links to it for directions. */
   googleMapsUrl?: string | null;
+  /** Google's place ID for the hospital (may be kept; the rating itself is read live, never stored). */
+  googlePlaceId?: string | null;
+  /** The name Google has for that place, so the desk can see the right listing was found. */
+  googlePlaceName?: string | null;
   nearestAirport?: string | null;
   airportDistanceKm?: number | null;
   aboutRu?: string | null;
