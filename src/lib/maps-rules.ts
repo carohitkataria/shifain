@@ -1,8 +1,8 @@
 /**
  * A hospital's place on Google Maps: its Business Profile link, when the desk
  * has pasted one, else a search by name and address. Pure; tested in
- * scripts/test/maps.test.mts. Ratings and reviews stay on Google: the site
- * links to the profile and never shows its stars.
+ * scripts/test/maps.test.mts. The live Google rating is read separately
+ * (google-places.ts), never stored.
  */
 
 /** Hosts a Google Maps / Business Profile share link lives on. */

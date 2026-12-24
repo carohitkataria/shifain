@@ -1,6 +1,7 @@
 "use server";
 
 import { googleMapsLink } from "@/lib/maps-rules";
+import { cleanPlaceId, findPlace } from "@/lib/google-places";
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -136,6 +137,14 @@ async function saveBasics(hospital: Hospital, formData: FormData) {
   const deskPhone = text(formData.get("deskPhone"));
   if (deskEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deskEmail)) fail(id, "basics", "The international desk email does not look right.");
 
+  // Google's place ID, for the live rating: as typed, else found once by name and address.
+  const typedPlace = cleanPlaceId(text(formData.get("googlePlaceId")));
+  let place: { id: string | null; name: string | null } = { id: typedPlace, name: typedPlace && typedPlace === hospital.googlePlaceId ? (hospital.googlePlaceName ?? null) : null };
+  if (!typedPlace && formData.get("findPlace") === "on") {
+    const found = await findPlace([name, text(formData.get("address")), city, text(formData.get("state")), text(formData.get("country"))].filter(Boolean).join(", "));
+    if (found) place = found;
+  }
+
   await db.collection<Hospital>("hospitals").updateOne({ _id: id }, {
     $set: {
       name,
@@ -154,6 +163,8 @@ async function saveBasics(hospital: Hospital, formData: FormData) {
       lat: decimal(formData.get("lat"), -90, 90),
       lng: decimal(formData.get("lng"), -180, 180),
       googleMapsUrl: googleMapsLink(text(formData.get("googleMapsUrl"))),
+      googlePlaceId: place.id,
+      googlePlaceName: place.name,
       nearestAirport: text(formData.get("nearestAirport")),
       nearestAirportIata: /^[A-Z]{3}$/.test(iata) ? iata : null,
       airportDistanceKm: decimal(formData.get("airportDistanceKm"), 0, 2000),

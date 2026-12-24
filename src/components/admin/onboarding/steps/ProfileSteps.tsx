@@ -92,8 +92,24 @@ export function BasicsStep({ hospital, masters, back }: { hospital: Hospital; ma
               span={6}
               defaultValue={hospital.googleMapsUrl}
               placeholder="https://maps.app.goo.gl/…"
-              hint="On Google Maps, open the hospital's own listing, tap Share and paste the link. The public page links to it for directions; its rating is never shown on Shifain."
+              hint="On Google Maps, open the hospital's own listing, tap Share and paste the link. The public page links to it for directions."
             />
+            <TextField
+              label="Google place ID (for the rating)"
+              name="googlePlaceId"
+              span={4}
+              defaultValue={hospital.googlePlaceId}
+              placeholder="ChIJ…"
+              hint={
+                hospital.googlePlaceId
+                  ? `Google listing: ${hospital.googlePlaceName || "found"}. The page shows its live Google rating. Clear this to stop showing it.`
+                  : "Leave empty and tick “Find on Google” to look it up by name and address. The page then shows the live Google rating and review count, linked to Google."
+              }
+            />
+            <label className="flex min-w-0 items-center gap-2 self-end pb-3 text-sm text-ink-soft sm:col-span-2">
+              <input type="checkbox" name="findPlace" defaultChecked={!hospital.googlePlaceId} className="h-4 w-4" />
+              Find on Google
+            </label>
           </div>
           <datalist id="countries">
             {COUNTRIES.map((country) => (

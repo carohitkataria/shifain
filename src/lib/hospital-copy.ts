@@ -63,6 +63,9 @@ export const HOSPITAL_COPY = {
   map: l("Open in maps", "Открыть на карте", "Xaritada ochish"),
   mapProfile: l("View on Google Maps", "Открыть в Google Картах", "Google Xaritada ko'rish"),
   directions: l("Directions", "Как добраться", "Yo'nalish"),
+  googleReviews: (count: string) => l(`${count} Google reviews`, `Отзывов в Google: ${count}`, `Google'da ${count} ta sharh`),
+  googleRatingLabel: (rating: string, count: string) =>
+    l(`Rated ${rating} out of 5 from ${count} reviews on Google`, `Оценка ${rating} из 5 по ${count} отзывам в Google`, `Google'da ${count} ta sharh bo'yicha 5 dan ${rating} baho`),
   gallery: l("Gallery", "Галерея", "Galereya"),
   tour: l("Virtual tour", "Виртуальный тур", "Virtual sayohat"),
   video: l("Introduction video", "Видео о клинике", "Tanishtiruv videosi"),
