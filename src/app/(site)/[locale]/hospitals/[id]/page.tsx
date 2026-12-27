@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { mapsLinks } from "@/lib/maps-rules";
-import { googleRating } from "@/lib/google-places";
+import { isGooglePlacesConfigured } from "@/lib/google-places";
+import { GoogleRatingBadge, GoogleReviewsSection } from "@/components/GoogleReviews";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -102,7 +103,7 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
   const hospital = await listedHospital(id);
   if (!hospital) notFound();
 
-  const [content, specialties, categories, doctors, coe, packages, group, capabilities, conditions, rating] = await Promise.all([
+  const [content, specialties, categories, doctors, coe, packages, group, capabilities, conditions] = await Promise.all([
     getContent(),
     listSpecialties(),
     listCategories(),
@@ -112,8 +113,6 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
     groupName(hospital.groupId),
     capabilityNames(),
     conditionsFor(hospital.specialtyCodes ?? []),
-    // Read live for each view: Google's terms do not allow storing the rating.
-    googleRating(hospital.googlePlaceId),
   ]);
 
   // "Artemis Hospital, Gurgaon": the city is part of how patients name a hospital.
@@ -184,6 +183,8 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
   const place = [hospital.address, hospital.city, hospital.state, hospital.pincode, hospital.country].filter(Boolean).join(", ");
   // The Business Profile when the desk pasted one, else a search by name and address (maps-rules.ts).
   const maps = mapsLinks(hospital);
+  // The live Google rating and reviews load in the browser (GoogleReviews.tsx); Google's terms do not allow storing them.
+  const showGoogle = Boolean(hospital.googlePlaceId) && isGooglePlacesConfigured();
   const airport = hospital.nearestAirport
     ? `${hospital.nearestAirport}${hospital.nearestAirportIata ? ` (${hospital.nearestAirportIata})` : ""}`
     : hospital.nearestAirportIata;
@@ -368,23 +369,14 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
                 <Icon name="pin" className="mt-0.5 h-5 w-5 flex-none" />
                 {[hospital.city, hospital.state, hospital.country].filter(Boolean).join(", ")}
               </p>
-              {rating ? (
-                <a
-                  href={rating.url ?? maps.profile}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-flex flex-wrap items-center gap-x-1.5 text-sm text-ink-soft hover:text-ink"
-                  aria-label={t(HOSPITAL_COPY.googleRatingLabel(rating.rating.toFixed(1), rating.count.toLocaleString(locale === "en" ? "en-IN" : "ru-RU")), locale)}
-                >
-                  <span className="font-extrabold text-ink">{rating.rating.toFixed(1)}</span>
-                  <span aria-hidden="true" className="tracking-tight text-amber-500">
-                    {"★★★★★".slice(0, Math.round(rating.rating))}
-                    <span className="text-line">{"★★★★★".slice(Math.round(rating.rating))}</span>
-                  </span>
-                  <span className="font-semibold">
-                    {t(HOSPITAL_COPY.googleReviews(rating.count.toLocaleString(locale === "en" ? "en-IN" : "ru-RU")), locale)}
-                  </span>
-                </a>
+              {showGoogle ? (
+                <GoogleRatingBadge
+                  hospitalId={id}
+                  lang={locale}
+                  fallbackUrl={maps.profile}
+                  reviewsLabel={t(HOSPITAL_COPY.googleReviews("{count}"), locale)}
+                  ariaLabel={t(HOSPITAL_COPY.googleRatingLabel("{rating}", "{count}"), locale)}
+                />
               ) : null}
               {hospital.legalName || group || hospital.ownership ? (
                 <p className="mt-1 text-sm text-ink-muted">
@@ -767,6 +759,17 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
                 />
               </div>
             </Section>
+
+            {showGoogle ? (
+              <GoogleReviewsSection
+                hospitalId={id}
+                lang={locale}
+                fallbackUrl={maps.profile}
+                title={t(HOSPITAL_COPY.googleReviewsTitle, locale)}
+                seeAll={t(HOSPITAL_COPY.googleSeeAll, locale)}
+                fromGoogle={t(HOSPITAL_COPY.googleFrom, locale)}
+              />
+            ) : null}
 
             <Section id="faq" title={t(P.faq, locale)}>
               <div className="divide-y divide-line">
