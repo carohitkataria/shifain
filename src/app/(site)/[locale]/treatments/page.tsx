@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import { getContent } from "@/lib/store";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 
 export async function generateMetadata({
   params,
@@ -18,6 +19,7 @@ export async function generateMetadata({
   return {
     title: `${t(content.specialties.title, locale)} — ${content.brand.name}`,
     description: t(content.specialties.body, locale),
+    ...canonical(locale, "/treatments"),
   };
 }
 

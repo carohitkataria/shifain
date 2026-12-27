@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { mapsLinks } from "@/lib/maps-rules";
 import { googleRating } from "@/lib/google-places";
@@ -28,6 +29,7 @@ import { HOSPITAL_COPY, HOSPITAL_PAGE as P } from "@/lib/hospital-copy";
 import { BOOKING_COPY } from "@/lib/directory-copy";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +93,11 @@ const money = (value: number, currency: string) =>
   `${currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "INR" ? "₹" : `${currency} `}${Math.round(value).toLocaleString("en-US")}`;
 
 const waHref = (number: string, text: string) => `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
+  const { locale: raw, id } = await params;
+  return canonical(isLocale(raw) ? raw : DEFAULT_LOCALE, `/hospitals/${id}`);
+}
 
 export default async function HospitalProfile({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale: raw, id } = await params;

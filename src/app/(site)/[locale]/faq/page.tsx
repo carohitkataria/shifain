@@ -9,6 +9,7 @@ import { groupFaqs, listFaqs } from "@/lib/faqs";
 import { botLink } from "@/lib/telegram-login";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 import type { L } from "@/lib/content-types";
 
 export const revalidate = 60;
@@ -32,7 +33,7 @@ const COPY = {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
-  return { title: `${t(COPY.title, locale)} · Shifain`, description: t(COPY.body, locale) };
+  return { title: `${t(COPY.title, locale)} · Shifain`, description: t(COPY.body, locale), ...canonical(locale, "/faq") };
 }
 
 /** The FAQ page: every published question, by category. The console's FAQs tab edits it. */

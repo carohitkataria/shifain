@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -8,8 +9,14 @@ import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { DOCTOR_LIST_COPY } from "@/lib/directory-copy";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale: raw } = await params;
+  return canonical(isLocale(raw) ? raw : DEFAULT_LOCALE, "/doctors");
+}
 
 export default async function DoctorsPage({
   params,

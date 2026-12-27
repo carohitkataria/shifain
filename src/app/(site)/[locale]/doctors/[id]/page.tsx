@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
@@ -13,6 +14,7 @@ import { BookingPanel } from "@/components/BookingForm";
 import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 import type { L } from "@/lib/content-types";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const money = (value: number, currency: string) =>
   `${currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "INR" ? "₹" : `${currency} `}${Math.round(value).toLocaleString("en-US")}`;
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
+  const { locale: raw, id } = await params;
+  return canonical(isLocale(raw) ? raw : DEFAULT_LOCALE, `/doctors/${id}`);
+}
 
 export default async function DoctorProfile({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale: raw, id } = await params;

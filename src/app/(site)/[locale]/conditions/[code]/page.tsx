@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
@@ -15,6 +16,7 @@ import { CONDITION_COPY } from "@/lib/directory-copy";
 import { PLAN_COPY } from "@/lib/plan-copy";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,11 @@ const priceText = (currency: string | null, min: number | null, max: number | nu
   if (min === null) return "";
   return max !== null && max !== min ? `${amount(min)}–${amount(max)}` : amount(min);
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; code: string }> }): Promise<Metadata> {
+  const { locale: raw, code } = await params;
+  return canonical(isLocale(raw) ? raw : DEFAULT_LOCALE, `/conditions/${code}`);
+}
 
 export default async function ConditionPage({
   params,

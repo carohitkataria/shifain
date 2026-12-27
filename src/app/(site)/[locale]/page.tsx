@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/sections/Hero";
@@ -8,6 +9,7 @@ import { Closing, Tracker, Upload } from "@/components/sections/Band";
 import { SECTION_IDS, type SectionId, type SiteContent } from "@/lib/content-types";
 import { getContent } from "@/lib/store";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 
 type SectionProps = { content: SiteContent; locale: Locale };
 
@@ -33,6 +35,11 @@ const SECTIONS: Record<SectionId, (props: SectionProps) => React.ReactNode | Pro
   faq: Faq,
   closing: Closing,
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale: raw } = await params;
+  return canonical(isLocale(raw) ? raw : DEFAULT_LOCALE, "");
+}
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = await params;

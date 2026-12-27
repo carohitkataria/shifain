@@ -11,6 +11,7 @@ import { CONDITION_COPY } from "@/lib/directory-copy";
 import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { canonical } from "@/lib/site-url";
 
 /** A treatment page covers one catalogue category; most slugs are the category's own id. */
 const CATEGORY_OF: Record<string, string> = { neurosurgery: "neurosciences", "organ-transplant": "transplant", "fertility-ivf": "fertility" };
@@ -35,6 +36,7 @@ export async function generateMetadata({
   return {
     title: `${t(specialty.title, locale)} — ${content.brand.name}`,
     description: t(specialty.body, locale),
+    ...canonical(locale, `/treatments/${slug}`),
   };
 }
 
