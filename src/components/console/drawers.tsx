@@ -538,10 +538,21 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
             </label>
             <div className="flex flex-wrap gap-2 sm:col-span-2">
               <button className={btn.primary}>Save changes</button>
-              <button formAction={deleteCaseAction} className={btn.danger}>
-                Delete this case
-              </button>
             </div>
+          </form>
+        </details>
+        <details className="mt-3 rounded-xl border border-red-200 bg-red-50/40 p-3">
+          <summary className="cursor-pointer text-sm font-bold text-red-700">Delete this case permanently</summary>
+          <form action={deleteCaseAction} className="mt-3 space-y-3">
+            <input type="hidden" name="id" value={record._id} />
+            <p className="text-sm text-ink-soft">
+              Removes case {record._id} with its uploaded reports, messages, appointments and sign-in codes. It cannot be undone. The patient&apos;s account stays. Download a backup first (Settings → Database) if you might need it.
+            </p>
+            <label className="flex items-start gap-2 text-sm font-semibold text-ink">
+              <input type="checkbox" name="confirmDelete" required className="mt-0.5 h-4 w-4" />
+              I understand this case and its records are deleted for good.
+            </label>
+            <button className={btn.danger}>Delete permanently</button>
           </form>
         </details>
       </div>

@@ -6,9 +6,11 @@ import { isAuthenticated } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import type { CaseStatus, PatientCase } from "@/lib/cases";
 import type { PartnerUser } from "@/lib/partner-auth";
-import { attributeCase, syncReferralWithCase, updateReferral } from "@/lib/referrals";
+import { attributeCase, syncReferralWithCase } from "@/lib/referrals";
 import { answerAppointment } from "@/lib/patient-portal";
 import { notifyCase } from "@/lib/telegram-notify";
+import { purgeCases, purgeSummary } from "@/lib/case-purge";
+import { currentActor } from "@/lib/onboarding";
 
 const STATUSES: CaseStatus[] = [
   "new",
@@ -103,22 +105,21 @@ export async function attributeCaseAction(formData: FormData) {
   redirect(`${backTo(formData)}${backTo(formData).includes("?") ? "&" : "?"}saved=1`);
 }
 
+/**
+ * Deletes one case for good, with its reports, messages, appointments and
+ * codes (see case-purge.ts). The form must carry the confirmation tick.
+ */
 export async function deleteCaseAction(formData: FormData) {
   await guard();
   const id = String(formData.get("id") ?? "");
   if (!id) redirect("/admin/cases");
+  const back = backTo(formData);
+  if (formData.get("confirmDelete") !== "on") redirect(`${back}${back.includes("?") ? "&" : "?"}done=${encodeURIComponent("Tick the box to confirm the delete.")}`);
 
-  const db = await getDb();
-  // The referral row stays for the ledger, closed; a settled one is left alone.
-  await updateReferral(`ref-${id}`, { status: "cancelled", note: "Case deleted", by: "admin" }).catch(
-    () => undefined,
-  );
-  await db.collection<PatientCase>("cases").deleteOne({ _id: id });
-  // The stored report files go with it; the TTL would have removed them anyway.
-  await db.collection("case_reports").deleteMany({ reference: id }).catch(() => undefined);
-
+  const count = await purgeCases({ references: [id] }, (await currentActor()) || "admin");
   revalidatePath("/admin/cases");
-  redirect(`${backTo(formData)}${backTo(formData).includes("?") ? "&" : "?"}saved=deleted`);
+  // Back to the list without the drawer of the case that no longer exists.
+  redirect(`/admin/cases?done=${encodeURIComponent(purgeSummary(count))}`);
 }
 
 /** A coordinator confirms (with the agreed time) or declines a call the patient asked for in the portal. */

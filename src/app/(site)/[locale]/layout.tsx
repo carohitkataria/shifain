@@ -13,6 +13,7 @@ import { PageTranslator } from "@/components/PageTranslator";
 import { VisitTracker } from "@/components/VisitTracker";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
 import { SiteTracking } from "@/components/SiteTracking";
+import { NavProgress } from "@/components/NavProgress";
 
 /**
  * Published edits refresh these pages at once (the editor revalidates them);
@@ -80,6 +81,7 @@ export default async function SiteLayout({
       {...(translated ? { "data-translating": "" } : {})}
     >
       <body>
+        <NavProgress />
         {children}
         <FloatingTools whatsapp={contact.whatsapp || null} phone={contact.phone || null} />
         <VisitTracker />
