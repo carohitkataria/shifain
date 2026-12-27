@@ -4,7 +4,7 @@ import { getDb } from "./db";
 import { accountForPhone, keyedHash, normalisePhone, safeEqual } from "./patient-auth";
 import { isWhatsAppConfigured, sendWhatsAppCode } from "./whatsapp";
 import { isTelegramGatewayConfigured, sendTelegramGatewayCode } from "./telegram-gateway";
-import { canSendSms, sendSmsCode } from "./sms";
+import { canSendSms, checkVerifyCode, sendSmsCode } from "./sms";
 import { channelsForNumber, type PhoneChannel } from "./phone-channel-rules";
 import { familyCasesFor, type PatientCase } from "./cases";
 
@@ -21,7 +21,8 @@ const MAX_ATTEMPTS = 5;
 const RESEND_AFTER_MS = 60_000;
 
 export type { PhoneChannel };
-type PhoneCode = { _id: string; codeHash: string; attempts: number; channel: PhoneChannel; createdAt: Date; expiresAt: Date };
+/** `external`: Twilio Verify sent a code of its own, so the first check asks Twilio (then the entered code is kept as the hash). */
+type PhoneCode = { _id: string; codeHash: string; attempts: number; channel: PhoneChannel; createdAt: Date; expiresAt: Date; external?: "twilio-verify" | null };
 
 /** "sent" says where it went when we know (an unknown number gets a plain "sent", nothing sent). */
 export type PhoneCodeRequest = { status: "sent"; via?: PhoneChannel } | { status: "failed" } | { status: "invalid" } | { status: "dev"; code: string };
@@ -31,8 +32,8 @@ const SMS_TEXT = (code: string) => `${code} is your Shifain verification code. I
 /** The senders set up on this server, by channel. */
 export const phoneCodeSenders = (): Record<PhoneChannel, boolean> => ({ sms: canSendSms(), whatsapp: isWhatsAppConfigured(), telegram: isTelegramGatewayConfigured() });
 
-const SEND: Record<PhoneChannel, (digits: string, code: string) => Promise<boolean>> = {
-  sms: (digits, code) => (canSendSms(digits) ? sendSmsCode(digits, code, SMS_TEXT(code), TTL_MINUTES) : Promise.resolve(false)),
+const SEND: Record<PhoneChannel, (digits: string, code: string) => Promise<boolean | "verify">> = {
+  sms: (digits, code) => (canSendSms(digits) ? sendSmsCode(digits, code, SMS_TEXT(code), TTL_MINUTES).then((sent) => (sent === "sent" ? true : sent)) : Promise.resolve(false)),
   whatsapp: (digits, code) => sendWhatsAppCode(digits, code),
   telegram: (digits, code) => sendTelegramGatewayCode(digits, code, TTL_MINUTES * 60),
 };
@@ -71,7 +72,7 @@ export async function requestPhoneCode(phoneInput: string, options: { signUp?: b
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   await codes.updateOne(
     { _id: digits },
-    { $set: { codeHash: keyedHash(`${digits}:${code}`), attempts: 0, channel: "sms", createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000) } },
+    { $set: { codeHash: keyedHash(`${digits}:${code}`), attempts: 0, channel: "sms", createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000), external: null } },
     { upsert: true },
   );
   await codes.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "expiresAt_ttl" }).catch(() => undefined);
@@ -82,7 +83,7 @@ export async function requestPhoneCode(phoneInput: string, options: { signUp?: b
       return false;
     });
     if (sent) {
-      await codes.updateOne({ _id: digits }, { $set: { channel } });
+      await codes.updateOne({ _id: digits }, { $set: { channel, external: sent === "verify" ? "twilio-verify" : null } });
       return { status: "sent", via: channel };
     }
   }
@@ -105,7 +106,17 @@ export async function verifyPhoneCode(phoneInput: string, code: string, options:
     await codes.deleteOne({ _id: digits });
     return null;
   }
-  if (!safeEqual(record.codeHash, keyedHash(`${digits}:${code.replace(/\s/g, "")}`))) {
+  const entered = code.replace(/\s/g, "");
+  if (record.external === "twilio-verify") {
+    // Twilio made this code: ask Twilio once, then keep the right code as the hash for any later check.
+    const answer = await checkVerifyCode(digits, entered);
+    if (answer === "error") return null;
+    if (answer === "wrong") {
+      await codes.updateOne({ _id: digits }, { $inc: { attempts: 1 } });
+      return null;
+    }
+    await codes.updateOne({ _id: digits }, { $set: { codeHash: keyedHash(`${digits}:${entered}`), external: null } });
+  } else if (!safeEqual(record.codeHash, keyedHash(`${digits}:${entered}`))) {
     await codes.updateOne({ _id: digits }, { $inc: { attempts: 1 } });
     return null;
   }
