@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/report-client-error";
 
 /**
  * The last resort, when even the page frame failed to render. It replaces the
@@ -10,6 +11,7 @@ import { useEffect } from "react";
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error("[shifain] global error", error.digest ?? error.message);
+    reportClientError(error, "global");
   }, [error]);
 
   return (

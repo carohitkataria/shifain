@@ -107,11 +107,28 @@ export function newReference(patient: { country?: string | null; phone?: string 
 
 const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
 
+/** How long the same submission counts as a repeat rather than a new request. */
+export const RESUBMIT_WINDOW_MS = 10 * 60_000;
+
+/**
+ * Who sent what: the contact, the channel and the words. Two submissions with
+ * the same key inside the window are one request. Hashed, so the key holds no
+ * patient detail.
+ */
+export function submissionKey(input: { patient: { phone?: string | null; email?: string | null; name?: string | null }; source?: string | null; statedNeed?: string | null; description?: string | null; status?: string | null }): string {
+  const who = (input.patient.phone ?? "").replace(/\D/g, "").slice(-10) || (input.patient.email ?? "").trim().toLowerCase() || (input.patient.name ?? "").trim().toLowerCase();
+  const what = `${input.statedNeed ?? ""}|${(input.description ?? "").replace(/\s+/g, " ").trim().toLowerCase()}`;
+  return crypto.createHash("sha256").update(`${who}|${input.source ?? ""}|${input.status === "draft" ? "draft" : "case"}|${what}`).digest("hex").slice(0, 32);
+}
+
+/** A case; `duplicate` when it was opened moments ago by the very same submission. */
+export type OpenedCase = PatientCase & { duplicate?: true };
+
 export async function createCase(
   input: Omit<PatientCase, "_id" | "createdAt" | "updatedAt" | "plan" | "planError" | "status"> & {
     status?: CaseStatus;
   },
-): Promise<PatientCase> {
+): Promise<OpenedCase> {
   const now = new Date().toISOString();
   const record: PatientCase = {
     _id: newReference(input.patient),
@@ -132,10 +149,28 @@ export async function createCase(
     ...(input.requested ? { requested: input.requested } : {}),
   };
   const db = await getDb();
+  // The same request twice in a row (a double tap, a phone retrying on a weak
+  // signal, Back and send again) opens one case, not two: the second gets the first.
+  const key = submissionKey(input);
+  const submits = db.collection<{ _id: string; reference: string; at: Date }>("case_submits");
+  const claimed = await submits.insertOne({ _id: key, reference: record._id, at: new Date() }).then(
+    () => true,
+    (error) => (isDuplicateKey(error) ? false : Promise.reject(error)),
+  );
+  if (!claimed) {
+    const earlier = await submits.findOne({ _id: key });
+    const first = earlier && Date.now() - new Date(earlier.at).getTime() < RESUBMIT_WINDOW_MS ? await db.collection<PatientCase>("cases").findOne({ _id: earlier.reference }) : null;
+    if (first) return { ...first, duplicate: true };
+    // Too old (or its case was deleted): this is a new request after all.
+    await submits.replaceOne({ _id: key }, { reference: record._id, at: new Date() });
+  }
+  await submits.createIndex({ at: 1 }, { expireAfterSeconds: Math.ceil(RESUBMIT_WINDOW_MS / 1000), name: "at_ttl" }).catch(() => undefined);
   // Five digits per country: on the rare clash, draw again.
   for (let attempt = 0; ; attempt++) {
     try {
       await db.collection<PatientCase>("cases").insertOne(record);
+      // The number was drawn again after a clash: the repeat guard points at the one that stuck.
+      if (attempt > 0) await submits.updateOne({ _id: key }, { $set: { reference: record._id } }).catch(() => undefined);
       return record;
     } catch (error) {
       if (!isDuplicateKey(error) || attempt >= 20) throw error;

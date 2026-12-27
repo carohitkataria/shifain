@@ -1,0 +1,40 @@
+# Checks the live site every 10 minutes. When shifain.com or its database stops
+# answering, this run fails and GitHub emails the repository owner (the person
+# who last changed this schedule). A failure is confirmed with a retry a
+# minute later, so a single slow answer never raises an alarm.
+name: uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health of shifain.com
+        run: |
+          check() {
+            code=$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 20 "$1" || echo 000)
+            echo "$1 -> $code $(head -c 200 /tmp/health.json 2>/dev/null)"
+            [ "$code" = "200" ]
+          }
+          failed=""
+          for url in https://shifain.com/api/health https://shifain.com/en; do
+            if ! check "$url"; then
+              sleep 60
+              check "$url" || failed="$failed $url"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Not answering:$failed"
+            exit 1
+          fi

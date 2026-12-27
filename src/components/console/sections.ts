@@ -99,6 +99,7 @@ export const SECTIONS: Section[] = [
       { label: "Site settings", href: "/admin/system/settings" },
       { label: "Telegram", href: "/admin/telegram" },
       { label: "AI assistant", href: "/admin/assistant" },
+      { label: "Errors", href: "/admin/system/errors" },
       { label: "Database", href: "/admin/system/database" },
     ],
   },

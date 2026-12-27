@@ -3,6 +3,8 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { Card, NotConfigured, Warn } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { getDb, isDatabaseConfigured } from "@/lib/db";
+import { DELETE_ALL_PHRASE } from "@/lib/case-purge";
+import { deleteAllCasesAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -110,8 +112,9 @@ async function survey(): Promise<{ rows: Map<string, Row>; extra: string[]; erro
   }
 }
 
-export default async function DatabasePage() {
+export default async function DatabasePage({ searchParams }: { searchParams: Promise<{ purge?: string }> }) {
   if (!(await isAuthenticated())) redirect("/admin/login");
+  const { purge } = await searchParams;
 
   const configured = isDatabaseConfigured();
   const { rows, extra, error } = configured
@@ -159,6 +162,39 @@ export default async function DatabasePage() {
           </span>
         </p>
       </div>
+
+      {configured ? (
+        <div className="mb-6 grid gap-6 lg:grid-cols-2">
+          <Card title="Backup" hint="Download the whole database as one file and keep it on Google Drive (or anywhere safe). Take one before deleting data or a big change.">
+            <div className="flex flex-wrap gap-2">
+              <a href="/api/admin/backup" download className="inline-flex h-10 items-center rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-deep">
+                Download full backup
+              </a>
+              <a href="/api/admin/backup?media=0" download className="inline-flex h-10 items-center rounded-xl border border-line px-4 text-sm font-bold text-ink hover:border-brand/30 hover:text-brand">
+                Without images and reports
+              </a>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+              A <code>.json.gz</code> file with every collection; dates, images and uploaded reports included. The smaller one leaves out stored images and report files. To restore into a database, a developer runs <code>npm run db:restore -- &lt;file&gt;</code>: it only fills empty collections unless told to replace.
+            </p>
+          </Card>
+
+          <section id="danger" className="card scroll-mt-24 border border-red-200 p-5 sm:p-6">
+            <h2 className="text-lg font-extrabold text-red-700">Delete all cases</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              For clearing test data. Every case goes, with its uploaded reports, messages, appointments and sign-in codes. Patient accounts, hospitals, doctors, partners and leads stay (leads are unlinked). A referral already on a payout statement is kept, cancelled. This cannot be undone: download a backup first.
+            </p>
+            {purge ? <p className="mt-3 rounded-lg bg-surface-muted p-3 text-sm font-semibold text-ink" role="status">{purge}</p> : null}
+            <form action={deleteAllCasesAction} className="mt-4 flex flex-wrap items-end gap-2">
+              <label className="min-w-0 flex-1 basis-56 text-sm font-semibold text-ink">
+                Type <span className="font-mono">{DELETE_ALL_PHRASE}</span> to confirm
+                <input name="phrase" required autoComplete="off" pattern={DELETE_ALL_PHRASE} className="mt-1 block h-10 w-full rounded-xl border border-line px-3 font-mono text-sm" />
+              </label>
+              <button className="h-10 rounded-xl bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700">Delete all cases</button>
+            </form>
+          </section>
+        </div>
+      ) : null}
 
       <div className="space-y-6">
         {AREAS.map((area) => (

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { ADMIN_URL_HEADER, withDrawer } from "@/lib/console-url";
-import { badges, INBOX_CHANNELS } from "@/lib/console";
+import { badges } from "@/lib/console";
 import { currentActor } from "@/lib/onboarding";
 import { CIcon } from "./CIcon";
 import { SearchKey, Toast } from "./client";
@@ -29,7 +29,7 @@ const Dot = ({ n, className = "" }: { n: number; className?: string }) =>
 
 /**
  * The console around every admin page, after the approved mock-up: sections on
- * a left rail, quick actions and every inbox on a right ribbon, a search bar,
+ * a left rail, quick actions and one Messages inbox on a right ribbon, a search bar,
  * and on a phone a bottom bar with a "More" sheet. Drawers (a case, a chat, a
  * quick action) open on top of whatever page is showing, from the address bar,
  * so a link can point straight at one and the back button closes it.
@@ -93,13 +93,12 @@ export async function ConsoleShell({ title, sub, right, children }: { title?: Re
           </Link>
         ))}
         <span className="my-1 h-px w-[26px] shrink-0 bg-line" />
-        {INBOX_CHANNELS.map((channel) => (
-          <Link key={channel.key} href={open({ d: "inbox", ch: channel.key })} aria-label={`${channel.label} inbox`} scroll={false} className={`group ${ribbonBtn} ${channel.key === "whatsapp" ? "!text-emerald-600 hover:!bg-emerald-50" : channel.key === "telegram" ? "!text-[#229ED9] hover:!bg-sky-50" : ""}`}>
-            <CIcon name={channel.icon} />
-            <Dot n={count.waiting[channel.key]} className="right-1.5 top-1.5" />
-            {tip(`${channel.label} inbox`)}
-          </Link>
-        ))}
+        {/* One inbox for every channel (WhatsApp, Telegram, email, the patient app, website chat); the drawer has a tab per channel. */}
+        <Link href={open({ d: "inbox", ch: "all" })} aria-label="Messages" scroll={false} className={`group ${ribbonBtn}`}>
+          <CIcon name="msg" />
+          <Dot n={count.waiting.all} className="right-1.5 top-1.5" />
+          {tip("Messages · all channels")}
+        </Link>
         <span className="my-1 h-px w-[26px] shrink-0 bg-line" />
         <Link href={open({ d: "notifs" })} aria-label="Notifications" scroll={false} className={`group ${ribbonBtn}`}>
           <CIcon name="bell" />
