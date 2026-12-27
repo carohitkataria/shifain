@@ -7,7 +7,7 @@ import { isMailConfigured, send } from "./mailer";
 import { isWhatsAppConfigured, sendWhatsAppCode } from "./whatsapp";
 import { isTelegramConfigured, sendMessage } from "./telegram";
 import { isTelegramGatewayConfigured, sendTelegramGatewayCode } from "./telegram-gateway";
-import { canSendSms, sendSmsCode } from "./sms";
+import { canSendSms, checkVerifyCode, sendSmsCode } from "./sms";
 import type { TelegramContact } from "./crm-messages";
 import type { PatientCase } from "./cases";
 import { toUzCyrillic } from "./uz-cyrillic";
@@ -26,7 +26,8 @@ const RESEND_AFTER_MS = 60_000;
 
 export type CodeChannel = "telegram" | "whatsapp" | "sms" | "email";
 
-type CaseCode = { _id: string; codeHash: string; attempts: number; via: CodeChannel; createdAt: Date; expiresAt: Date };
+/** `external`: Twilio Verify sent its own code to `to` (the case's number), so the check asks Twilio. */
+type CaseCode = { _id: string; codeHash: string; attempts: number; via: CodeChannel; createdAt: Date; expiresAt: Date; external?: { by: "twilio-verify"; to: string } | null };
 
 export type CaseCodeRequest =
   | { status: "sent"; via: CodeChannel }
@@ -66,7 +67,7 @@ async function verifiedTelegramChats(record: PatientCase): Promise<{ phone: stri
  * only contacts already on the case — so a code that proves the phone opens
  * the phone's session, and one that proves the inbox opens the inbox's.
  */
-async function channelsFor(record: PatientCase): Promise<{ via: CodeChannel; send: (code: string) => Promise<boolean> }[]> {
+async function channelsFor(record: PatientCase): Promise<{ via: CodeChannel; to?: string; send: (code: string) => Promise<boolean | "verify"> }[]> {
   const chats = await verifiedTelegramChats(record).catch(() => []);
   const destinations = codeDestinations(record, {
     telegramVerifiedPhones: chats.map((chat) => chat.phone),
@@ -90,7 +91,12 @@ async function channelsFor(record: PatientCase): Promise<{ via: CodeChannel; sen
       };
     }
     if (destination.via === "whatsapp") return { via: "whatsapp" as const, send: (code: string) => sendWhatsAppCode(destination.to, code) };
-    if (destination.via === "sms") return { via: "sms" as const, send: (code: string) => (canSendSms(destination.to) ? sendSmsCode(destination.to, code, words(code).text, TTL_MINUTES) : Promise.resolve(false)) };
+    if (destination.via === "sms")
+      return {
+        via: "sms" as const,
+        to: destination.to,
+        send: (code: string) => (canSendSms(destination.to) ? sendSmsCode(destination.to, code, words(code).text, TTL_MINUTES).then((sent) => (sent === "sent" ? true : sent)) : Promise.resolve(false)),
+      };
     return { via: "email" as const, send: (code: string) => send(destination.to, words(code).subject, words(code).text) };
   });
 }
@@ -108,7 +114,7 @@ export async function sendCaseCode(record: PatientCase): Promise<CaseCodeRequest
   const save = (via: CodeChannel) =>
     codes.updateOne(
       { _id: record._id },
-      { $set: { codeHash: keyedHash(`case:${record._id}:${code}`), attempts: 0, via, createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000) } },
+      { $set: { codeHash: keyedHash(`case:${record._id}:${code}`), attempts: 0, via, createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000), external: null } },
       { upsert: true },
     );
   await codes.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "expiresAt_ttl" }).catch(() => undefined);
@@ -120,6 +126,7 @@ export async function sendCaseCode(record: PatientCase): Promise<CaseCodeRequest
       console.error(`[shifain] case code by ${channel.via} failed`, error);
       return false;
     });
+    if (sent === "verify" && channel.to) await codes.updateOne({ _id: record._id }, { $set: { external: { by: "twilio-verify", to: channel.to } } });
     if (sent) return { status: "sent", via: channel.via };
   }
   if (process.env.NODE_ENV !== "production") {
@@ -143,7 +150,15 @@ export async function verifyCaseCode(reference: string, code: string): Promise<{
     await codes.deleteOne({ _id: id });
     return null;
   }
-  if (!safeEqual(stored.codeHash, keyedHash(`case:${id}:${code.replace(/\s/g, "")}`))) {
+  const entered = code.replace(/\s/g, "");
+  if (stored.external?.by === "twilio-verify") {
+    const answer = await checkVerifyCode(stored.external.to, entered);
+    if (answer === "error") return null;
+    if (answer === "wrong") {
+      await codes.updateOne({ _id: id }, { $inc: { attempts: 1 } });
+      return null;
+    }
+  } else if (!safeEqual(stored.codeHash, keyedHash(`case:${id}:${entered}`))) {
     await codes.updateOne({ _id: id }, { $inc: { attempts: 1 } });
     return null;
   }
