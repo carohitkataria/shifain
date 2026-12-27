@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, hospitalJsonLd, hospitalTitle, pageMetadata, phrase } from "@/lib/seo";
+import { SEO } from "@/lib/seo-copy";
 import Link from "next/link";
 import { mapsLinks } from "@/lib/maps-rules";
 import { googleRating } from "@/lib/google-places";
@@ -92,6 +96,21 @@ const money = (value: number, currency: string) =>
 
 const waHref = (number: string, text: string) => `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
 
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
+  const { locale: raw, id } = await params;
+  const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  const [, hospital] = await Promise.all([getContent(), listedHospital(id)]);
+  if (!hospital) notFound();
+  const name = hospitalTitle(hospital);
+  return pageMetadata({
+    locale,
+    path: `/hospitals/${id}`,
+    title: phrase(SEO.hospital.title, locale, { name }),
+    description: phrase(SEO.hospital.description, locale, { name }),
+    image: hospital.media?.coverId ? mediaUrl(hospital.media.coverId) : null,
+  });
+}
+
 export default async function HospitalProfile({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale: raw, id } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
@@ -116,8 +135,7 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
     googleRating(hospital.googlePlaceId),
   ]);
 
-  // "Artemis Hospital, Gurgaon": the city is part of how patients name a hospital.
-  const name = hospital.name.toLowerCase().includes(hospital.city.toLowerCase()) ? hospital.name : `${hospital.name}, ${hospital.city}`;
+  const name = hospitalTitle(hospital);
   const path = `/${locale}/hospitals/${id}`;
   const specialtyOf = (code: string) => specialties.find((item) => item._id === code);
   const specialtyName = (code: string) => t(specialtyOf(code)?.name, locale) || code;
@@ -330,6 +348,20 @@ export default async function HospitalProfile({ params }: { params: Promise<{ lo
   return (
     <>
       <Header content={content} locale={locale} path={`/hospitals/${id}`} />
+      <JsonLd
+        data={[
+          hospitalJsonLd(locale, hospital, {
+            name,
+            about,
+            image: hospital.media?.coverId ? mediaUrl(hospital.media.coverId) : null,
+            specialties: (hospital.specialtyCodes ?? []).map(specialtyName),
+          }),
+          breadcrumbJsonLd(locale, [
+            { name: t(HOSPITAL_COPY.listTitle, locale), path: "/hospitals" },
+            { name, path: `/hospitals/${id}` },
+          ]),
+        ]}
+      />
 
       <main className="bg-surface-muted pb-14">
         <nav aria-label="Breadcrumb" className="border-b border-line bg-white">

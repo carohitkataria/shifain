@@ -5,6 +5,8 @@ import { Footer } from "@/components/Footer";
 import { Icon } from "@/components/Icon";
 import { getContent } from "@/lib/store";
 import { t } from "@/lib/localize";
+import { pageMetadata } from "@/lib/seo";
+import { SEO } from "@/lib/seo-copy";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 
 export async function generateMetadata({
@@ -15,10 +17,8 @@ export async function generateMetadata({
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const content = await getContent();
-  return {
-    title: `${t(content.specialties.title, locale)} — ${content.brand.name}`,
-    description: t(content.specialties.body, locale),
-  };
+  const areas = content.specialties.items.map((item) => t(item.title, locale)).join(", ");
+  return pageMetadata({ locale, path: "/treatments", title: t(SEO.treatments.title, locale), description: `${t(content.specialties.body, locale)} ${areas}.` });
 }
 
 export default async function TreatmentsIndexPage({

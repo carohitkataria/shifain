@@ -2,6 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { cache } from "react";
+import { loadServerTranslations } from "./server-translations";
 import { defaultContent } from "./default-content";
 import { getDb, isDatabaseConfigured, readOr } from "./db";
 import type { SiteContent } from "./content-types";
@@ -81,6 +82,8 @@ async function readDoc(): Promise<StoredContent | null> {
  * Cached per request, since the layout and the page both ask.
  */
 export const getContent = cache(async (): Promise<SiteContent> => {
+  // Every page reads the content first, so its translated text is ready before anything renders.
+  await loadServerTranslations();
   if (!isDatabaseConfigured()) return overlay(await readFile());
   const doc = await readOr<StoredContent | null>(null, () => readDoc());
   return overlay(doc?.published);

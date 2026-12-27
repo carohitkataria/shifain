@@ -19,6 +19,8 @@ const SECURITY_HEADERS = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Titles, canonical and hreflang always go out in <head>, for every visitor and crawler, never streamed after it.
+  htmlLimitedBots: /.*/,
   // Patients add scans from the portal through a server action; 1 MB (the default) is too small.
   experimental: { serverActions: { bodySizeLimit: "32mb" } },
   async headers() {

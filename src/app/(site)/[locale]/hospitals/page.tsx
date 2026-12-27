@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
+import { SEO } from "@/lib/seo-copy";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -10,6 +13,14 @@ import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  await getContent();
+  // Filtered views (?city=, ?specialty=) are the same page: the canonical address has no filter.
+  return pageMetadata({ locale, path: "/hospitals", title: t(SEO.hospitals.title, locale), description: t(SEO.hospitals.description, locale) });
+}
 
 export default async function HospitalsPage({
   params,

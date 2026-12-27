@@ -14,7 +14,8 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
+      // Hospital and doctor pictures are served from under /api.
+      allow: ["/", "/api/media/"],
       // Case plans carry a patient's medical summary and the portals are
       // sign-in only. Neither belongs in a search index, ever.
       disallow: ["/admin", "/api", "/*/plan/", "/*/portal/"],

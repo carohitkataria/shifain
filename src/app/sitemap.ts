@@ -1,17 +1,15 @@
 import type { MetadataRoute } from "next";
-import { LOCALES, LOCALE_META } from "@/lib/i18n";
+import { INDEXED_LOCALES, languageAlternates, siteUrl } from "@/lib/seo";
 import { getContent } from "@/lib/store";
 import { listDiseases, publishedDoctors, publishedHospitals } from "@/lib/catalogue";
 
 // Built when asked, so a newly published hospital is in it without a redeploy.
 export const dynamic = "force-dynamic";
 
-const base = () => (process.env.BASE_URL?.trim() || "https://shifain.com").replace(/\/$/, "");
-
 /**
- * Every public page, in every language, with each page's other language
+ * Every public page, in every language offered to search engines, with each page's other language
  * versions listed beside it (hreflang): that is how search engines pair the
- * thirteen versions of one page. Plans, portals and the console never appear.
+ * versions of one page. Plans, portals and the console never appear.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (process.env.SHIFAIN_NOINDEX === "1") return [];
@@ -35,9 +33,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...hospitals.map((item) => `/hospitals/${item._id}`),
     ...doctors.map((item) => `/doctors/${item._id}`),
   ];
-  const root = base();
+  const root = siteUrl();
   return paths.flatMap((path) => {
-    const languages = Object.fromEntries(LOCALES.map((locale) => [LOCALE_META[locale].htmlLang, `${root}/${locale}${path}`]));
-    return LOCALES.map((locale) => ({ url: `${root}/${locale}${path}`, alternates: { languages } }));
+    const languages = languageAlternates(path);
+    return INDEXED_LOCALES.map((locale) => ({ url: `${root}/${locale}${path}`, alternates: { languages } }));
   });
 }

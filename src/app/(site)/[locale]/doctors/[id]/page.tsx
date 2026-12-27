@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, doctorJsonLd, hospitalTitle, pageMetadata, phrase } from "@/lib/seo";
+import { SEO } from "@/lib/seo-copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
@@ -39,6 +43,26 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const money = (value: number, currency: string) =>
   `${currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "INR" ? "₹" : `${currency} `}${Math.round(value).toLocaleString("en-US")}`;
 
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; id: string }> }): Promise<Metadata> {
+  const { locale: raw, id } = await params;
+  const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  const [, doctor, specialties, places] = await Promise.all([getContent(), listedDoctor(id), listSpecialties(), hospitalsForDoctor(id)]);
+  if (!doctor) notFound();
+  const specialty = doctorSpecialtyCodes(doctor).slice(0, 2).map((code) => t(specialties.find((item) => item._id === code)?.name, locale) || code).join(", ");
+  const values = {
+    name: doctor.name,
+    specialty: specialty || doctor.specialtyLabelRaw || doctor.designation || "",
+    place: places[0] ? hospitalTitle(places[0].hospital) : t(SEO.india, locale),
+  };
+  return pageMetadata({
+    locale,
+    path: `/doctors/${id}`,
+    title: phrase(SEO.doctor.title, locale, values),
+    description: phrase(SEO.doctor.description, locale, values),
+    image: doctor.photoId ? mediaUrl(doctor.photoId) : null,
+  });
+}
+
 export default async function DoctorProfile({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale: raw, id } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
@@ -69,6 +93,19 @@ export default async function DoctorProfile({ params }: { params: Promise<{ loca
   return (
     <>
       <Header content={content} locale={locale} path={`/doctors/${id}`} />
+      <JsonLd
+        data={[
+          doctorJsonLd(locale, doctor, {
+            specialties: codes.map(specialtyName),
+            image: doctor.photoId ? mediaUrl(doctor.photoId) : null,
+            hospitals: places.map(({ hospital }) => ({ _id: hospital._id, name: hospitalTitle(hospital) })),
+          }),
+          breadcrumbJsonLd(locale, [
+            { name: t(DOCTOR_LIST_COPY.title, locale), path: "/doctors" },
+            { name: doctor.name, path: `/doctors/${id}` },
+          ]),
+        ]}
+      />
 
       <main className="bg-surface-muted px-4 py-10 sm:py-14">
         <div className="mx-auto w-full max-w-6xl">
