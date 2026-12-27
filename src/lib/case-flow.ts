@@ -58,6 +58,9 @@ export async function openCase(input: {
     ...(input.consentAt ? { consentAt: input.consentAt } : {}),
   });
 
+  // The same submission a second time: the first already stored the files, told the team and started the plan.
+  if (record.duplicate) return record;
+
   // A patient a partner doctor referred before is credited to that doctor (before any link cookie is read).
   if (!draft) await creditEarlierReferral(record);
 

@@ -88,6 +88,8 @@ export async function newCaseAction(formData: FormData) {
     source: "coordinator",
     referredBy: null,
   });
+  // Saved twice in a row (a double click): open the case already made, add nothing to it twice.
+  if (record.duplicate) finish("/admin/cases", "This case was already created a moment ago", { d: "case", ref: record._id });
   const channels = formData.getAll("channels").map(String).filter((value): value is ContactChannel => (CHANNELS as readonly string[]).includes(value));
   if (channels.length) await setPreferences(record._id, { channels, mainChannel: channels.find((item) => item === "telegram" || item === "whatsapp") ?? channels[0] });
   const coordinatorId = text(formData, "coordinatorId", 120);

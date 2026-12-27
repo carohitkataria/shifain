@@ -1593,3 +1593,21 @@ html[data-translating] body {
     top: 6rem;
   }
 }
+
+/* The navigation bar (NavProgress): creeps towards the end while a page loads, then fills and fades. */
+.nav-progress-busy {
+  width: 85%;
+  animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+.nav-progress-done {
+  width: 100%;
+  opacity: 0;
+  transition: width 150ms ease-out, opacity 250ms ease-in 100ms;
+}
+@keyframes nav-progress {
+  from { width: 0; }
+  to { width: 85%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress-busy { animation: none; width: 60%; }
+}
