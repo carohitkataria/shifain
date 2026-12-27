@@ -188,7 +188,7 @@ export function doctorJsonLd(
   };
 }
 
-export function conditionJsonLd(locale: Locale, disease: { _id: string; name: L; icd10: string | null }, treatments: string[]): Json {
+export function conditionJsonLd(locale: Locale, disease: { _id: string; name: L; icd10: string | null }, treatments: string[], review: { name: string; credentials: L; date: string } | null = null): Json {
   const url = `${siteUrl()}/${locale}/conditions/${disease._id}`;
   const name = t(disease.name, locale);
   return {
@@ -199,6 +199,8 @@ export function conditionJsonLd(locale: Locale, disease: { _id: string; name: L;
     name,
     inLanguage: LOCALE_META[locale].htmlLang,
     publisher: { "@id": organizationId() },
+    // Only a doctor who really read the page: the guide's reviewer.
+    ...(review ? { lastReviewed: review.date, reviewedBy: { "@type": "Person", name: review.name, jobTitle: t(review.credentials, locale) } } : {}),
     about: {
       "@type": "MedicalCondition",
       name,

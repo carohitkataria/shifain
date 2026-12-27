@@ -16,6 +16,8 @@ import { ratesForDiseases } from "@/lib/pricing";
 import { resolvePrice } from "@/lib/pricing-rules";
 import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { estimateFor } from "@/lib/ai/estimate";
+import { TreatmentGuide } from "@/components/TreatmentGuide";
+import { publishedGuide } from "@/lib/treatment-guides";
 import { CONDITION_COPY } from "@/lib/directory-copy";
 import { PLAN_COPY } from "@/lib/plan-copy";
 import { t } from "@/lib/localize";
@@ -81,6 +83,7 @@ export default async function ConditionPage({
   const general = resolvePrice(code, disease, rates);
   const fromPrice = (hospitalId: string) => resolvePrice(code, disease, rates, { hospitalId });
 
+  const guide = publishedGuide(code);
   const treatmentById = new Map(treatments.map((item) => [item._id, item]));
   const specialtyName = (value: string) =>
     t(specialties.find((item) => item._id === value)?.name, locale) || value;
@@ -90,7 +93,7 @@ export default async function ConditionPage({
       <Header content={content} locale={locale} path={`/conditions/${code}`} />
       <JsonLd
         data={[
-          conditionJsonLd(locale, disease, treatments.map((item) => t(item.name, locale))),
+          conditionJsonLd(locale, disease, treatments.map((item) => t(item.name, locale)), guide?.review ?? null),
           breadcrumbJsonLd(locale, [
             { name: t(CONDITION_COPY.title, locale), path: "/conditions" },
             { name: t(disease.name, locale), path: `/conditions/${code}` },
@@ -222,6 +225,12 @@ export default async function ConditionPage({
                   ))}
                 </ul>
               </section>
+            ) : null}
+
+            {guide ? (
+              <div className="mt-9 border-t border-line pt-8">
+                <TreatmentGuide guide={guide.guide} review={guide.review} locale={locale} />
+              </div>
             ) : null}
 
             <p className="mt-8 border-t border-line pt-5 text-sm leading-relaxed text-ink-soft">
