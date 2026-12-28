@@ -63,6 +63,23 @@ async function fingerprints(urls) {
   return found;
 }
 
+/** The site and its database are answering (/api/health is 200 only while the database responds). */
+async function requireHealthy() {
+  const response = await get(`${SITE}/api/health`);
+  if (!response.ok) throw new Error(`The site's health check answered ${response.status}. Nothing sent.`);
+}
+
+/** A page is gone only when its own address says so: 404, 410, or Next's not-found page, which can stream with a 200 but is always noindex. */
+async function isGone(url) {
+  try {
+    const response = await get(url);
+    if (response.status === 404 || response.status === 410) return true;
+    return response.ok && /<meta name="robots" content="noindex/i.test(await response.text());
+  } catch {
+    return false;
+  }
+}
+
 async function submit(urls) {
   if (!urls.length) return console.log("Nothing to submit.");
   console.log(`${DRY_RUN ? "Would submit" : "Submitting"} ${urls.length} page(s):\n${urls.map((url) => `  ${url}`).join("\n")}`);
@@ -90,23 +107,31 @@ async function main() {
     return submit([...new Set(asked)]);
   }
 
+  await requireHealthy();
   const urls = await sitemapUrls();
   const before = await readFile(STATE_FILE, "utf8").then(JSON.parse, () => null);
   const known = Object.keys(before ?? {});
-  // The sitemap leaves out hospitals and doctors when the database is down: that is an outage, not hundreds of removals.
+  // The sitemap silently leaves out a group (all doctors, say) when its query fails. A big drop stops
+  // the run; for a smaller one, each missing page is asked below whether it is really gone.
   if (known.length && urls.length < known.length * 0.7) throw new Error(`The sitemap fell from ${known.length} to ${urls.length} pages. Nothing sent.`);
 
   const now = await fingerprints(urls);
   if (Object.keys(now).length < urls.length * 0.7) throw new Error("Too many pages did not answer. Nothing sent.");
   const listed = new Set(urls);
-  const removed = known.filter((url) => !listed.has(url));
+  const missing = known.filter((url) => !listed.has(url));
+  const removed = [];
+  for (const url of missing) if (await isGone(url)) removed.push(url);
+  if (missing.length > removed.length) console.log(`::warning::${missing.length - removed.length} page(s) left the sitemap but still answer; kept for the next run.`);
+  // Hospital and doctor pages also say "not found" when the database fails, so it must still be up now.
+  await requireHealthy();
   const changed = Object.keys(now).filter((url) => before?.[url] !== now[url]);
   console.log(`${urls.length} pages in the sitemap; ${changed.length} new or changed, ${removed.length} removed.`);
 
   await submit(process.env.ALL === "true" ? [...urls, ...removed] : [...changed, ...removed]);
   if (DRY_RUN) return;
-  // A page that did not answer keeps its old fingerprint, so its change is still noticed next time.
-  const kept = Object.fromEntries(known.filter((url) => listed.has(url) && !now[url]).map((url) => [url, before[url]]));
+  // A page that did not answer, or is not confirmed gone, keeps its old fingerprint for the next run.
+  const gone = new Set(removed);
+  const kept = Object.fromEntries(known.filter((url) => !gone.has(url) && !now[url]).map((url) => [url, before[url]]));
   await writeFile(STATE_FILE, JSON.stringify({ ...kept, ...now }));
 }
 
