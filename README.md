@@ -236,6 +236,13 @@ then disallows everything and every page is served with `X-Robots-Tag:
 noindex, nofollow`. Both are decided per request, so the flag can be flipped
 without rebuilding.
 
+## Telling search engines about changes
+
+`.github/workflows/indexnow.yml` runs daily and sends Bing and Yandex, through IndexNow, the public
+pages that are new, changed or removed. To send pages at once, use Actions → indexnow → Run workflow.
+The key is the `.txt` file in `public/`; it is public by design. Google does not take part and reads
+the sitemap.
+
 ## Scripts
 
 ```bash
