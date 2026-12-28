@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { t } from "@/lib/localize";
 import { localeHref } from "@/lib/href";
+import { operatorLine } from "@/lib/seo";
 import type { SiteContent } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
 
@@ -83,7 +84,8 @@ export function Footer({ content, locale }: { content: SiteContent; locale: Loca
             </p>
           </div>
 
-          <p className="mt-6 text-xs font-semibold text-white/50">{t(content.footer.copyright, locale)}</p>
+          <p translate="no" className="mt-6 text-xs text-white/60">{operatorLine(locale)}</p>
+          <p className="mt-2 text-xs font-semibold text-white/50">{t(content.footer.copyright, locale)}</p>
         </div>
       </div>
     </footer>

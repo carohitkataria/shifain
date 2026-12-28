@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+import { t } from "@/lib/localize";
+import { pageMetadata } from "@/lib/seo";
+import { SEO } from "@/lib/seo-copy";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/sections/Hero";
@@ -33,6 +37,13 @@ const SECTIONS: Record<SectionId, (props: SectionProps) => React.ReactNode | Pro
   faq: Faq,
   closing: Closing,
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  await getContent();
+  return pageMetadata({ locale, path: "", title: t(SEO.home.title, locale), description: t(SEO.home.description, locale) });
+}
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = await params;

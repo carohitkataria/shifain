@@ -13,6 +13,8 @@ import { PageTranslator } from "@/components/PageTranslator";
 import { VisitTracker } from "@/components/VisitTracker";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
 import { SiteTracking } from "@/components/SiteTracking";
+import { JsonLd } from "@/components/JsonLd";
+import { isIndexed, organizationJsonLd } from "@/lib/seo";
 import { NavProgress } from "@/components/NavProgress";
 
 /**
@@ -50,6 +52,8 @@ export async function generateMetadata({
       images: [{ url: "/brand/og-image.png", width: 1200, height: 630, alt: "Shifain" }],
     },
     twitter: { card: "summary_large_image", images: ["/brand/og-image.png"] },
+    // Languages translated in the browser are the English page to a crawler (seo.ts).
+    ...(isIndexed(locale) ? {} : { robots: { index: false, follow: true } }),
     // Google Search Console's ownership check (the "HTML tag" method), when its code is set.
     ...(process.env.GOOGLE_SITE_VERIFICATION?.trim() ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } } : {}),
   };
@@ -83,6 +87,7 @@ export default async function SiteLayout({
       <body>
         <NavProgress />
         {children}
+        <JsonLd data={organizationJsonLd(contact)} />
         <FloatingTools whatsapp={contact.whatsapp || null} phone={contact.phone || null} />
         <VisitTracker />
         <CloudflareAnalytics token={process.env.CF_WEB_ANALYTICS_TOKEN?.trim() || null} />

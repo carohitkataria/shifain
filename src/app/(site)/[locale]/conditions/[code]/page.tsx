@@ -1,3 +1,8 @@
+import type { Metadata } from "next";
+import { cache } from "react";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, conditionJsonLd, pageMetadata, phrase } from "@/lib/seo";
+import { CONDITION_TITLES, SEO } from "@/lib/seo-copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
@@ -11,6 +16,8 @@ import { ratesForDiseases } from "@/lib/pricing";
 import { resolvePrice } from "@/lib/pricing-rules";
 import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { estimateFor } from "@/lib/ai/estimate";
+import { TreatmentGuide } from "@/components/TreatmentGuide";
+import { publishedGuide } from "@/lib/treatment-guides";
 import { CONDITION_COPY } from "@/lib/directory-copy";
 import { PLAN_COPY } from "@/lib/plan-copy";
 import { t } from "@/lib/localize";
@@ -26,6 +33,23 @@ const priceText = (currency: string | null, min: number | null, max: number | nu
   return max !== null && max !== min ? `${amount(min)}–${amount(max)}` : amount(min);
 };
 
+/** Asked once per request: the metadata and the page both need it. */
+const findDisease = cache(async (code: string) => (await getDb()).collection<Disease>("diseases").findOne({ _id: code }));
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; code: string }> }): Promise<Metadata> {
+  const { locale: raw, code } = await params;
+  const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  const [, disease] = await Promise.all([getContent(), isDatabaseConfigured() ? findDisease(code).catch(() => null) : null]);
+  if (!disease) notFound();
+  const name = t(disease.name, locale);
+  return pageMetadata({
+    locale,
+    path: `/conditions/${code}`,
+    title: phrase(CONDITION_TITLES[code] ?? SEO.condition.title, locale, { name }),
+    description: phrase(SEO.condition.description, locale, { name }),
+  });
+}
+
 export default async function ConditionPage({
   params,
 }: {
@@ -37,7 +61,7 @@ export default async function ConditionPage({
   if (!isDatabaseConfigured()) notFound();
   const db = await getDb();
 
-  const disease = await db.collection<Disease>("diseases").findOne({ _id: code });
+  const disease = await findDisease(code);
   if (!disease) notFound();
 
   const rules = await db.collection<MatchingRule>("matching_rules").find({ diseaseCode: code }).toArray();
@@ -59,6 +83,7 @@ export default async function ConditionPage({
   const general = resolvePrice(code, disease, rates);
   const fromPrice = (hospitalId: string) => resolvePrice(code, disease, rates, { hospitalId });
 
+  const guide = publishedGuide(code);
   const treatmentById = new Map(treatments.map((item) => [item._id, item]));
   const specialtyName = (value: string) =>
     t(specialties.find((item) => item._id === value)?.name, locale) || value;
@@ -66,6 +91,15 @@ export default async function ConditionPage({
   return (
     <>
       <Header content={content} locale={locale} path={`/conditions/${code}`} />
+      <JsonLd
+        data={[
+          conditionJsonLd(locale, disease, treatments.map((item) => t(item.name, locale)), guide?.review ?? null),
+          breadcrumbJsonLd(locale, [
+            { name: t(CONDITION_COPY.title, locale), path: "/conditions" },
+            { name: t(disease.name, locale), path: `/conditions/${code}` },
+          ]),
+        ]}
+      />
 
       <main className="bg-surface-muted px-4 py-12 sm:py-16">
         <div className="mx-auto w-full max-w-3xl">
@@ -191,6 +225,12 @@ export default async function ConditionPage({
                   ))}
                 </ul>
               </section>
+            ) : null}
+
+            {guide ? (
+              <div className="mt-9 border-t border-line pt-8">
+                <TreatmentGuide guide={guide.guide} review={guide.review} locale={locale} />
+              </div>
             ) : null}
 
             <p className="mt-8 border-t border-line pt-5 text-sm leading-relaxed text-ink-soft">

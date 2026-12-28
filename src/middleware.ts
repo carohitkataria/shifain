@@ -4,7 +4,7 @@ import { ADMIN_URL_HEADER } from "@/lib/console-url";
 import { publicOriginFrom } from "@/lib/request-meta";
 
 /** Pages that must never be indexed regardless of which deployment this is. */
-const PRIVATE = /^\/[a-z]{2}\/(plan|portal)\//;
+const PRIVATE = /^\/[a-z]{2}\/(plan|portal|enquiry|visa-letter)(\/|$)/;
 
 /**
  * Preview deployments must not be indexed; decided per request, not at build.

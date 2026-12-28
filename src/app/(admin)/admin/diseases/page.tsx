@@ -106,6 +106,9 @@ export default async function DiseasesPage({ searchParams }: { searchParams: Pro
           ))}
         </select>
         <button className={btn.ghost}>Filter</button>
+        <Link href="/admin/diseases/guides" className={btn.ghost}>
+          Treatment guides
+        </Link>
       </form>
 
       {shown.length === 0 ? <Empty>No diseases match.</Empty> : null}

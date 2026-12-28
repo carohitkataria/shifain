@@ -10,6 +10,9 @@ import { conditionsFor, doctorSpecialtyCodes, doctorsFor, hospitalsFor, specialt
 import { CONDITION_COPY } from "@/lib/directory-copy";
 import { HOSPITAL_COPY } from "@/lib/hospital-copy";
 import { t } from "@/lib/localize";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, pageMetadata, phrase } from "@/lib/seo";
+import { TREATMENT_FALLBACK, TREATMENT_TITLES } from "@/lib/seo-copy";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 
 /** A treatment page covers one catalogue category; most slugs are the category's own id. */
@@ -30,12 +33,14 @@ export async function generateMetadata({
   const { locale: raw, slug } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
   const { content, specialty } = await findSpecialty(slug);
-  if (!specialty) return { title: content.brand.name };
+  if (!specialty) notFound();
 
-  return {
-    title: `${t(specialty.title, locale)} — ${content.brand.name}`,
-    description: t(specialty.body, locale),
-  };
+  return pageMetadata({
+    locale,
+    path: `/treatments/${slug}`,
+    title: phrase(TREATMENT_TITLES[slug] ?? TREATMENT_FALLBACK, locale, { name: t(specialty.title, locale) }),
+    description: `${t(specialty.body, locale)} ${t(specialty.detail, locale)}`,
+  });
 }
 
 export default async function TreatmentPage({
@@ -57,6 +62,12 @@ export default async function TreatmentPage({
   return (
     <>
       <Header content={content} locale={locale} path={`/treatments/${slug}`} />
+      <JsonLd
+        data={breadcrumbJsonLd(locale, [
+          { name: t(content.nav.treatments, locale), path: "/treatments" },
+          { name: t(specialty.title, locale), path: `/treatments/${slug}` },
+        ])}
+      />
 
       <main>
         <section className="border-b border-line bg-surface-muted">
