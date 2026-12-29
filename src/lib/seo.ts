@@ -55,10 +55,19 @@ export function clip(text: string, max = 165): string {
 const BRAND = "Shifain";
 const OG_IMAGE = { url: "/brand/og-image.png", width: 1200, height: 630, alt: BRAND };
 
+/** Search results cut a title at about this many characters. */
+const TITLE_MAX = 60;
+
+/** The brand goes last, and only where it fits: search engines show the site's name beside the result anyway. */
+export const searchTitle = (title: string) => {
+  const branded = `${title} | ${BRAND}`;
+  return title.includes(BRAND) || branded.length > TITLE_MAX ? title : branded;
+};
+
 /** The metadata of one public page. `path` is the address without its language: "" or "/hospitals/x". */
 export function pageMetadata({ locale, path, title, description, image }: { locale: Locale; path: string; title: string; description: string; image?: string | null }): Metadata {
   const url = `${siteUrl()}/${locale}${path}`;
-  const full = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
+  const full = searchTitle(title);
   const summary = clip(description);
   const images = [image ? { url: image, alt: title } : OG_IMAGE];
   return {
