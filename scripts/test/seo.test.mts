@@ -41,6 +41,9 @@ for (const code of Object.keys(CONDITION_TITLES)) assert.ok(diseases.some((item)
 assert.equal(searchTitle("Terms of use"), "Terms of use | Shifain");
 assert.equal(searchTitle("Heart Bypass and Angioplasty in India: Cost, Hospitals"), "Heart Bypass and Angioplasty in India: Cost, Hospitals");
 assert.equal(searchTitle("About Shifain"), "About Shifain");
+const long = pageMetadata({ locale: "en", path: "", title: "Heart Bypass and Angioplasty in India: Cost, Hospitals", description: "x" });
+assert.equal(long.title, "Heart Bypass and Angioplasty in India: Cost, Hospitals");
+assert.equal(long.openGraph?.title, "Heart Bypass and Angioplasty in India: Cost, Hospitals | Shifain");
 assert.equal(clip("one two three", 9), "one two…");
 assert.equal(clip("short"), "short");
 assert.equal(fill("{name}: {other}", { name: "A" }), "A: {other}");

@@ -67,15 +67,16 @@ export const searchTitle = (title: string) => {
 /** The metadata of one public page. `path` is the address without its language: "" or "/hospitals/x". */
 export function pageMetadata({ locale, path, title, description, image }: { locale: Locale; path: string; title: string; description: string; image?: string | null }): Metadata {
   const url = `${siteUrl()}/${locale}${path}`;
-  const full = searchTitle(title);
+  // Link previews (WhatsApp, Telegram) are not cut at 60 and always carry the brand.
+  const social = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
   const summary = clip(description);
   const images = [image ? { url: image, alt: title } : OG_IMAGE];
   return {
-    title: full,
+    title: searchTitle(title),
     description: summary,
     ...(isIndexed(locale) ? { alternates: { canonical: url, languages: languageAlternates(path) } } : { robots: { index: false, follow: true } }),
-    openGraph: { type: "website", siteName: BRAND, title: full, description: summary, url, locale: LOCALE_META[locale].htmlLang, images },
-    twitter: { card: "summary_large_image", title: full, description: summary, images: images.map((item) => item.url) },
+    openGraph: { type: "website", siteName: BRAND, title: social, description: summary, url, locale: LOCALE_META[locale].htmlLang, images },
+    twitter: { card: "summary_large_image", title: social, description: summary, images: images.map((item) => item.url) },
   };
 }
 
