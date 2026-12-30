@@ -1,0 +1,58 @@
+/** The seven steps: where a case is, whose turn it is, what the app opens, and which hospital comes first. No database. */
+import assert from "node:assert/strict";
+import { emptyFlow, partOpen, priceLabel, readReply, replyProblem, stepOf, suggestHospitals, type CaseFlow, type HospitalRequest } from "../../src/lib/flow-rules.ts";
+
+const TODAY = "2026-12-30";
+const at = "2026-12-29T10:00:00.000Z";
+const request = (patch: Partial<HospitalRequest> = {}): HospitalRequest => ({ id: "r1", hospitalId: "h1", hospitalName: "One", city: "Delhi", doctorId: null, doctorName: null, createdAt: at, sentAt: null, reply: null, ...patch });
+const quote = { kind: "quote" as const, price: 4500, currency: "USD" as const, stayDays: 5, doctorName: null, includes: null, note: null, at };
+const base = { _id: "UZ10000", status: "planned", createdAt: at, updatedAt: at, patient: { name: "A", phone: "", country: "Uzbekistan", email: null }, plan: {}, reports: [] };
+const step = (flow: Partial<CaseFlow>, patch: Record<string, unknown> = {}) => stepOf({ ...base, flow: { ...emptyFlow(), ...flow }, ...patch } as never, TODAY);
+const choice = { hospitalId: "h1", hospitalName: "One", doctorId: null, doctorName: null, alsoAsk: [], at };
+
+assert.equal(stepOf(null, TODAY).step, 1);
+assert.equal(step({}, { status: "draft" }).step, 1);
+assert.deepEqual([step({}, { status: "planning", plan: null }).step, step({}, { status: "planning", plan: null }).key], [2, "reading"]);
+assert.equal(step({}, { status: "plan-failed", plan: null }).due, "2026-12-31T10:00:00.000Z", "a person replies within 48 hours");
+assert.deepEqual(step({}), { step: 3, key: "choose-hospital", turn: "you", due: null });
+assert.equal(step({ choice, requests: [request()] }).key, "checking");
+assert.equal(step({ choice, requests: [request({ sentAt: at })] }).turn, "hospital");
+assert.equal(step({ choice, requests: [request({ sentAt: at, reply: { ...quote, kind: "need-info", price: null } })] }).key, "need-info");
+assert.equal(step({ choice, requests: [request({ sentAt: at, reply: { ...quote, kind: "need-info", price: null }, answer: { text: "x", at: "2026-12-29T11:00:00.000Z" } })] }).key, "hospital-reply", "answered: the hospital's turn again");
+assert.equal(step({ choice, requests: [request({ sentAt: at, reply: { ...quote, kind: "cannot", price: null } })] }).key, "no-hospital");
+assert.deepEqual([step({ choice, requests: [request({ sentAt: at, reply: quote })] }).step, step({ choice, requests: [request({ sentAt: at, reply: quote })] }).key], [4, "decide"]);
+const accepted = { choice, requests: [request({ sentAt: at, reply: quote })], accepted: { requestId: "r1", at } };
+assert.equal(step(accepted, { status: "confirmed" }).step, 5);
+assert.equal(step({ hold: { reason: "price" as never, note: null, at } }).key, "hold");
+
+// Travel stays shut until the patient has accepted; chat, reports and family are always open.
+for (const part of ["trip", "visa", "stay", "translate"] as const) {
+  assert.equal(partOpen(part, 4), false, `${part} is closed before acceptance`);
+  assert.equal(partOpen(part, 5), true);
+}
+for (const part of ["messages", "reports", "family", "help"] as const) assert.equal(partOpen(part, 1), true);
+
+// The starred hospital first; between stars, the higher commission; the rest never move for commission.
+const hospitals = ["a", "b", "c", "d"].map((id) => ({ _id: id, name: id, city: "" }));
+const rate = (hospitalId: string, starred = false) => ({ hospitalId, active: true, starred });
+const order = (rates: ReturnType<typeof rate>[], pays: [string, number][]) => suggestHospitals(hospitals, rates as never, new Map(pays)).map((item) => item._id).join("");
+assert.equal(order([rate("c", true)], [["d", 90]]), "cabd", "commission alone moves nobody");
+assert.equal(order([rate("b", true), rate("d", true)], [["b", 5], ["d", 12]])[0], "d");
+assert.equal(order([rate("b", true), rate("d", true)], []).slice(0, 2), "bd", "no commission on record: the order they came in");
+assert.equal(order([], [["d", 90]]), "abcd");
+
+// Two price labels only.
+assert.equal(priceLabel(null), "estimate");
+assert.equal(priceLabel({ ...quote, kind: "can-treat", price: null }), "estimate");
+assert.equal(priceLabel(quote), "confirmed");
+
+// The hospital's form.
+const form = (values: Record<string, string>) => readReply(new Map(Object.entries(values)) as never);
+assert.equal(form({ kind: "quote", price: "4,500", currency: "EUR", stayDays: "5" }).price, 4500);
+assert.equal(form({ kind: "quote", price: "$4500.00", currency: "XXX" }).currency, "USD");
+assert.equal(replyProblem(form({ kind: "quote", price: "" })), "price");
+assert.equal(replyProblem(form({ kind: "need-info" })), "note");
+assert.equal(replyProblem(form({ kind: "maybe" })), "kind");
+assert.equal(replyProblem(form({ kind: "cannot" })), null);
+
+console.log("flow: steps, turns, what is open, suggested hospital, prices and replies pass");

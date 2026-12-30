@@ -13,6 +13,7 @@ import {
   requestEmailCode,
   requirePhoneForSignUp,
   revokeOtherSessions,
+  startAccountSession,
   startPatientEmailSession,
   startPatientSession,
   verifyEmailCode,
@@ -26,8 +27,8 @@ import { canSendPhoneCodes, requestPhoneCode, spendPhoneCode, verifyPhoneCode, t
 import { hashPassword } from "@/lib/password-hash";
 import { allowHit } from "@/lib/rate-limit";
 import { audit, type AuditMethod } from "@/lib/audit";
-import { COUNTRIES } from "@/lib/countries";
-import { CHANNELS, type ContactChannel } from "@/lib/journey-rules";
+import { COUNTRIES, COUNTRY_BY_NAME } from "@/lib/countries";
+import { suggestedMessenger } from "@/lib/journey-rules";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { clientIpFrom } from "@/lib/request-meta";
 import { clearPendingContact, setPendingContact } from "@/lib/pending-signin";
@@ -144,47 +145,31 @@ export async function requestEmailCodeAction(formData: FormData) {
   redirect(`${await afterCode(page, email, result)}${resetting(formData) ? "&then=password" : ""}`);
 }
 
-/** Sign-up: basic details now, the account once the emailed code comes back. A case can follow any time. */
+/** Sign-up without a case: name, country, mobile, email and password; the account once the codes come back. The rest is asked when it is needed. */
 export async function signUpAction(formData: FormData) {
   const locale = localeOf(formData);
   const page = `/${locale}/portal/patient/signup`;
   const email = field(formData, "email", 200).toLowerCase();
-  // The preferred language picked on the form; the account, the code email and the portal use it.
-  const language = String(formData.get("language") ?? "");
-  const preferred: Locale = isLocale(language) ? language : locale;
   const dialDigits = field(formData, "dial", 8).replace(/\D/g, "");
   const details: SignUpDetails = {
     firstName: field(formData, "firstName", 80),
     lastName: field(formData, "lastName", 80),
-    address: field(formData, "address", 200),
-    city: field(formData, "city", 80),
-    postalCode: field(formData, "postalCode", 12).toUpperCase(),
     country: field(formData, "country", 80),
     dial: dialDigits ? `+${dialDigits}` : "",
     phone: field(formData, "phone", 30).replace(/[^\d\s()-]/g, "").trim(),
-    locale: preferred,
+    locale,
   };
-  const channels = [...new Set(formData.getAll("channels").map(String))].filter((value): value is ContactChannel => (CHANNELS as readonly string[]).includes(value));
-  if (channels.length) {
-    details.channels = channels;
-    const main = String(formData.get("main") ?? "");
-    details.mainChannel = channels.includes(main as ContactChannel) ? (main as ContactChannel) : channels[0];
-  }
-  // Required: female, male, or "prefer not to say" (stored as no gender).
-  const gender = String(formData.get("gender") ?? "");
-  if (gender === "male" || gender === "female") details.gender = gender;
+  // Reached by email and the messenger most people in their country use; Settings changes it.
+  const messenger = suggestedMessenger(COUNTRY_BY_NAME.get(details.country)?.code);
+  details.channels = [messenger, "email"];
+  details.mainChannel = messenger;
   // The password the account opens with, chosen here; kept only as a hash until the codes come back.
   const password = String(formData.get("password") ?? "").slice(0, 200);
-  const passwordAgain = String(formData.get("passwordAgain") ?? "").slice(0, 200);
   if (password.length < MIN_PASSWORD) redirect(`${page}?error=password-short`);
-  if (password !== passwordAgain) redirect(`${page}?error=password-mismatch`);
   const known = details.country === "Other" || COUNTRIES.some((country) => country.name === details.country);
   const agreed = formData.get("agree") === "yes";
-  const address = Boolean(details.address && details.city && /^[A-Z0-9][A-Z0-9 -]{1,11}$/.test(details.postalCode ?? ""));
   if (
     !details.firstName ||
-    !["male", "female", "unspecified"].includes(gender) ||
-    !address ||
     !known ||
     !details.dial ||
     details.phone.replace(/\D/g, "").length < 5 ||
@@ -198,8 +183,7 @@ export async function signUpAction(formData: FormData) {
     console.error("[shifain] could not issue a sign-up code", error);
     return { status: "mail-failed" };
   });
-  // The code step, and the portal after it, open in the preferred language.
-  let next = await afterCode(`/${preferred}/portal/patient/signup`, email, result);
+  let next = await afterCode(`/${locale}/portal/patient/signup`, email, result);
   // The mobile number is proved too, by a code sent the way its country prefers (SMS, WhatsApp or
   // Telegram). Text messages cost money, so a few per network an hour; if no code can go, the email code alone opens the account.
   if (result.status !== "mail-failed" && canSendPhoneCodes() && allowHit(`signup-phone-ip:${await clientIp()}`, 5, 60 * 60_000)) {
@@ -313,7 +297,7 @@ export async function passwordLoginAction(formData: FormData) {
   await logSignIn("password", Boolean(account));
   if (!account) redirect(`${page}error=password&${keep}`);
 
-  await startPatientEmailSession(account.email, { remember });
+  await startAccountSession(account, { remember });
   redirect(`/${locale}/portal/patient`);
 }
 
@@ -355,7 +339,7 @@ export async function verifyPhoneCodeAction(formData: FormData) {
   }
   await clearPendingContact();
   const account = await accountForPhone(verified).catch(() => null);
-  if (account) await startPatientEmailSession(account.email);
+  if (account) await startAccountSession(account);
   else await startPatientSession(verified);
   if (resetting(formData)) redirect(SET_PASSWORD(locale));
   redirect(`/${locale}/portal/patient`);
@@ -386,7 +370,7 @@ export async function setPasswordAction(formData: FormData) {
   if (password.length < MIN_PASSWORD || password.length > 200) redirect(`${page}?error=short#password`);
   if (password !== confirm) redirect(`${page}?error=mismatch#password`);
 
-  await setAccountPassword(account.email, password);
+  await setAccountPassword(account._id, password);
   // A new password ends every other session: a lost phone stays signed in no longer.
   await revokeOtherSessions(identity, true).catch((error) => console.error("[shifain] could not end other sessions", error));
   redirect(`${page}?done=password#password`);

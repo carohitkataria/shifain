@@ -119,9 +119,9 @@ type Words = { en: string; ru: string; uz: string };
 
 const STATUS_WORDS: Record<string, Words> = {
   received: {
-    en: "📨 <b>We have your request.</b> A coordinator who speaks your language will review it — usually within 24 hours — and the treating hospital confirms the plan and price within 48 hours.",
-    ru: "📨 <b>Мы получили ваш запрос.</b> Координатор, говорящий на вашем языке, изучит его — обычно в течение 24 часов, — а клиника подтвердит план и стоимость в течение 48 часов.",
-    uz: "📨 <b>So'rovingizni oldik.</b> Tilingizda gapiradigan koordinator uni ko'rib chiqadi — odatda 24 soat ichida — shifoxona esa reja va narxni 48 soat ichida tasdiqlaydi.",
+    en: "📨 <b>We have your request.</b> A coordinator who speaks your language will reply within 48 hours, usually the same day.",
+    ru: "📨 <b>Мы получили ваш запрос.</b> Координатор, говорящий на вашем языке, ответит в течение 48 часов, обычно в тот же день.",
+    uz: "📨 <b>So'rovingizni oldik.</b> Tilingizda gapiradigan koordinator 48 soat ichida, odatda shu kuniyoq javob beradi.",
   },
   planning: {
     en: "📋 <b>We're reading your reports.</b> Your treatment plan is being prepared.",

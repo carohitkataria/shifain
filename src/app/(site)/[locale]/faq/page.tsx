@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Header, MESSAGE_US } from "@/components/Header";
+import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { FaqList } from "@/components/FaqList";
 import { OpenChatButton } from "@/components/OpenChatButton";
@@ -11,6 +11,8 @@ import { t } from "@/lib/localize";
 import { pageMetadata } from "@/lib/seo";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import type { L } from "@/lib/content-types";
+
+const MESSAGE_US = { en: "Message us on Telegram", ru: "Написать нам в Telegram", uz: "Telegramda yozing" };
 
 export const revalidate = 60;
 

@@ -4,23 +4,19 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  FolderHeart,
   Hash,
   KeyRound,
   Mail,
-  MessageCircle,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
 import { AuthShell } from "@/components/patient-app/AuthShell";
 import { PasswordInput } from "@/components/patient-app/PasswordInput";
 import { LoginIdentifier } from "@/components/patient-app/LoginIdentifier";
-import { TelegramTile } from "@/components/patient-app/TelegramSignIn";
 import { currentPatient } from "@/lib/patient-auth";
 import { readPendingContact } from "@/lib/pending-signin";
 import { canSendPhoneCodes, phoneCodeSenders } from "@/lib/phone-codes";
 import { isDatabaseConfigured } from "@/lib/db";
-import { botUsername } from "@/lib/telegram-login";
 import { APP } from "@/lib/patient-app-copy";
 import { LOGIN } from "@/lib/patient-login-copy";
 import { t } from "@/lib/localize";
@@ -67,10 +63,10 @@ const ERRORS: Record<string, L> = {
 };
 
 /**
- * Sign in, as in the Figma design: email or mobile number with a password;
- * or a one-time code by WhatsApp, Telegram or email; or the case reference and
- * mobile number given at the start. "Forgot password?" signs in by a code and
- * ends on Settings to choose a new password.
+ * Sign in: email or mobile number with a password, or a one-time code to the
+ * mobile or the email. "Forgot password?" signs in by a code and ends on
+ * Settings to choose a new password. The case-number form (?with=reference)
+ * is no longer offered here but still opens for links sent earlier.
  */
 export default async function PatientLoginPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Query> }) {
   const { locale: raw } = await params;
@@ -95,7 +91,6 @@ export default async function PatientLoginPage({ params, searchParams }: { param
   const senders = phoneCodeSenders();
   const phoneMulti = senders.telegram || senders.sms;
   const sentVia = query.via === "telegram" || query.via === "whatsapp" || query.via === "sms" ? query.via : null;
-  const telegram = isDatabaseConfigured() && Boolean(await botUsername().catch(() => null));
   // Never in production: there a code only ever travels by email or WhatsApp.
   const devCode = process.env.NODE_ENV !== "production" && /^\d{6}$/.test(query.dev ?? "") ? query.dev : null;
   const error = query.error === "whatsapp" && phoneMulti ? LOGIN.errPhoneSend : query.error ? ERRORS[query.error] ?? APP.errors.reference : null;
@@ -132,31 +127,19 @@ export default async function PatientLoginPage({ params, searchParams }: { param
     </Link>
   );
 
-  /**
-   * The ways in without a password: a one-time code by WhatsApp, Telegram or
-   * email, or the case number. On "Forgot password?" each code ends on
-   * Settings, and the case number is left out.
-   */
-  const tileCount = Number(whatsapp) + Number(telegram) + 1 + Number(!reset);
+  /** The ways in without a password: a one-time code to the mobile, or to the email as a backup. On "Forgot password?" each ends on Settings. */
   const codeTiles = (
-    <div className={`pl-tiles ${tileCount === 4 ? "pl-tiles-4" : ""}`}>
+    <div className="pl-tiles">
       {whatsapp ? (
         <Link href={`${here}?otp=whatsapp${thenQuery}`} className="pl-tile">
-          <MessageCircle size={19} strokeWidth={1.75} aria-hidden="true" />
+          <Smartphone size={19} strokeWidth={1.75} aria-hidden="true" />
           {phoneMulti ? t(LOGIN.phoneTile, locale) : "WhatsApp"}
         </Link>
       ) : null}
-      {telegram ? <TelegramTile locale={locale} reset={reset} className="pl-tile" statusClassName="pl-tile-status" /> : null}
       <Link href={`${here}?otp=email${thenQuery}`} className="pl-tile">
         <Mail size={19} strokeWidth={1.75} aria-hidden="true" />
         {t(LOGIN.byEmail, locale)}
       </Link>
-      {reset ? null : (
-        <Link href={`${here}?with=reference`} className="pl-tile">
-          <FolderHeart size={19} strokeWidth={1.75} aria-hidden="true" />
-          {t(LOGIN.caseTile, locale)}
-        </Link>
-      )}
     </div>
   );
 

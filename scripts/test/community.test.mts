@@ -21,6 +21,7 @@ import {
 
 const now = Date.parse("2026-12-15T12:00:00Z");
 const day = 86_400_000;
+const joined = "2026-12-01T00:00:00Z";
 const at = (daysAgo: number) => new Date(now - daysAgo * day).toISOString();
 const request = (from: string, to: string, status: ConnectionRequest["status"], decidedDaysAgo: number | null = null): ConnectionRequest => ({
   _id: requestId(from, to),
@@ -44,25 +45,26 @@ const rejected = [request("a", "b", "rejected", 2)];
 const blocked = relationBetween("a", "b", rejected, now);
 assert.equal(blocked.state, "blocked");
 assert.equal(blocked.state === "blocked" ? blocked.until : null, new Date(Date.parse(at(2)) + REJECT_BLOCK_DAYS * day).toISOString(), "blocked until seven days after the rejection");
-assert.deepEqual(maySendRequest("a", { _id: "b", private: false }, rejected, now), { ok: false, reason: "blocked", until: blocked.state === "blocked" ? blocked.until : "" });
+assert.deepEqual(maySendRequest("a", { _id: "b", optedInAt: joined }, rejected, now), { ok: false, reason: "blocked", until: blocked.state === "blocked" ? blocked.until : "" });
 assert.equal(relationBetween("a", "b", [request("a", "b", "rejected", 7)], now).state, "none", "after seven days they may ask again");
-assert.equal(maySendRequest("a", { _id: "b", private: false }, [request("a", "b", "rejected", 8)], now).ok, true);
-assert.equal(maySendRequest("b", { _id: "a", private: false }, rejected, now).ok, true, "the one who rejected may still ask later");
+assert.equal(maySendRequest("a", { _id: "b", optedInAt: joined }, [request("a", "b", "rejected", 8)], now).ok, true);
+assert.equal(maySendRequest("b", { _id: "a", optedInAt: joined }, rejected, now).ok, true, "the one who rejected may still ask later");
 
 // Sending.
-assert.deepEqual(maySendRequest("a", { _id: "b", private: false }, [], now), { ok: true });
-assert.deepEqual(maySendRequest("a", { _id: "a", private: false }, [], now), { ok: false, reason: "self" });
-assert.deepEqual(maySendRequest("a", { _id: "b", private: true }, [], now), { ok: false, reason: "private" }, "privacy mode: no new requests");
-assert.deepEqual(maySendRequest("a", { _id: "b", private: false }, [request("a", "b", "pending")], now), { ok: false, reason: "pending" });
-assert.deepEqual(maySendRequest("a", { _id: "b", private: false }, [request("b", "a", "pending")], now), { ok: false, reason: "received" }, "they already asked: accept instead");
-assert.deepEqual(maySendRequest("a", { _id: "b", private: true }, [request("a", "b", "accepted", 1)], now), { ok: false, reason: "connected" });
+assert.deepEqual(maySendRequest("a", { _id: "b", optedInAt: joined }, [], now), { ok: true });
+assert.deepEqual(maySendRequest("a", { _id: "a", optedInAt: joined }, [], now), { ok: false, reason: "self" });
+assert.deepEqual(maySendRequest("a", { _id: "b", optedInAt: null }, [], now), { ok: false, reason: "private" }, "not joined: no requests");
+assert.deepEqual(maySendRequest("a", { _id: "b", optedInAt: joined }, [request("a", "b", "pending")], now), { ok: false, reason: "pending" });
+assert.deepEqual(maySendRequest("a", { _id: "b", optedInAt: joined }, [request("b", "a", "pending")], now), { ok: false, reason: "received" }, "they already asked: accept instead");
+assert.deepEqual(maySendRequest("a", { _id: "b", optedInAt: null }, [request("a", "b", "accepted", 1)], now), { ok: false, reason: "connected" });
 
 // Seeing and contacting.
-assert.equal(mayView("a", { _id: "b", private: false }, []), true, "public by default");
-assert.equal(mayView("a", { _id: "b", private: true }, []), false, "privacy mode hides them");
-assert.equal(mayView("a", { _id: "b", private: true }, [request("b", "a", "accepted", 1)]), true, "connections still see each other");
-assert.equal(mayView("a", { _id: "a", private: true }, []), true, "my own profile");
-assert.equal(mayContact(relationBetween("a", "b", [request("a", "b", "accepted", 1)], now)), true, "number and chat once connected");
+assert.equal(mayView("a", { _id: "b", optedInAt: joined }, []), true, "joined: listed");
+assert.equal(mayView("a", { _id: "b", optedInAt: null }, []), false, "nobody is shown until they join");
+assert.equal(mayView("a", { _id: "b", optedInAt: null }, [request("b", "a", "accepted", 1)]), true, "connections still see each other");
+assert.equal(mayView("a", { _id: "b" }, []), false, "a profile made before joining was a choice counts as not joined");
+assert.equal(mayView("a", { _id: "a", optedInAt: null }, []), true, "my own profile");
+assert.equal(mayContact(relationBetween("a", "b", [request("a", "b", "accepted", 1)], now)), true, "chat once connected");
 assert.equal(mayContact(relationBetween("a", "b", [request("a", "b", "pending")], now)), false, "not before");
 
 // Same city first, then same country, then the rest.

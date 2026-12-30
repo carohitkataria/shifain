@@ -34,6 +34,7 @@ export const APP = {
     history: l("History", "История", "Tarix"),
     help: l("Help", "Помощь", "Yordam"),
     new: l("New case", "Новый случай", "Yangi holat"),
+    options: l("My options", "Мои варианты", "Variantlarim"),
     trip: l("Plan your trip", "Спланируйте поездку", "Safarni rejalashtiring"),
   },
   sos: l("SOS", "SOS", "SOS"),

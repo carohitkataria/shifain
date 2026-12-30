@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n";
-import { accountForPhone, startPatientEmailSession, startPatientSession } from "@/lib/patient-auth";
+import { accountForPhone, startAccountSession, startPatientSession } from "@/lib/patient-auth";
 import { TG_LOGIN_COOKIE, readTelegramLogin, spendTelegramLogin } from "@/lib/telegram-login";
 import { audit } from "@/lib/audit";
 
@@ -25,7 +25,7 @@ export async function GET() {
 
   if (!(await spendTelegramLogin(token))) return NextResponse.json({ status: "expired" });
   const account = await accountForPhone(login.digits).catch(() => null);
-  if (account) await startPatientEmailSession(account.email);
+  if (account) await startAccountSession(account);
   else await startPatientSession(login.digits);
   await audit({ session: "web", method: "telegram", reference: null, result: "ok", ip: null });
   jar.delete({ name: TG_LOGIN_COOKIE, path: "/api/auth/telegram" });

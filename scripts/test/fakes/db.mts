@@ -132,7 +132,17 @@ export function matches(doc: Doc, filter: Doc = {}): boolean {
 
 // ---------------------------------------------------------------- updates
 
-function applyUpdate(doc: Doc, update: Doc, inserting: boolean): void {
+/** "list.$.field": the element the filter matched, as MongoDB's positional operator does for "list.key": value. */
+function atMatch(doc: Doc, path: string, filter: Doc): string {
+  if (!path.includes(".$.")) return path;
+  const list = path.slice(0, path.indexOf(".$."));
+  const key = Object.keys(filter).find((item) => item.startsWith(`${list}.`));
+  if (!key) throw new Error(`fake db: nothing in the filter matches ${path}`);
+  const index = (getPath(doc, list)[0] as Doc[]).findIndex((item) => matches(item, { [key.slice(list.length + 1)]: filter[key] }));
+  return path.replace(".$.", `.${index}.`);
+}
+
+function applyUpdate(doc: Doc, update: Doc, inserting: boolean, filter: Doc = {}): void {
   if (!Object.keys(update).some((key) => key.startsWith("$"))) {
     const id = doc._id;
     for (const key of Object.keys(doc)) delete doc[key];
@@ -140,7 +150,8 @@ function applyUpdate(doc: Doc, update: Doc, inserting: boolean): void {
     return;
   }
   for (const [op, fields] of Object.entries(update)) {
-    for (const [path, arg] of Object.entries(fields as Doc)) {
+    for (const [given, arg] of Object.entries(fields as Doc)) {
+      const path = atMatch(doc, given, filter);
       const current = getPath(doc, path)[0];
       switch (op) {
         case "$set": setPath(doc, path, clone(arg)); break;
@@ -258,7 +269,7 @@ function collection(name: string) {
   const update = (filter: Doc, change: Doc, options: { upsert?: boolean } = {}, many = false) => {
     const found = find(filter);
     const targets = many ? found : found.slice(0, 1);
-    for (const doc of targets) applyUpdate(doc, change, false);
+    for (const doc of targets) applyUpdate(doc, change, false, filter);
     if (targets.length === 0 && options.upsert) {
       const doc = seedFromFilter(filter);
       applyUpdate(doc, change, true);

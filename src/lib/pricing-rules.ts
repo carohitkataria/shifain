@@ -41,6 +41,8 @@ export type HospitalRate = {
   /** Days in hospital for this package, when the hospital said. */
   stayDays: number | null;
   inclusions: string | null;
+  /** The hospital Shifain suggests first for this disease; set with the star in the console. */
+  starred?: boolean;
   active: boolean;
   updatedAt: string;
 };

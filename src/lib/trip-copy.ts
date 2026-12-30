@@ -64,20 +64,7 @@ export const TRIP = {
 
 /** The plan card at the top of the home screen. */
 export const HOME_PLAN = {
-  workingTitle: l("We're preparing your plan", "Мы готовим ваш план", "Rejangizni tayyorlayapmiz"),
-  workingBody: l(
-    "This runs in the background and takes a few minutes — this page updates by itself. Meanwhile you can choose your trip options; they are saved as a draft.",
-    "Это происходит в фоне и занимает несколько минут — страница обновится сама. А пока можно выбрать параметры поездки — они сохранятся как черновик.",
-    "Bu fonda bajariladi va bir necha daqiqa oladi — sahifa o'zi yangilanadi. Bu orada safar parametrlarini tanlashingiz mumkin — ular qoralama sifatida saqlanadi.",
-  ),
-  handTitle: l("Your coordinator is preparing your plan", "Координатор готовит ваш план", "Koordinator rejangizni tayyorlamoqda"),
-  handBody: l("They will message you here as soon as it is ready. You can choose your trip options meanwhile.", "Он напишет вам здесь, как только план будет готов. А пока можно выбрать параметры поездки.", "Reja tayyor bo'lishi bilan shu yerda xabar beradi. Bu orada safar parametrlarini tanlashingiz mumkin."),
-  readyTitle: l("Your plan is ready", "Ваш план готов", "Rejangiz tayyor"),
-  readyBody: l("Read it, then choose your hospital, flights, car and stay.", "Прочитайте его, затем выберите клинику, перелёт, машину и проживание.", "Uni o'qing, so'ng shifoxona, parvoz, mashina va turar joyni tanlang."),
-  viewPlan: l("View your plan", "Открыть план", "Rejani ochish"),
   trip: l("Plan your trip", "Спланировать поездку", "Safarni rejalashtirish"),
-  tripDraft: l("Trip choices: draft", "Поездка: черновик", "Safar: qoralama"),
-  tripSent: l("Trip choices: sent", "Поездка: отправлено", "Safar: yuborildi"),
 };
 
 /** The planner layout: tabs, the day-by-day view and the summary panel. */

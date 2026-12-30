@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { readOr } from "@/lib/db";
+import { caseFileOf } from "@/lib/case-options";
+import { flowOf } from "@/lib/flow-rules";
+import { toCheck } from "@/lib/case-reader-rules";
+import { CaseFileDesk } from "./CaseFileDesk";
 import type { DeskActor } from "@/lib/desk";
 import { careContext, coordinators, listProviders, type JourneyCase } from "@/lib/journey";
 import {
@@ -150,6 +154,9 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
   // The patient's app lists their own items first; here ours come first.
   const all = todoList(record);
   const todo = [...all.filter((item) => item.owner === "desk"), ...all.filter((item) => item.owner !== "desk")];
+  const unchecked = toCheck(caseFileOf(record));
+  const asked = flowOf(record).requests;
+  const fileHint = asked.length ? `${asked.filter((item) => item.reply).length} of ${asked.length} hospitals replied` : caseFileOf(record).checkedAt ? "Checked, no hospital asked" : "Not checked yet";
   const phone = record.patient.phone.replace(/[^\d+]/g, "");
   const lastOut = [...ctx.messages].reverse().find((message) => message.direction === "outbound")?.createdAt ?? "";
   const unread = ctx.messages.filter((message) => message.direction === "inbound" && message.createdAt > lastOut).length;
@@ -213,11 +220,12 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
               ["open", "list", "Open", todo.length],
               ["messages", "msg", "Messages", unread],
               ["care", "users", "Team", 0],
+              ["case-file-card", "file", "Case file", unchecked],
               ["journey", "route", "Journey", 0],
               ["rides", "car", "Cars", 0],
               ["calls", "phone", "Calls", 0],
               ["tasks", "check", "Tasks", 0],
-              ["documents", "file", "Files", 0],
+              ["documents", "camera", "Files", 0],
               ["billing", "wallet", "Billing", 0],
               ["family", "heart", "Family", 0],
               ["calendar", "calendar", "Calendar", 0],
@@ -283,6 +291,10 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
               <textarea name="text" required rows={2} placeholder="Reply to the patient (they see it in their app)" className={field} />
               <button className="btn btn-primary text-sm">Send</button>
             </form>
+          </Card>
+
+          <Card id="case-file-card" icon="file" title="Case file & hospitals" count={unchecked} hint={fileHint}>
+            <CaseFileDesk record={record} back={back} />
           </Card>
 
           <Card id="care" icon="users" title="Care team" count={(record.requests ?? []).filter((request) => request.status === "open").length} hint={[hospitals.find((item) => item._id === ctx.care.hospitalId)?.name, ctx.doctor?.name].filter(Boolean).join(" · ") || "No hospital chosen"}>

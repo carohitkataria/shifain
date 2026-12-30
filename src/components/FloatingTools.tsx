@@ -15,7 +15,7 @@ const AUTH_PAGE = new RegExp(`^/(${LOCALE_PATTERN})/portal/patient/(login|signup
 const FAQ_ITEMS = [
   {
     q: "How is my estimate worked out?",
-    a: "We read your medical reports, match you with accredited hospitals and give you an itemised estimate. The treating hospital confirms the final plan and price within 48 hours — no middleman markup.",
+    a: "We read your medical reports, match you with accredited hospitals and give you an itemised estimate. The hospital confirms the price before you fly. A coordinator replies within 48 hours, usually the same day.",
   },
   {
     q: "What do I need for a medical visa?",
@@ -167,7 +167,7 @@ type ChatReply = {
   links?: ReplyLink[];
 };
 
-export function FloatingTools({ whatsapp = null, phone = null }: { whatsapp?: string | null; phone?: string | null }) {
+export function FloatingTools({ whatsapp = null, telegram = null, phone = null }: { whatsapp?: string | null; telegram?: string | null; phone?: string | null }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("menu");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -525,13 +525,13 @@ export function FloatingTools({ whatsapp = null, phone = null }: { whatsapp?: st
           {/* Body */}
           {view === "menu" ? (
             <div className="help-body flex-1">
-              <button type="button" onClick={() => scrollTo("quote")} className="help-primary">
+              <button type="button" onClick={() => scrollTo("quote-form")} className="help-primary">
                 <span className="help-primary-icon">
                   <IconPlan />
                 </span>
                 <span className="min-w-0 flex-1 text-left">
                   <span className="block text-[15px] font-bold">Get your free treatment plan</span>
-                  <span className="block text-[13px] text-white/80">Three quick steps · hospital-confirmed in 48 h</span>
+                  <span className="block text-[13px] text-white/80">Upload your reports · ready in minutes</span>
                 </span>
                 <span aria-hidden="true" className="text-lg">
                   &rarr;
@@ -544,13 +544,43 @@ export function FloatingTools({ whatsapp = null, phone = null }: { whatsapp?: st
               </div>
 
               <ul className="space-y-2">
-                {messages.length > 0 ? (
+                <li>
+                  <button type="button" className="help-row" onClick={() => setView("chat")}>
+                    <span className="help-row-icon"><IconChat /></span>
+                    <span className="flex-1">{messages.length > 0 ? "Continue your conversation" : "Chat with us"}</span>
+                    <IconChevron />
+                  </button>
+                </li>
+                {whatsapp ? (
                   <li>
-                    <button type="button" className="help-row" onClick={() => setView("chat")}>
-                      <span className="help-row-icon"><IconChat /></span>
-                      <span className="flex-1">Continue your conversation</span>
+                    <a
+                      className="help-row"
+                      href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span className="help-row-icon"><IconWhatsapp /></span>
+                      <span className="flex-1">Message us on WhatsApp</span>
                       <IconChevron />
-                    </button>
+                    </a>
+                  </li>
+                ) : null}
+                {telegram ? (
+                  <li>
+                    <a className="help-row" href={telegram} target="_blank" rel="noopener noreferrer">
+                      <span className="help-row-icon"><IconSend /></span>
+                      <span className="flex-1">Message us on Telegram</span>
+                      <IconChevron />
+                    </a>
+                  </li>
+                ) : null}
+                {phone ? (
+                  <li>
+                    <a className="help-row" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
+                      <span className="help-row-icon"><IconPhone /></span>
+                      <span className="flex-1">Call a coordinator</span>
+                      <IconChevron />
+                    </a>
                   </li>
                 ) : null}
                 {FAQ_ITEMS.map((item, i) => (
@@ -572,29 +602,6 @@ export function FloatingTools({ whatsapp = null, phone = null }: { whatsapp?: st
                     ) : null}
                   </li>
                 ))}
-                {whatsapp ? (
-                  <li>
-                    <a
-                      className="help-row"
-                      href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span className="help-row-icon"><IconWhatsapp /></span>
-                      <span className="flex-1">Message us on WhatsApp</span>
-                      <IconChevron />
-                    </a>
-                  </li>
-                ) : null}
-                {phone ? (
-                  <li>
-                    <a className="help-row" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
-                      <span className="help-row-icon"><IconPhone /></span>
-                      <span className="flex-1">Call a coordinator</span>
-                      <IconChevron />
-                    </a>
-                  </li>
-                ) : null}
               </ul>
             </div>
           ) : (
@@ -777,11 +784,11 @@ export function FloatingTools({ whatsapp = null, phone = null }: { whatsapp?: st
         hidden={!open && PORTAL_INSIDE.test(pathname)}
         className={`help-fab ${open ? "help-fab-open" : ""} ${AUTH_PAGE.test(pathname) ? "help-fab-icon" : ""} ${typing && !open ? "help-fab-away" : ""}`}
         aria-expanded={open}
-        aria-label={open ? "Close help" : "Need help? Chat with us"}
+        aria-label={open ? "Close help" : "Help: chat, WhatsApp, Telegram or a call"}
         onClick={() => (open ? close() : (setView("menu"), setOpen(true)))}
       >
         {open ? <IconClose /> : <IconChat />}
-        <span className={open || AUTH_PAGE.test(pathname) ? "sr-only" : "help-fab-label"}>Need help?</span>
+        <span className={open || AUTH_PAGE.test(pathname) ? "sr-only" : "help-fab-label"}>Help</span>
         {unread > 0 && !open ? (
           <span className="help-fab-badge" aria-label={`${unread} new message${unread === 1 ? "" : "s"}`}>
             {unread}

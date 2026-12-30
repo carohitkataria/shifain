@@ -1,7 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
-import { OpenChatButton } from "../OpenChatButton";
-import { PlanRequestForm } from "../PlanRequestForm";
+import { CaseIntake } from "../CaseIntake";
 import { t } from "@/lib/localize";
 import type { SiteContent } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
@@ -29,32 +27,6 @@ const GlobeCheck = ({ className }: IconProps) =>
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M3.5 9h17M3.5 15h17M12 3c2.3 2.4 3.4 5.4 3.4 9s-1.1 6.6-3.4 9c-2.3-2.4-3.4-5.4-3.4-9S9.7 5.4 12 3z" />
-    </>,
-  );
-const ChatBubble = ({ className }: IconProps) =>
-  svg(
-    className,
-    <>
-      <path d="M12 3.5c5 0 8.5 3.4 8.5 7.6s-3.5 7.6-8.5 7.6c-1 0-2-.1-2.9-.4L4.5 20l1.2-3.7c-1.4-1.4-2.2-3.2-2.2-5.2 0-4.2 3.5-7.6 8.5-7.6z" />
-      <path d="M8.5 12.6c.9 1.1 2.1 1.7 3.5 1.7s2.6-.6 3.5-1.7" />
-    </>,
-    2,
-  );
-const Arrow = ({ className }: IconProps) => svg(className, <path d="M5 12h14M13 6l6 6-6 6" />, 2.2);
-const Mic = ({ className }: IconProps) =>
-  svg(
-    className,
-    <>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-    </>,
-  );
-const User = ({ className }: IconProps) =>
-  svg(
-    className,
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4.5 20.5c1.2-3.8 4.2-5.8 7.5-5.8s6.3 2 7.5 5.8" />
     </>,
   );
 const ShieldCheck = ({ className }: IconProps) =>
@@ -108,26 +80,8 @@ const VALUES = [
   { Icon: HeartFilled, colour: "text-violet" },
 ];
 
-/** The plan request, as the hero shows it — or the closing section, when the hero is switched off. */
-export function PlanForm({ content, locale }: { content: SiteContent; locale: Locale }) {
-  const { hero, specialties } = content;
-  return (
-    <PlanRequestForm
-      locale={locale}
-      treatments={specialties.items.map((item) => ({ slug: item.slug, title: item.title }))}
-      labels={{
-        submit: t(hero.form.submit, locale),
-        country: t(hero.form.countryLabel, locale),
-        countryPlaceholder: t(hero.form.countryPlaceholder, locale),
-        phone: t(hero.form.phoneLabel, locale),
-        privacy: t(hero.form.privacy, locale),
-      }}
-    />
-  );
-}
-
 export function Hero({ content, locale }: { content: SiteContent; locale: Locale }) {
-  const { hero, closing } = content;
+  const { hero } = content;
 
   return (
     <>
@@ -173,58 +127,6 @@ export function Hero({ content, locale }: { content: SiteContent; locale: Locale
                 {t(hero.body, locale)}
               </p>
 
-              {/* On a phone the form starts below the fold: one plain line straight to it. */}
-              <a
-                href="#quote-form"
-                className="hero-rise mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-violet px-6 text-base font-semibold text-white shadow-[0_10px_24px_-12px_rgb(109_40_217/0.7)] transition hover:bg-brand-deep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand lg:hidden"
-                style={{ "--i": 2 } as React.CSSProperties}
-              >
-                {t(closing.title, locale)}
-                <span aria-hidden="true">↓</span>
-              </a>
-
-              <div className="hero-rise mt-8 max-w-[43rem]" style={{ "--i": 3 } as React.CSSProperties}>
-                <OpenChatButton className="hero-chat-card group flex w-full items-center gap-4 rounded-full border-2 border-violet-line bg-white p-2.5 pr-3 text-left transition hover:border-violet/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand sm:gap-5 sm:p-3 sm:pr-4">
-                  <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full bg-violet-soft text-violet sm:h-[4.5rem] sm:w-[4.5rem]">
-                    <ChatBubble className="h-7 w-7 sm:h-9 sm:w-9" />
-                  </span>
-                  <span className="min-w-0 flex-1 border-l border-violet-line/80 pl-4 sm:pl-5">
-                    <span className="block text-lg font-bold text-navy sm:text-[1.4rem]">{t(hero.chatTitle, locale)}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-slate sm:text-base">{t(hero.chatBody, locale)}</span>
-                  </span>
-                  <span className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-violet text-white transition group-hover:translate-x-0.5 sm:h-14 sm:w-14">
-                    <Arrow className="h-6 w-6" />
-                  </span>
-                </OpenChatButton>
-
-                <div className="my-4 flex items-center gap-4 px-8 sm:px-16" aria-hidden="true">
-                  <span className="h-px flex-1 bg-[#d9dcec]" />
-                  <span className="text-lg font-medium text-navy">{t(hero.orLabel, locale)}</span>
-                  <span className="h-px flex-1 bg-[#d9dcec]" />
-                </div>
-
-                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center sm:gap-0">
-                  <OpenChatButton
-                    voice
-                    className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full border border-[#e3e1f1] bg-white/80 px-5 py-2 text-center text-[15px] leading-tight font-medium text-navy transition hover:border-violet/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex-1 sm:text-base"
-                  >
-                    <Mic className="h-5 w-5 text-violet" />
-                    {t(hero.voiceCta, locale)}
-                    <span className="rounded-full bg-violet-soft px-2.5 py-0.5 text-sm font-semibold text-violet">
-                      {t(hero.voiceBadge, locale)}
-                    </span>
-                  </OpenChatButton>
-                  <span className="mx-5 hidden h-9 w-px bg-[#d9dcec] sm:block" aria-hidden="true" />
-                  <Link
-                    href={`/${locale}/portal/patient`}
-                    className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full border border-[#e3e1f1] bg-white/80 px-5 py-2 text-center text-[15px] leading-tight font-medium text-navy transition hover:border-violet/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex-1 sm:text-base"
-                  >
-                    <User className="h-5 w-5 text-violet" />
-                    {t(hero.loginCta, locale)}
-                  </Link>
-                </div>
-              </div>
-
               <ul
                 className="hero-rise mt-9 hidden max-w-[43rem] grid-cols-3 sm:grid"
                 style={{ "--i": 4 } as React.CSSProperties}
@@ -244,15 +146,13 @@ export function Hero({ content, locale }: { content: SiteContent; locale: Locale
               </ul>
             </div>
 
-            {/* The plan request, where the picture used to be: the page's one form, so links to #quote-form land here. */}
+            {/* Opening a case: the page's one form, so every link to #quote-form lands here. */}
             <div
               id="quote-form"
               className="hero-rise relative z-10 mb-8 min-w-0 scroll-mt-24 rounded-[1.5rem] bg-white/95 p-5 shadow-[0_24px_60px_-28px_rgb(40_40_120/0.35)] ring-1 ring-[#e6e3f4] backdrop-blur sm:p-7 lg:my-8"
               style={{ "--i": 3 } as React.CSSProperties}
             >
-              <h2 className="text-xl font-extrabold leading-tight tracking-[-0.01em] text-navy sm:text-[1.55rem]">{t(closing.title, locale)}</h2>
-              <p className="mt-1.5 mb-5 text-sm leading-snug text-slate sm:text-[15px]">{t(closing.body, locale)}</p>
-              <PlanForm content={content} locale={locale} />
+              <CaseIntake locale={locale} />
             </div>
           </div>
 

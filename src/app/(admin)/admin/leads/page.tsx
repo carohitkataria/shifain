@@ -1,14 +1,17 @@
 import type { Filter } from "mongodb";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CIcon } from "@/components/console/CIcon";
 import { FChip } from "@/components/console/ui";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { Empty, NotConfigured, Saved, Stage, Warn, adminField, adminLabel } from "@/components/admin/Panel";
+import { Card, Empty, NotConfigured, Saved, Stage, Warn, adminField, adminLabel } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { isDatabaseConfigured, readOr } from "@/lib/db";
 import { COUNTRIES } from "@/lib/countries";
+import type { PatientCase } from "@/lib/cases";
+import { PARTNER_LEAD_STATUSES, listPartnerLeads } from "@/lib/partner-leads";
 import { listPartners, type Lead, type LeadStatus } from "@/lib/partners";
-import { deleteLeadAction, saveLeadAction } from "../partners/actions";
+import { deleteLeadAction, partnerLeadAction, saveLeadAction } from "../partners/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -37,11 +40,21 @@ export default async function LeadsPage({
   const filter: Filter<Lead> =
     status && STATUSES.includes(status as LeadStatus) ? { status: status as LeadStatus } : {};
 
-  const [leads, partners] = await Promise.all([
+  const [leads, partners, contacts, unfinished] = await Promise.all([
     readOr<Lead[]>([], (db) =>
       db.collection<Lead>("leads").find(filter).sort({ createdAt: -1 }).limit(300).toArray(),
     ),
     listPartners(),
+    listPartnerLeads(),
+    // Uploads left before the end: the patient agreed to be contacted, so they are leads too.
+    readOr<PatientCase[]>([], (db) =>
+      db
+        .collection<PatientCase>("cases")
+        .find({ status: "draft", intake: { $ne: null }, consentAt: { $ne: null } } as Filter<PatientCase>, { projection: { patient: 1, createdAt: 1, reports: 1, consentAt: 1, "intake.helper": 1 } })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .toArray(),
+    ),
   ]);
 
   const open = leads.filter((lead) => lead.status === "new" || lead.status === "contacted").length;
@@ -62,6 +75,59 @@ export default async function LeadsPage({
       </div>
 
       <div className="space-y-3">
+        {unfinished.length ? (
+          <Card title={`Unfinished cases (${unfinished.length})`} hint="They uploaded reports and agreed to be contacted, but did not finish. Opened cases leave this list by themselves.">
+            <ul className="divide-y divide-line text-sm">
+              {unfinished.map((draft) => (
+                <li key={draft._id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <b className="text-ink">{draft.patient.name || "Name not read yet"}</b>
+                    <small className="block text-ink-soft">
+                      {[draft.patient.phone || "no number yet", draft.patient.email, draft.patient.country, `${draft.reports?.length ?? 0} files`, when(draft.createdAt)].filter(Boolean).join(" · ")}
+                    </small>
+                  </span>
+                  <Link href={`/admin/leads?d=case&ref=${draft._id}&tab=summary`} className="font-bold text-brand">
+                    Open
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+
+        <Card title={`Doctors, labs and clinics from reports (${contacts.length})`} hint="Names and numbers printed on the reports patients send, as possible partners. No patient is linked to them, and nothing is sent to them automatically. Do not mention any patient when you call.">
+          <div id="partners" className="scroll-mt-24">
+            {contacts.length ? (
+              <ul className="divide-y divide-line text-sm">
+                {contacts.map((contact) => (
+                  <li key={contact._id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                    <span className="min-w-0">
+                      <b className="text-ink">{contact.name || contact.phone}</b>
+                      <small className="block text-ink-soft">
+                        {[contact.kind, contact.phone, contact.city, contact.country, `on ${contact.seen} report${contact.seen === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                    <form action={partnerLeadAction} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={contact._id} />
+                      <select name="status" defaultValue={contact.status} aria-label="Where it stands" className={`${adminField} !w-auto`}>
+                        {PARTNER_LEAD_STATUSES.map((value) => (
+                          <option key={value}>{value}</option>
+                        ))}
+                      </select>
+                      <button className="btn btn-secondary">Save</button>
+                      <button name="remove" value="1" className="text-sm font-bold text-red-600">
+                        Remove
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>None yet. They appear as patients upload reports.</Empty>
+            )}
+          </div>
+        </Card>
+
         {/* The people to call come first; the form opens when it is needed. */}
         <details className="card !rounded-xl" open={leads.length === 0 && !status}>
           <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-4 text-sm font-bold text-brand">

@@ -75,6 +75,7 @@ import { caseCoordinatorAction, caseNoteAction, caseStageAction, handBackAction,
 import { listCities, listDiseases, listTreatments } from "@/lib/catalogue";
 import { PLAN_PACKAGE_OPTIONS } from "@/lib/ai/plan-schema";
 import { deskCallAction, deskChangeAction, deskFamilyAction, deskNewRideAction, deskPaymentAction, deskRideAction, deskUploadAction } from "@/lib/desk-actions";
+import { CaseFileDesk } from "@/components/desk/CaseFileDesk";
 import { CIcon } from "./CIcon";
 import { CountryChannel, DrawerKeys, QuickReply, ScrollToEnd } from "./client";
 import { SECTIONS } from "./sections";
@@ -322,6 +323,7 @@ async function NoticesDrawer({ url, close }: { url: string; close: string }) {
 
 const CASE_TABS = [
   ["overview", "Overview"],
+  ["file", "Case file"],
   ["plan", "Plan"],
   ["schedule", "Schedule"],
   ["reports", "Reports"],
@@ -544,6 +546,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
     );
   }
 
+  if (tab === "file") body = <CaseFileDesk record={record} back={here} />;
   if (tab === "plan") {
     const plan = record.plan;
     const [diseases, treatments, cities] = await Promise.all([listDiseases().catch(() => []), listTreatments().catch(() => []), listCities().catch(() => [])]);

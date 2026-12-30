@@ -3,9 +3,11 @@ import { Binary } from "mongodb";
 import { getDb } from "./db";
 
 /**
- * Uploaded reports are part of the patient's record and are kept for good.
- * Nothing removes them on a timer: they go only when the team deletes the
- * case in the console.
+ * Uploaded reports are part of the patient's record and are kept for good:
+ * they go when the team deletes the case in the console. The one exception is
+ * a request that was never finished and was kept without the patient's
+ * consent: its files (nothing else on it) go after thirty days, see
+ * removeUnconsentedReports.
  *
  * They live in the database because that is what this deployment has. It is
  * the right boundary to move to object storage behind: a case holds only ids,
@@ -131,4 +133,31 @@ export async function readReport(
     .findOne({ _id: id, reference });
   if (!row?.data) return null;
   return { filename: row.filename, mediaType: row.mediaType, body: Buffer.from(row.data.buffer) };
+}
+
+/** How long the files of an unfinished request are held when the patient never agreed to us keeping them. */
+export const UNCONSENTED_DAYS = 30;
+
+/**
+ * Removes the files of drafts that were recorded without consent and are older
+ * than thirty days. Only the files go; the draft itself stays. A draft that
+ * never recorded an answer (made before consent was stored) is left alone: a
+ * missing field is not the same as "null" written down.
+ */
+export async function removeUnconsentedReports(now = new Date()): Promise<number> {
+  const db = await getDb();
+  const before = new Date(now.getTime() - UNCONSENTED_DAYS * 86_400_000).toISOString();
+  const drafts = await db
+    .collection<{ _id: string; status: string; consentAt?: string | null; createdAt: string; reportsRemovedAt?: string | null }>("cases")
+    .find({ status: "draft", createdAt: { $lt: before } }, { projection: { consentAt: 1, reportsRemovedAt: 1 } })
+    .toArray();
+  let removed = 0;
+  for (const draft of drafts) {
+    if (draft.consentAt !== null || draft.reportsRemovedAt) continue;
+    const result = await db.collection("case_reports").deleteMany({ reference: draft._id });
+    removed += result.deletedCount;
+    await db.collection<{ _id: string }>("cases").updateOne({ _id: draft._id }, { $set: { reportsRemovedAt: now.toISOString() } });
+  }
+  if (removed) console.log(`[shifain] removed ${removed} file(s) from unfinished requests kept without consent`);
+  return removed;
 }

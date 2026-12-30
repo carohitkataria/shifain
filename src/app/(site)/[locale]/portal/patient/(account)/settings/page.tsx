@@ -28,8 +28,8 @@ export default async function SettingsPage(props: AppProps) {
   // A family member is shown as themselves: the patient's contact details are not theirs to see.
   const member = portal.viewer?.role === "family" ? portal.viewer.member : null;
   const name = member ? member.name : (account ? [account.firstName, account.lastName].filter(Boolean).join(" ") : "") || record?.patient.name || "";
-  const email = member ? member.email : account?.email ?? record?.patient.email ?? (portal.identity.kind === "email" ? portal.identity.email : null);
-  const phone = member ? member.phone : record?.patient.phone ?? (account ? `${account.dial} ${account.phone}` : null);
+  const email = member ? member.email : account?.email || record?.patient.email || (portal.identity.kind === "email" ? portal.identity.email : null);
+  const phone = member ? member.phone : record?.patient.phone ?? (account ? `${account.dial} ${account.phone}`.trim() : null);
   const country = record?.patient.country ?? account?.country ?? null;
   const suggested = suggestedMessenger(country ? COUNTRY_BY_NAME.get(country)?.code : null);
   const isPatient = portal.viewer?.role === "patient";
@@ -63,7 +63,7 @@ export default async function SettingsPage(props: AppProps) {
                   <span>{t(app.query.error === "short" ? APP.password.short : app.query.error === "mismatch" ? APP.password.mismatch : APP.password.noAccount, locale)}</span>
                 </p>
               ) : null}
-              <input type="text" name="username" autoComplete="username" defaultValue={account?.email ?? email ?? ""} hidden readOnly />
+              <input type="text" name="username" autoComplete="username" defaultValue={account?.email || email || phone || ""} hidden readOnly />
               <label className="a-field">
                 <span>{t(APP.password.fresh, locale)}</span>
                 <input className="a-input" name="password" type="password" required minLength={8} maxLength={200} autoComplete="new-password" autoFocus={app.query.set === "password"} />
@@ -135,11 +135,11 @@ export default async function SettingsPage(props: AppProps) {
         <section className="a-sec">
           <SecHead icon="lock" title={t(APP.privacy, locale)} />
           <div className="a-card a-list">
-            {/* Who sees you in Connections: privacy mode lives on the Connections profile. */}
+            {/* Who sees you in Connections: joining or leaving lives on the Connections profile. */}
             <Link href={href(app, "companions", "tab=profile")} className="a-li a-tap">
               <span className="a-t">
-                <b>{t(COMMUNITY.privacy, locale)}</b>
-                <small>{t(COMMUNITY.privacyHint, locale)}</small>
+                <b>{t(COMMUNITY.listed, locale)}</b>
+                <small>{t(COMMUNITY.listedHint, locale)}</small>
               </span>
               <AppIcon name="right" />
             </Link>

@@ -17,6 +17,8 @@ type FooterLink = SiteContent["footer"]["columns"][number]["links"][number];
 /** A footer link as it should be today: legal links go to their pages; the hospital portal is not open yet. */
 function liveLink(link: FooterLink): FooterLink | null {
   if (/\/portal\/hospital/.test(link.href)) return null;
+  // The partner section moved from the homepage to its own page.
+  if (/#partners$/.test(link.href)) return { ...link, href: "/partners" };
   const legal = LEGAL[link.id] ?? (/privacy/i.test(link.label.en ?? "") ? "/privacy" : /terms/i.test(link.label.en ?? "") ? "/terms" : null);
   if (legal && (!link.href || link.href === "#")) return { ...link, href: legal };
   return link;

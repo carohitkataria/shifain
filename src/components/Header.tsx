@@ -2,10 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { MobileMenu } from "./MobileMenu";
-import { TelegramGlyph } from "./TelegramGlyph";
-import { WhatsAppGlyph } from "./WhatsAppGlyph";
 import { t } from "@/lib/localize";
-import { botLink } from "@/lib/telegram-login";
 import type { L, SiteContent } from "@/lib/content-types";
 import { isTranslatedLocale, type Locale } from "@/lib/i18n";
 
@@ -16,13 +13,10 @@ const UserIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-export const MESSAGE_US: L = { en: "Message us on Telegram", ru: "Написать нам в Telegram", uz: "Telegramda yozing" };
+const SIGN_IN: L = { en: "Sign in", ru: "Войти", uz: "Kirish" };
 const FAQ_NAV: L = { en: "FAQ", ru: "Вопросы", uz: "Savollar" };
-const WHATSAPP_US: L = { en: "Message us on WhatsApp", ru: "Написать нам в WhatsApp", uz: "WhatsAppda yozing" };
-/** Round icon buttons for the messengers: the brand colour says which is which, the label says it to screen readers. */
-const MESSENGER = "inline-flex h-10 w-10 flex-none items-center justify-center rounded-full text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:h-11 sm:w-11 lg:h-12 lg:w-12";
 
-export async function Header({
+export function Header({
   content,
   locale,
   path = "",
@@ -39,16 +33,14 @@ export async function Header({
     { href: `${home}/treatments`, label: t(content.nav.treatments, locale) },
     { href: `${home}/hospitals`, label: t(content.nav.hospitals, locale) },
     { href: `${home}#journey`, label: t(content.nav.ourProcess, locale) },
-    { href: `${home}#why-india`, label: t(content.nav.whyIndia, locale) },
+    { href: `${home}#why-india`, label: t(content.nav.whyIndia, locale), wide: true },
     { href: `${home}#costs`, label: t(content.nav.costEstimate, locale) },
     { href: `${home}#about`, label: t(content.nav.aboutUs, locale) },
     { href: `${home}/faq`, label: t(FAQ_NAV, locale) },
   ];
-  const login = { href: `${home}/portal/patient`, label: account ?? t(content.nav.loginSignup, locale) };
-  const telegram = await botLink().catch(() => null);
+  const login = { href: `${home}/portal/patient`, label: account ?? t(SIGN_IN, locale) };
   // Translated menus run longer than the English: the full menu waits for a wider screen.
   const roomy = isTranslatedLocale(locale);
-  const whatsapp = content.contact.whatsapp ? `https://wa.me/${content.contact.whatsapp.replace(/\D/g, "")}` : null;
 
   return (
     <header className="sticky top-0 z-40 bg-hero/95 backdrop-blur">
@@ -79,40 +71,15 @@ export async function Header({
         <div className={`ms-auto flex shrink-0 items-center gap-1 sm:gap-2 2xl:ms-0 ${roomy ? "" : "xl:ms-0"}`}>
           <LanguageSwitcher locale={locale} path={path} />
 
-          {telegram ? (
-            <a
-              href={telegram}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(MESSAGE_US, locale)}
-              title={t(MESSAGE_US, locale)}
-              className={`${MESSENGER} bg-[#229ed9] hover:bg-[#1b8bc0]`}
-            >
-              <TelegramGlyph className="h-5 w-5 lg:h-[1.35rem] lg:w-[1.35rem]" />
-            </a>
-          ) : null}
-          {whatsapp ? (
-            <a
-              href={whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(WHATSAPP_US, locale)}
-              title={t(WHATSAPP_US, locale)}
-              className={`${MESSENGER} bg-[#25d366] hover:bg-[#1ebe5b]`}
-            >
-              <WhatsAppGlyph className="h-[1.35rem] w-[1.35rem] lg:h-6 lg:w-6" />
-            </a>
-          ) : null}
-
           <Link
             href={login.href}
-            className="hidden min-h-12 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-violet/70 bg-white/40 px-6 text-[15px] font-semibold text-violet transition hover:bg-violet hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:inline-flex"
+            className="inline-flex min-h-11 max-w-[9.5rem] items-center gap-2 rounded-full border-[1.5px] border-violet/70 bg-white/40 px-3 text-sm font-semibold text-violet transition hover:bg-violet hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-12 sm:max-w-none sm:px-6 sm:text-[15px]"
           >
-            <UserIcon className="h-5 w-5" />
-            {login.label}
+            <UserIcon className="hidden h-5 w-5 flex-none sm:block" />
+            <span className="truncate">{login.label}</span>
           </Link>
 
-          <MobileMenu items={nav} cta={login} wide={roomy} />
+          <MobileMenu items={nav} wide={roomy} />
         </div>
       </div>
     </header>
