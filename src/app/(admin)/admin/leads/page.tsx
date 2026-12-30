@@ -86,7 +86,7 @@ export default async function LeadsPage({
                       {[draft.patient.phone || "no number yet", draft.patient.email, draft.patient.country, `${draft.reports?.length ?? 0} files`, when(draft.createdAt)].filter(Boolean).join(" · ")}
                     </small>
                   </span>
-                  <Link href={`/admin/leads?d=case&ref=${draft._id}&tab=summary`} className="font-bold text-brand">
+                  <Link href={`/admin/leads?d=case&ref=${draft._id}&tab=file`} className="font-bold text-brand">
                     Open
                   </Link>
                 </li>

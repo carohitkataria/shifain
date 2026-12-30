@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CIcon } from "@/components/console/CIcon";
-import { Av, Box, Empty, FChip, NoticeRow, Pill, initialsOf, type Tone } from "@/components/console/ui";
+import { Av, Box, Empty, FChip, Pill, initialsOf, type Tone } from "@/components/console/ui";
 import { deskActor } from "@/lib/desk";
-import { coordinatorDesk, noticesFor, type DeskRow } from "@/lib/desk-notices";
+import { coordinatorDesk, type DeskRow } from "@/lib/desk-notices";
+import { queueFor, queueNow } from "@/lib/queue";
+import { QUEUE_VIEWS } from "@/lib/queue-rules";
+import { Queue } from "@/components/queue/Queue";
 import { STATUS_LABEL, isHere } from "@/lib/console";
 import { CoordinatorShell, VIEWS, inView, viewHref, type ViewId } from "./CoordinatorShell";
 
@@ -58,25 +61,20 @@ function Patient({ row }: { row: DeskRow }) {
 }
 
 /** A coordinator's day: what waits on them first, then their patients. */
-export default async function CoordinatorHome({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function CoordinatorHome({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; done?: string }> }) {
   const actor = await deskActor();
   if (!actor || actor.kind !== "coordinator") redirect("/admin/login");
-  const wanted = (await searchParams).view;
+  const { view: wanted, q, done } = await searchParams;
   const view = (VIEWS.find((item) => item.id === wanted)?.id ?? "today") as ViewId;
-  const [rows, notices] = await Promise.all([coordinatorDesk(actor.user._id), noticesFor(actor)]);
+  const [rows, queue] = await Promise.all([coordinatorDesk(actor.user._id), queueFor(actor)]);
   const shown = rows.filter((row) => inView(row, view)).sort((a, b) => b.notices.length - a.notices.length || (a.arrival ?? "9").localeCompare(b.arrival ?? "9"));
   const title = VIEWS.find((item) => item.id === view)!.label;
 
   return (
-    <CoordinatorShell title={title} view={view}>
+    <CoordinatorShell title={title} view={view} done={done}>
       {view === "today" ? (
-        <Box className="mb-3" title="Needs you now" right={<Pill tone={notices.length ? "red" : "green"}>{notices.length}</Pill>}>
-          {notices.length === 0 ? <Empty>Nothing is waiting on you.</Empty> : null}
-          <div className="grid gap-x-6 xl:grid-cols-2">
-            {notices.map((notice) => (
-              <NoticeRow key={notice.key} notice={notice} url="/coordinator" />
-            ))}
-          </div>
+        <Box className="mb-3">
+          <Queue rows={queue} actor={actor} team={[]} view={QUEUE_VIEWS.find((item) => item === q) ?? "now"} path="/coordinator" now={queueNow()} />
         </Box>
       ) : null}
       <Box
@@ -88,7 +86,7 @@ export default async function CoordinatorHome({ searchParams }: { searchParams: 
         }
       >
         {shown.length === 0 ? (
-          <Empty>{rows.length === 0 ? "No patients are assigned to you yet. The owner assigns them, and each new one shows here and on the bell." : "No patients here."}</Empty>
+          <Empty>{rows.length === 0 ? "You hold no patients yet. Take one from the queue above." : "No patients here."}</Empty>
         ) : (
           <ul>
             {shown.map((row) => (

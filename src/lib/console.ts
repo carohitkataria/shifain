@@ -102,7 +102,7 @@ const messagesRead = cache(() =>
   readOr<CrmMessage[]>([], (db) => db.collection<CrmMessage>("crm_messages").find({}).sort({ createdAt: -1 }).limit(1500).toArray()),
 );
 
-const webChatsRead = cache(() => readOr<WebChatSummary[]>([], () => listWebChats(80)));
+export const webChats = cache(() => readOr<WebChatSummary[]>([], () => listWebChats(80)));
 
 // ---------------------------------------------------------------- inbox
 
@@ -124,6 +124,8 @@ export type Conversation = {
   at: string;
   /** Messages from them since our last reply: what is waiting on us. */
   waiting: number;
+  /** When the first of those arrived. */
+  waitingSince: string | null;
   telegramChatId: number | null;
   botRole: "patient" | "partner" | null;
 };
@@ -137,7 +139,7 @@ const keyOf = (message: CrmMessage) => `${message.channel}:${message.telegramCha
 
 /** Every conversation, one row each, newest first; website chats included. */
 export const conversations = cache(async (): Promise<Conversation[]> => {
-  const [messages, cases, chats] = await Promise.all([messagesRead(), activeCasesRead(), webChatsRead()]);
+  const [messages, cases, chats] = await Promise.all([messagesRead(), activeCasesRead(), webChats()]);
   const caseName = new Map(cases.map((item) => [item._id, item.patient.name]));
   const groups = new Map<string, CrmMessage[]>();
   for (const message of messages) {
@@ -166,6 +168,7 @@ export const conversations = cache(async (): Promise<Conversation[]> => {
       last: latest.text,
       at: latest.createdAt,
       waiting,
+      waitingSince: waiting ? list[waiting - 1].createdAt : null,
       telegramChatId: latest.telegramChatId,
       botRole: meta.botRole === "partner" ? "partner" : latest.channel === "telegram" ? "patient" : null,
     });
@@ -180,6 +183,7 @@ export const conversations = cache(async (): Promise<Conversation[]> => {
       last: lastMessage?.content ?? "",
       at: chat.updatedAt,
       waiting: chat.waiting,
+      waitingSince: chat.waiting ? chat.humanRequestedAt ?? chat.updatedAt : null,
       telegramChatId: null,
       botRole: null,
     });
@@ -412,7 +416,7 @@ const caseLink = (reference: string, part?: string) =>
   part && !DRAWER_TAB[part] ? `/admin/cases/${encodeURIComponent(reference)}#${part}` : `?d=case&ref=${encodeURIComponent(reference)}${part ? `&tab=${DRAWER_TAB[part]}` : ""}`;
 
 /** Telegram enquiries that stopped half way: a number, no case. */
-const telegramUnfinishedRead = cache(() =>
+export const telegramUnfinished = cache(() =>
   readOr<Pick<ConversationIntake, "_id" | "telegramChatId" | "fields" | "caseReference" | "updatedAt">[]>([], (db) =>
     db
       .collection<ConversationIntake>("conversation_intakes")
@@ -430,8 +434,8 @@ export const notifications = cache(async (): Promise<Notice[]> => {
   const [cases, apps, chats, telegram, leads, convs] = await Promise.all([
     activeCasesRead(),
     readOr<PartnerApplication[]>([], (db) => db.collection<PartnerApplication>("partner_applications").find({ status: { $in: ["new", "reviewing"] } }).toArray()),
-    webChatsRead(),
-    telegramUnfinishedRead(),
+    webChats(),
+    telegramUnfinished(),
     newLeadsRead(),
     conversations(),
   ]);

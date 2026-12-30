@@ -9,7 +9,7 @@ import { listReports, readReport, storeReports } from "./reports";
 import { getSettings } from "./settings";
 import { notifyOps } from "./mailer";
 import { notifyCase, sendCaseUpdate } from "./telegram-notify";
-import { alertTeam } from "./team-alerts";
+import { alertTeam, tellNewCase } from "./team-alerts";
 import { creditEarlierReferral } from "./referrals";
 import { phonesMatch } from "./access-rules";
 import type { Intake } from "./intake";
@@ -155,6 +155,7 @@ async function announceAndPlan(record: PatientCase, reports: Intake["forPlanner"
     "",
     "Open it in the console under Patient cases. Nothing clinical is in this email.",
   ]);
+  if (!(record as { care?: { coordinatorId?: string | null } }).care?.coordinatorId) await tellNewCase(record._id, record.patient.country).catch(() => undefined);
   // The patient's own receipt, with the reference: by email (and Telegram, once linked).
   await notifyCase(record._id, { kind: "status", status: "received" }).catch(() => undefined);
 

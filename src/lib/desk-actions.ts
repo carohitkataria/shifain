@@ -7,6 +7,7 @@ import { deskBack, deskCase, type DeskActor } from "./desk";
 import { addHospitalRequest, checkCaseFile, saveHospitalReply, sendToHospital, type SendResult } from "./case-options";
 import { CASE_FIELDS } from "./case-reader-rules";
 import { flowOf, readReply } from "./flow-rules";
+import { tellAssigned } from "./team-alerts";
 import { answerAppointment } from "./patient-portal";
 import {
   addCaseFiles,
@@ -89,7 +90,7 @@ export async function deskCareAction(formData: FormData) {
     };
     // Only the owner console assigns cases to coordinators.
     if (actor.kind === "admin" && formData.has("coordinatorId")) patch.coordinatorId = text(formData, "coordinatorId", 120);
-    await setCare(record._id, patch, via());
+    if ((await setCare(record._id, patch, via())) && patch.coordinatorId) await tellAssigned(patch.coordinatorId, [record._id]).catch(() => undefined);
     return "care team saved";
   });
 }

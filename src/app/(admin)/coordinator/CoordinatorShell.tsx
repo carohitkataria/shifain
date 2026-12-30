@@ -5,14 +5,16 @@ import { NavToggle } from "@/components/console/nav-client";
 import { Bell, NoticeBar, NoticeProvider } from "@/components/console/notices-client";
 import { SideNav, navState } from "@/components/console/SideNav";
 import { deskActor } from "@/lib/desk";
-import { coordinatorDesk, noticesFor, type DeskRow } from "@/lib/desk-notices";
+import { coordinatorDesk, type DeskRow } from "@/lib/desk-notices";
+import { noticesFor, queueCount } from "@/lib/queue";
+import { Toast } from "@/components/console/client";
 import { addDays, isHere } from "@/lib/console";
 import { indiaToday } from "@/lib/patient-app";
 import { coordinatorLogoutAction } from "./actions";
 
 /** The coordinator's lists: each one a question they ask during the day. */
 export const VIEWS = [
-  { id: "today", label: "Today", icon: "home" },
+  { id: "today", label: "Queue", icon: "list" },
   { id: "arriving", label: "Arriving soon", icon: "plane" },
   { id: "here", label: "In India", icon: "pin" },
   { id: "all", label: "All patients", icon: "users" },
@@ -31,17 +33,17 @@ export function inView(row: DeskRow, view: ViewId, today = indiaToday()): boolea
 }
 
 /** The coordinator's frame: the same menu, bell and bar as the owner console, holding only their own patients. */
-export async function CoordinatorShell({ title, sub, view, back, children }: { title: string; sub?: string; view?: ViewId; back?: string; children: React.ReactNode }) {
+export async function CoordinatorShell({ title, sub, view, back, done, children }: { title: string; sub?: string; view?: ViewId; back?: string; done?: string | null; children: React.ReactNode }) {
   const actor = await deskActor();
   if (!actor || actor.kind !== "coordinator") redirect("/admin/login");
-  const [rows, notices, nav] = await Promise.all([coordinatorDesk(actor.user._id), noticesFor(actor), navState()]);
+  const [rows, notices, nav, queue] = await Promise.all([coordinatorDesk(actor.user._id), noticesFor(actor), navState(), queueCount(actor)]);
   const items = VIEWS.map((item) => ({
     id: item.id,
     label: item.label,
     icon: item.icon,
     href: viewHref(item.id),
     on: item.id === view,
-    count: item.id === "today" ? notices.length : item.id === "closed" ? 0 : rows.filter((row) => inView(row, item.id)).length,
+    count: item.id === "today" ? queue : item.id === "closed" ? 0 : rows.filter((row) => inView(row, item.id)).length,
     hot: item.id === "today",
   }));
   return (
@@ -90,6 +92,7 @@ export async function CoordinatorShell({ title, sub, view, back, children }: { t
               </Link>
             ))}
         </nav>
+        <Toast message={done ?? null} />
       </div>
     </NoticeProvider>
   );

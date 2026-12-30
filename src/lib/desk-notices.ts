@@ -1,7 +1,5 @@
 import "server-only";
 import { cache } from "react";
-import { notifications } from "./console";
-import type { DeskActor } from "./desk";
 import { casesForCoordinator, type JourneyCase } from "./journey";
 import { arrivalDate } from "./journey-rules";
 import { readOr } from "./db";
@@ -46,9 +44,3 @@ export const coordinatorDesk = cache(async (coordinatorId: string): Promise<Desk
     return { record, unread, lastMessage: own[0] ? { text: own[0].text, at: own[0].createdAt } : null, arrival: arrivalDate(record), notices: notices.sort(byUrgency) };
   });
 });
-
-/** What this person has waiting: the whole console for the owner, their own patients for a coordinator. */
-export async function noticesFor(actor: DeskActor): Promise<Notice[]> {
-  if (actor.kind === "admin") return notifications();
-  return (await coordinatorDesk(actor.user._id)).flatMap((row) => row.notices).sort(byUrgency);
-}

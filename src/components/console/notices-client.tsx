@@ -48,7 +48,7 @@ export function NoticeProvider({ initial, children }: { initial: Notice[]; child
         if (added.length) {
           setFresh(added);
           // The home pages list the same work: read them again. Other pages may hold a half-written form.
-          if (path === "/admin" || path === "/coordinator") router.refresh();
+          if (["/admin", "/admin/queue", "/coordinator"].includes(path)) router.refresh();
         }
       } catch {
         if (!stopped) setStale(true);
@@ -151,7 +151,7 @@ export function NoticeBar() {
   );
 
   const path = current.split("?")[0];
-  if (!hidden || path === "/admin" || path === "/coordinator") return null;
+  if (!hidden || ["/admin", "/admin/queue", "/coordinator"].includes(path)) return null;
   const shown = notices.filter((notice) => notice.rank < 2 && !hidden.includes(notice.key));
   // Something that arrived while this page was open comes first.
   shown.sort((a, b) => Number(fresh.includes(b.key)) - Number(fresh.includes(a.key)));

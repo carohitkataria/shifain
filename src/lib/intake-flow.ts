@@ -33,6 +33,7 @@ import { COUNTRY_BY_NAME } from "./countries";
 import { LOCALE_META, contentLocale, type Locale } from "./i18n";
 import { INTAKE } from "./intake-flow-copy";
 import { t } from "./localize";
+import { MAX_REMINDERS } from "./queue-rules";
 
 /**
  * Opening a case from the reports themselves. The patient agrees, their files
@@ -288,6 +289,32 @@ export async function confirmDraft(record: PatientCase, input: { code: string; p
     }
   }
 
+  await keepConfirmed(record, patient);
+  if (!(await activateDraft(record._id))) return { ok: false, why: "missing" };
+  if (gate.identity?.kind === "email") await linkCaseToAccount(record._id, gate.identity.email).catch(() => undefined);
+  await attributeFromCookie({ ...record, patient }, "link").catch(() => undefined);
+  await forgetDraft();
+  return { ok: true, reference: record._id, account };
+}
+
+/**
+ * Opens an unfinished case for a patient a coordinator has spoken to: the call
+ * to their number stands in for the code. It makes no account and signs nobody
+ * in. Returns what is still missing, when something is.
+ */
+export async function openForPatient(record: PatientCase, by: string): Promise<CaseField[] | "opened" | "gone"> {
+  if (record.intake && !record.intake.confirmedAt) {
+    const missing = missingFor(record);
+    if (missing.length) return missing;
+    await keepConfirmed(record, patientOf(record));
+  }
+  if (!(await activateDraft(record._id))) return "gone";
+  await (await getDb()).collection<PatientCase>("cases").updateOne({ _id: record._id }, { $push: { planEdits: { at: new Date().toISOString(), via: "coordinator", change: `Opened with the patient on the phone by ${by}` } } } as never);
+  return "opened";
+}
+
+/** Writes the case as confirmed onto its draft, ready to be opened. */
+async function keepConfirmed(record: PatientCase, patient: ReturnType<typeof patientOf>): Promise<void> {
   const now = new Date().toISOString();
   const file = confirmedFile(record.intake!, now);
   await (await getDb()).collection<PatientCase>("cases").updateOne(
@@ -306,11 +333,6 @@ export async function confirmDraft(record: PatientCase, input: { code: string; p
       },
     },
   );
-  if (!(await activateDraft(record._id))) return { ok: false, why: "missing" };
-  if (gate.identity?.kind === "email") await linkCaseToAccount(record._id, gate.identity.email).catch(() => undefined);
-  await attributeFromCookie({ ...record, patient }, "link").catch(() => undefined);
-  await forgetDraft();
-  return { ok: true, reference: record._id, account };
 }
 
 /**
@@ -353,10 +375,29 @@ export async function sendResumeLink(record: PatientCase, email: string, locale:
   return send(email, t(INTAKE.mail.subject, lang), lines.join("\n"), opsEmailHtml(lines));
 }
 
+/**
+ * One reminder to finish, at most two in all, each with its own link so the one
+ * the patient asked for keeps working. The place in the list is taken before
+ * the email goes, so two servers cannot both send it.
+ */
+export async function sendReminder(record: PatientCase, now = Date.now()): Promise<"sent" | "enough" | "no-email" | "failed"> {
+  const email = record.patient.email ?? "";
+  if (!record.intake || !record.consentAt || !EMAIL.test(email) || !isMailConfigured()) return "no-email";
+  const token = crypto.randomBytes(24).toString("base64url");
+  const count = record.desk?.reminders?.length ?? 0;
+  const reminder = { at: new Date(now).toISOString(), hash: resumeHash(token), expiresAt: new Date(now + RESUME_DAYS * 86_400_000).toISOString() };
+  if (count >= MAX_REMINDERS) return "enough";
+  const taken = await (await getDb()).collection<PatientCase>("cases").updateOne({ _id: record._id, status: "draft", [`desk.reminders.${count}`]: { $exists: false } } as never, { $push: { "desk.reminders": reminder } } as never);
+  if (!taken.modifiedCount) return "enough";
+  const lang = contentLocale(record.locale as Locale);
+  const lines = [t(INTAKE.remind.lead, lang), "", `${t(INTAKE.mail.button, lang)}: ${siteBase()}/api/intake/resume?token=${token}`, "", t(count ? INTAKE.remind.last : INTAKE.remind.first, lang), t(INTAKE.mail.foot, lang)];
+  return (await send(email, t(INTAKE.mail.subject, lang), lines.join("\n"), opsEmailHtml(lines)).catch(() => false)) ? "sent" : "failed";
+}
+
 /** The draft a "finish later" link opens, while the link is valid. */
 export async function draftForToken(token: string): Promise<PatientCase | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
-  const record = await (await getDb()).collection<PatientCase>("cases").findOne({ "intake.resume.hash": resumeHash(token), status: "draft" } as never);
-  const expires = record?.intake?.resume?.expiresAt;
+  const record = await (await getDb()).collection<PatientCase>("cases").findOne({ $or: [{ "intake.resume.hash": resumeHash(token) }, { "desk.reminders.hash": resumeHash(token) }], status: "draft" } as never);
+  const expires = record?.intake?.resume?.hash === resumeHash(token) ? record.intake.resume.expiresAt : record?.desk?.reminders?.find((item) => item.hash === resumeHash(token))?.expiresAt;
   return record && expires && Date.parse(expires) > Date.now() ? record : null;
 }

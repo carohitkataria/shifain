@@ -13,6 +13,7 @@ import { coordinatorReply, setWebIntakeProfileExtras } from "@/lib/web-intake";
 import { currentActor } from "@/lib/onboarding";
 import { CHANNELS, type ContactChannel } from "@/lib/journey-rules";
 import { STATUSES } from "@/lib/console";
+import { tellAssigned, tellNewCase } from "@/lib/team-alerts";
 import { withDrawer, withoutDrawer } from "@/lib/console-url";
 
 async function guard() {
@@ -93,7 +94,8 @@ export async function newCaseAction(formData: FormData) {
   const channels = formData.getAll("channels").map(String).filter((value): value is ContactChannel => (CHANNELS as readonly string[]).includes(value));
   if (channels.length) await setPreferences(record._id, { channels, mainChannel: channels.find((item) => item === "telegram" || item === "whatsapp") ?? channels[0] });
   const coordinatorId = text(formData, "coordinatorId", 120);
-  if (coordinatorId) await setCare(record._id, { coordinatorId }, "coordinator");
+  if (coordinatorId && (await setCare(record._id, { coordinatorId }, "coordinator"))) await tellAssigned(coordinatorId, [record._id]).catch(() => undefined);
+  if (!coordinatorId) await tellNewCase(record._id, country!).catch(() => undefined);
   const files = formData.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
   if (files.length) await addCaseFiles(record._id, files, { source: "patient", kind: "report" }, "coordinator");
   const how = text(formData, "how", 40);
@@ -112,7 +114,9 @@ export async function bulkCasesAction(formData: FormData) {
   const db = await getDb();
   if (op === "assign") {
     const coordinatorId = text(formData, "coordinatorId", 120);
-    for (const id of ids) await setCare(id, { coordinatorId }, "coordinator");
+    const moved: string[] = [];
+    for (const id of ids) if (await setCare(id, { coordinatorId }, "coordinator")) moved.push(id);
+    if (coordinatorId) await tellAssigned(coordinatorId, moved).catch(() => undefined);
     finish(withoutDrawer(back), `${coordinatorId ? "Assigned" : "Unassigned"} ${ids.length} case${ids.length === 1 ? "" : "s"}`);
   }
   if (op === "stage") {
@@ -165,7 +169,8 @@ export async function caseCoordinatorAction(formData: FormData) {
   await guard();
   const back = backOf(formData);
   const id = String(formData.get("id") ?? "");
-  if (id) await setCare(id, { coordinatorId: text(formData, "coordinatorId", 120) }, "coordinator");
+  const coordinatorId = text(formData, "coordinatorId", 120);
+  if (id && (await setCare(id, { coordinatorId }, "coordinator")) && coordinatorId) await tellAssigned(coordinatorId, [id]).catch(() => undefined);
   revalidatePath("/admin/cases");
   finish(back, "Coordinator saved");
 }

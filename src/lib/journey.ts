@@ -308,16 +308,22 @@ export async function completeTask(reference: string, taskId: string, done: bool
 
 // ---------------------------------------------------------------- desk actions
 
-export async function setCare(reference: string, patch: Partial<CareTeam>, via: PlanEdit["via"]) {
+/** Saves the care team. True when the case went to another coordinator (or to nobody). */
+export async function setCare(reference: string, patch: Partial<CareTeam>, via: PlanEdit["via"]): Promise<boolean> {
   const collection = await cases();
   const set: Record<string, unknown> = { updatedAt: now(), "care.updatedAt": now() };
   for (const [key, value] of Object.entries(patch)) set[`care.${key}`] = value;
+  let moved = false;
   if ("coordinatorId" in patch) {
     // The care form sends the coordinator on every save: only a real change counts as an assignment.
     const before = await collection.findOne({ _id: reference }, { projection: { care: 1 } });
-    if ((before?.care?.coordinatorId ?? null) !== (patch.coordinatorId ?? null)) set["care.coordinatorAssignedAt"] = patch.coordinatorId ? now() : null;
+    if ((before?.care?.coordinatorId ?? null) !== (patch.coordinatorId ?? null)) {
+      moved = true;
+      set["care.coordinatorAssignedAt"] = patch.coordinatorId ? now() : null;
+    }
   }
   await collection.updateOne({ _id: reference }, { $set: set, $push: { planEdits: edit(`Care team updated: ${Object.keys(patch).join(", ")}`, via) } } as never);
+  return moved;
 }
 
 export async function saveJourneyItem(reference: string, input: Omit<JourneyItem, "id" | "updatedAt"> & { id?: string | null }, via: PlanEdit["via"]) {

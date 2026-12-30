@@ -4,6 +4,11 @@ import { caseFileOf } from "@/lib/case-options";
 import { flowOf } from "@/lib/flow-rules";
 import { toCheck } from "@/lib/case-reader-rules";
 import { CaseFileDesk } from "./CaseFileDesk";
+import { DraftHelp } from "./DraftHelp";
+import { PlanForm } from "./PlanForm";
+import { ContactLog, indiaClock } from "@/components/queue/ContactLog";
+import { deskPlanAction, releaseAction } from "@/lib/queue-actions";
+import { reachedAt } from "@/lib/queue-rules";
 import type { DeskActor } from "@/lib/desk";
 import { careContext, coordinators, listProviders, type JourneyCase } from "@/lib/journey";
 import {
@@ -154,6 +159,10 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
   // The patient's app lists their own items first; here ours come first.
   const all = todoList(record);
   const todo = [...all.filter((item) => item.owner === "desk"), ...all.filter((item) => item.owner !== "desk")];
+  const desk = record.desk;
+  const plan = record.plan;
+  // Nothing to show the patient yet, and no planner at work on it.
+  const needsPlan = !plan && record.status !== "planning" && record.status !== "draft";
   const unchecked = toCheck(caseFileOf(record));
   const asked = flowOf(record).requests;
   const fileHint = asked.length ? `${asked.filter((item) => item.reply).length} of ${asked.length} hospitals replied` : caseFileOf(record).checkedAt ? "Checked, no hospital asked" : "Not checked yet";
@@ -219,11 +228,13 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             [
               ["open", "list", "Open", todo.length],
               ["messages", "msg", "Messages", unread],
+              ["contact", "phone", "Calls", 0],
+              ...(record.status === "draft" ? [] : [["plan", "pencil", "Plan", needsPlan ? 1 : 0] as const]),
               ["care", "users", "Team", 0],
               ["case-file-card", "file", "Case file", unchecked],
               ["journey", "route", "Journey", 0],
               ["rides", "car", "Cars", 0],
-              ["calls", "phone", "Calls", 0],
+              ["calls", "steth", "Visits", 0],
               ["tasks", "check", "Tasks", 0],
               ["documents", "camera", "Files", 0],
               ["billing", "wallet", "Billing", 0],
@@ -292,6 +303,58 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
               <button className="btn btn-primary text-sm">Send</button>
             </form>
           </Card>
+
+          <Card id="contact" icon="phone" title="Calls with the patient" open={!reachedAt(desk)} hint={desk?.nextCallAt ? `Next call ${indiaClock(desk.nextCallAt)}` : desk?.contacts?.length ? `${desk.contacts.length} noted` : "None noted yet"}>
+            {record.status === "draft" ? <DraftHelp record={record} back={back} /> : null}
+            <ContactLog id={record._id} back={back} desk={desk} />
+            {actor.kind === "coordinator" ? (
+              <details className="mt-3 border-t border-line pt-2.5">
+                <summary className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-[13px] font-bold text-ink-soft hover:text-brand">
+                  <CIcon name="undo" size={16} />
+                  Give this case back
+                </summary>
+                <form action={releaseAction} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="id" value={record._id} />
+                  <input type="hidden" name="back" value={back} />
+                  <input name="why" required aria-label="Why, for whoever takes it next" placeholder="Why, for whoever takes it next" className={`${field} min-w-52 flex-1`} />
+                  <button className="btn btn-secondary text-sm">Give back</button>
+                </form>
+              </details>
+            ) : null}
+          </Card>
+
+          {record.status !== "draft" ? (
+            <Card id="plan" icon="pencil" title="Plan" count={needsPlan ? 1 : 0} hint={record.status === "planning" ? "Being written" : plan ? "Ready" : null}>
+              {plan ? (
+                <div className="mb-3 text-[13.5px] leading-relaxed">
+                  {plan.redFlag?.present ? <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-700">{plan.redFlag.message}</p> : null}
+                  <p>{plan.understanding}</p>
+                  {plan.missingReports.length ? <p className="mt-1.5 text-ink-soft">Still missing: {plan.missingReports.join(", ")}</p> : null}
+                </div>
+              ) : record.planError ? (
+                <p className="mb-3 text-[13px] text-ink-soft">{record.planError}</p>
+              ) : null}
+              {needsPlan ? (
+                <form action={deskPlanAction} className="mb-3">
+                  <input type="hidden" name="id" value={record._id} />
+                  <input type="hidden" name="back" value={back} />
+                  <button name="again" value="1" className="btn btn-secondary text-sm">
+                    <CIcon name="repeat" size={16} />
+                    Run the planner again
+                  </button>
+                </form>
+              ) : null}
+              {record.status === "planning" ? null : (
+                <details open={needsPlan}>
+                  <summary className="inline-flex min-h-8 cursor-pointer items-center text-[13px] font-bold text-brand">{plan ? "Correct the plan" : "Write the plan by hand"}</summary>
+                  <PlanForm plan={plan} locale={record.locale} action={deskPlanAction}>
+                    <input type="hidden" name="id" value={record._id} />
+                    <input type="hidden" name="back" value={back} />
+                  </PlanForm>
+                </details>
+              )}
+            </Card>
+          ) : null}
 
           <Card id="case-file-card" icon="file" title="Case file & hospitals" count={unchecked} hint={fileHint}>
             <CaseFileDesk record={record} back={back} />

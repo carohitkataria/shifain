@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { ADMIN_URL_HEADER, withDrawer } from "@/lib/console-url";
 import { badges } from "@/lib/console";
+import { noticesFor, queueCount } from "@/lib/queue";
 import { currentActor } from "@/lib/onboarding";
 import { CIcon } from "./CIcon";
 import { SearchKey, Toast } from "./client";
@@ -42,8 +43,9 @@ export async function ConsoleShell({ title, sub, right, children }: { title?: Re
   const path = url.split("?")[0];
   const query = new URLSearchParams(url.split("?")[1] ?? "");
   const section = sectionOf(path);
-  const [count, actor, nav] = await Promise.all([badges(), currentActor(), navState()]);
-  const dots: Partial<Record<string, number>> = { cases: count.cases, partners: count.partners };
+  const owner = { kind: "admin" as const, name: "" };
+  const [count, actor, nav, notices, queue] = await Promise.all([badges(), currentActor(), navState(), noticesFor(owner), queueCount(owner)]);
+  const dots: Partial<Record<string, number>> = { queue, partners: count.partners };
   const open = (drawer: Record<string, string>) => withDrawer(url, drawer);
   const me = (actor || "Owner").trim();
   const meInitials = me
@@ -57,7 +59,7 @@ export async function ConsoleShell({ title, sub, right, children }: { title?: Re
   const phoneItem = "relative flex flex-1 flex-col items-center gap-[3px] py-1 text-[10.5px] font-bold";
 
   return (
-    <NoticeProvider initial={count.notices}>
+    <NoticeProvider initial={notices}>
       <div id="console-root" data-nav={nav} className="console min-h-screen bg-[#f6f6fb] text-[14px] text-ink">
         <SearchKey />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[90] focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-white">
@@ -133,6 +135,7 @@ export async function ConsoleShell({ title, sub, right, children }: { title?: Re
         <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-line bg-white px-1.5 pb-[calc(8px+env(safe-area-inset-bottom))] pt-1.5 md:hidden" aria-label="Main">
           {[
             { id: "home", label: "Home", icon: "home", href: "/admin" },
+            { id: "queue", label: "Queue", icon: "list", href: "/admin/queue" },
             { id: "cases", label: "Cases", icon: "case", href: "/admin/cases" },
           ].map((item) => (
             <Link key={item.id} href={item.href} aria-current={section.id === item.id ? "page" : undefined} className={`${phoneItem} ${section.id === item.id ? "text-brand" : "text-ink-muted"}`}>

@@ -32,7 +32,7 @@ export const ABANDONED_AFTER_MIN = 20;
 export const RECENT_DAYS = 14;
 
 const age = (iso: string | null | undefined, now: number) => (iso ? now - Date.parse(iso) : Number.NaN);
-const abandoned = (iso: string | null | undefined, now: number) => age(iso, now) >= ABANDONED_AFTER_MIN * MINUTE && age(iso, now) <= RECENT_DAYS * DAY;
+export const abandoned = (iso: string | null | undefined, now: number) => age(iso, now) >= ABANDONED_AFTER_MIN * MINUTE && age(iso, now) <= RECENT_DAYS * DAY;
 
 // ---------------------------------------------------------------- cases
 
@@ -70,7 +70,7 @@ export function caseNotices(record: NoticeCase, opts: { audience: "owner" | "coo
     out.push({ key: `unassigned:${record._id}`, icon: "user-plus", tone: "brand", title: `New case: ${name}`, sub: `${who(record)} · no coordinator yet`, href: link(record._id), at: record.createdAt, rank: 0 });
   }
   if (audience === "owner" && record.status === "draft" && abandoned(record.createdAt, now)) {
-    out.push({ key: `draft:${record._id}`, icon: "clock", tone: "amber", title: `${name} did not finish signing in`, sub: `${who(record)} · call to help`, href: link(record._id), at: record.createdAt, rank: 0 });
+    out.push({ key: `draft:${record._id}`, icon: "clock", tone: "amber", title: `${name} stopped before finishing`, sub: `${who(record)} · call to help`, href: link(record._id), at: record.createdAt, rank: 0 });
   }
   if (audience === "coordinator" && record.care?.coordinatorAssignedAt && age(record.care.coordinatorAssignedAt, now) <= 3 * DAY) {
     out.push({ key: `assigned:${record._id}:${record.care.coordinatorAssignedAt}`, icon: "user-plus", tone: "brand", title: `New patient: ${name}`, sub: `${who(record)} · assigned to you`, href: link(record._id), at: record.care.coordinatorAssignedAt, rank: 0 });

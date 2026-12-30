@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { deskActor } from "@/lib/desk";
-import { noticesFor } from "@/lib/desk-notices";
+import { noticesFor } from "@/lib/queue";
 
 export const dynamic = "force-dynamic";
 

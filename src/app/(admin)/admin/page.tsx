@@ -3,12 +3,15 @@ import { redirect } from "next/navigation";
 import { ConsoleShell, consoleUrl } from "@/components/console/ConsoleShell";
 import { CIcon } from "@/components/console/CIcon";
 import { ChannelIcon } from "@/components/console/drawers";
-import { Bars, Box, Chip, Empty, Kpi, MoreLink, NoticeRow, Pill, Row, Seg, StatePill, TONE, CARE_KIND } from "@/components/console/ui";
+import { Bars, Box, Chip, Empty, Kpi, MoreLink, Row, Seg, StatePill, TONE, CARE_KIND } from "@/components/console/ui";
 import { NotConfigured } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { isDatabaseConfigured } from "@/lib/db";
-import { BOARD, INBOX_CHANNELS, careEvents, caseRows, conversations, homeNumbers, notifications, waitingBy, addDays } from "@/lib/console";
+import { BOARD, INBOX_CHANNELS, careEvents, caseRows, conversations, consoleCoordinators, homeNumbers, waitingBy, addDays } from "@/lib/console";
 import { withDrawer } from "@/lib/console-url";
+import { QueueLine } from "@/components/queue/Queue";
+import { queueFor, queueNow } from "@/lib/queue";
+import { inQueueView } from "@/lib/queue-rules";
 import { currentActor } from "@/lib/onboarding";
 import { indiaToday } from "@/lib/patient-app";
 
@@ -25,7 +28,10 @@ const greeting = () => {
 export default async function ConsoleHome({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   if (!(await isAuthenticated())) redirect("/admin/login");
   const { range = "today" } = await searchParams;
-  const [url, numbers, notices, rows, waiting, convs, actor] = await Promise.all([consoleUrl(), homeNumbers(), notifications(), caseRows(), waitingBy(), conversations(), currentActor()]);
+  const owner = { kind: "admin" as const, name: "" };
+  const [url, numbers, queue, team, rows, waiting, convs, actor] = await Promise.all([consoleUrl(), homeNumbers(), queueFor(owner), consoleCoordinators(), caseRows(), waitingBy(), conversations(), currentActor()]);
+  const todo = queue.filter((row) => inQueueView(row, "now"));
+  const now = queueNow();
   const today = indiaToday();
   const days = range === "week" ? 7 : range === "month" ? 30 : 1;
   const events = (await Promise.all(Array.from({ length: Math.min(days, 7) }, (_, index) => careEvents(addDays(today, index))))).flat();
@@ -76,16 +82,13 @@ export default async function ConsoleHome({ searchParams }: { searchParams: Prom
       </div>
 
       <div className="mb-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-        <Box title="Needs you now" right={<Pill tone={notices.length ? "red" : "green"}>{notices.length}</Pill>}>
-          {notices.length === 0 ? <Empty>Nothing waiting on anyone.</Empty> : null}
-          {notices.slice(0, 9).map((notice) => (
-            <NoticeRow key={notice.key} notice={notice} url={url} />
-          ))}
-          {notices.length > 9 ? (
-            <Link href={withDrawer(url, { d: "notifs" })} scroll={false} className="mt-2 inline-block text-xs font-bold text-brand">
-              {notices.length - 9} more
-            </Link>
-          ) : null}
+        <Box title="Do now" right={<MoreLink href="/admin/queue">{todo.length ? `All ${todo.length}` : "Queue"}</MoreLink>}>
+          {todo.length === 0 ? <Empty>Nothing waiting on us.</Empty> : null}
+          <ul>
+            {todo.slice(0, 8).map((row) => (
+              <QueueLine key={row.key} row={row} actor={owner} team={team} back="/admin" now={now} />
+            ))}
+          </ul>
         </Box>
         <Box title={range === "today" ? "On the ground today" : `On the ground, next ${Math.min(days, 7)} days`} right={<MoreLink href="/admin/care">Care desk</MoreLink>}>
           {events.length === 0 ? <Empty>Nothing booked{range === "today" ? " today" : ""}.</Empty> : null}
