@@ -96,7 +96,7 @@ export default async function ImportPage({
               className={`${field} mt-4`}
             />
 
-            <button type="submit" className="btn btn-primary mt-4 !py-2.5 text-sm">
+            <button type="submit" className="btn btn-primary mt-4 text-sm">
               Import {sheet.title.toLowerCase()}
             </button>
           </form>

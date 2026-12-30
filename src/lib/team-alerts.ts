@@ -12,15 +12,22 @@ export const REPLY_TARGET_HOURS = 24;
 /**
  * Tells the team a case needs a person now — the automatic plan failed, files
  * were not stored. By email to the ops address (Settings, or OPS_EMAIL), and on
- * Telegram to every active coordinator who linked the partner bot. Nothing
- * clinical goes in the message: the reference, the reason, and where to open it.
+ * Telegram to the case's own coordinator, or to every active coordinator while
+ * the case has none. A coordinator's link opens their desk: the console's
+ * address needs the owner's login, which they do not have. Nothing clinical
+ * goes in the message: the reference, the reason, and where to open it.
  */
 export async function alertTeam(reference: string, reason: string): Promise<void> {
   const base = siteBase();
   const link = `${base}/admin/cases?d=case&ref=${encodeURIComponent(reference)}`;
   const lines = [`Case ${reference} needs a coordinator.`, reason, `Please reply to the patient within ${REPLY_TARGET_HOURS} hours.`, "", `Open the case: ${link}`];
-  const text = `⚠️ <b>Case ${reference} needs a coordinator</b>\n${reason}\nReply to the patient within ${REPLY_TARGET_HOURS} hours.\n<a href="${link}">Open the case</a>`;
-  await alertTeamPlain(`Action needed: case ${reference}`, lines, text);
+  const record = await readOr<{ care?: { coordinatorId?: string | null } } | null>(null, (db) =>
+    db.collection<{ _id: string; care?: { coordinatorId?: string | null } }>("cases").findOne({ _id: reference }, { projection: { "care.coordinatorId": 1 } }),
+  );
+  const coordinatorId = record?.care?.coordinatorId ?? null;
+  const open = coordinatorId ? `<a href="${base}/coordinator/${encodeURIComponent(reference)}">Open the case</a>` : "Nobody has this case yet: ask the owner to assign it to you.";
+  const text = `⚠️ <b>Case ${reference} needs a coordinator</b>\n${escapeHtml(reason)}\nReply to the patient within ${REPLY_TARGET_HOURS} hours.\n${open}`;
+  await alertTeamPlain(`Action needed: case ${reference}`, lines, text, coordinatorId);
 }
 
 /**
@@ -28,7 +35,7 @@ export async function alertTeam(reference: string, reason: string): Promise<void
  * was used). By email and on the coordinators' Telegram both, since the
  * problem may be the email itself. No patient details: what happened only.
  */
-export async function alertTeamPlain(subject: string, lines: string[], telegramText?: string): Promise<void> {
+export async function alertTeamPlain(subject: string, lines: string[], telegramText?: string, onlyCoordinatorId?: string | null): Promise<void> {
   const settings = await getSettings();
   await notifyOps(settings.opsEmail || process.env.OPS_EMAIL?.trim() || null, subject, lines);
   const text = telegramText ?? `⚠️ <b>${escapeHtml(subject)}</b>\n${escapeHtml(lines.filter(Boolean).join("\n"))}`;
@@ -36,7 +43,7 @@ export async function alertTeamPlain(subject: string, lines: string[], telegramT
   const coordinators = await readOr<Pick<PartnerUser, "_id" | "telegramChatId">[]>([], (db) =>
     db
       .collection<PartnerUser>("partner_users")
-      .find({ role: "coordinator", status: "active", telegramChatId: { $exists: true, $ne: null } }, { projection: { telegramChatId: 1 } })
+      .find({ role: "coordinator", status: "active", telegramChatId: { $exists: true, $ne: null }, ...(onlyCoordinatorId ? { _id: onlyCoordinatorId } : {}) }, { projection: { telegramChatId: 1 } })
       .toArray(),
   );
   for (const coordinator of coordinators) {

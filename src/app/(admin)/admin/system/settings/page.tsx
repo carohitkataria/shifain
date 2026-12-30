@@ -201,7 +201,7 @@ export default async function SettingsPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+              <button type="submit" className="btn btn-primary text-sm">
                 Save settings
               </button>
               {settings.updatedAt ? (

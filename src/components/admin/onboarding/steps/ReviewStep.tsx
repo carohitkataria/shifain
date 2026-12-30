@@ -170,7 +170,7 @@ export function ReviewStep({
               <span className={adminLabel}>You are</span>
               <input name="actor" defaultValue={actor} required placeholder="Your name" autoComplete="name" className={adminField} />
             </label>
-            <button type="submit" className="btn btn-secondary min-h-11 !py-2.5 text-sm">
+            <button type="submit" className="btn btn-secondary text-sm">
               {actor ? "Change" : "Save"}
             </button>
           </form>
@@ -188,7 +188,7 @@ export function ReviewStep({
                     type="submit"
                     formAction={item.action}
                     disabled={Boolean(item.disabled) || !actor}
-                    className={`btn min-h-11 !py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`btn text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
                       item.tone === "primary" ? "btn-primary" : item.tone === "danger" ? "btn-secondary !text-red-700" : "btn-secondary"
                     }`}
                   >

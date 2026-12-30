@@ -446,7 +446,8 @@ export const COLLECTIONS = [
     // A case is the patient's file. Report contents are never stored here —
     // only what the reports were, and the plan derived from them.
     validator: doc(["status", "createdAt", "patient"], {
-      status: { enum: ["new", "planning", "planned", "plan-failed", "confirmed", "closed"] },
+      // "draft": sent with a known phone or email by someone not signed in; it waits for them to verify.
+      status: { enum: ["draft", "new", "planning", "planned", "plan-failed", "confirmed", "closed"] },
       createdAt: { bsonType: ["string", "date"] },
       locale: { bsonType: "string" },
       patient: {

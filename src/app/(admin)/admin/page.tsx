@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ConsoleShell, consoleUrl } from "@/components/console/ConsoleShell";
 import { CIcon } from "@/components/console/CIcon";
 import { ChannelIcon } from "@/components/console/drawers";
-import { Bars, Box, Chip, Empty, Kpi, MoreLink, Pill, Row, Seg, StatePill, TONE, CARE_KIND } from "@/components/console/ui";
+import { Bars, Box, Chip, Empty, Kpi, MoreLink, NoticeRow, Pill, Row, Seg, StatePill, TONE, CARE_KIND } from "@/components/console/ui";
 import { NotConfigured } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { isDatabaseConfigured } from "@/lib/db";
@@ -59,41 +59,31 @@ export default async function ConsoleHome({ searchParams }: { searchParams: Prom
               { label: "Month", href: "/admin?range=month", on: range === "month" },
             ]}
           />
-          <span className="inline-flex items-center gap-2 rounded-[11px] bg-leaf-tint px-3 py-2.5 text-xs font-bold text-leaf">
+          <span className="inline-flex items-center gap-2 rounded-[9px] bg-leaf-tint px-2.5 py-1.5 text-xs font-bold text-leaf">
             <span className="h-2 w-2 animate-pulse rounded-full bg-leaf" />
-            {numbers.here.length} patient{numbers.here.length === 1 ? "" : "s"} here now
+            {numbers.here.length} patient{numbers.here.length === 1 ? "" : "s"} in India now
           </span>
         </>
       }
     >
       {!isDatabaseConfigured() && <NotConfigured />}
-      <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-        <Kpi icon="user-plus" tone="brand" value={numbers.thisWeek} label="New enquiries this week" trend={numbers.trend == null ? null : { dir: numbers.trend > 0 ? "up" : numbers.trend < 0 ? "down" : "flat", text: `${numbers.trend > 0 ? "↑" : numbers.trend < 0 ? "↓" : ""} ${Math.abs(numbers.trend)}%` }} href="/admin/cases" />
+      <div className="mb-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+        <Kpi icon="user-plus" tone="brand" value={numbers.thisWeek} label="New this week" trend={numbers.trend == null ? null : { dir: numbers.trend > 0 ? "up" : numbers.trend < 0 ? "down" : "flat", text: `${numbers.trend > 0 ? "↑" : numbers.trend < 0 ? "↓" : ""} ${Math.abs(numbers.trend)}%` }} href="/admin/cases" />
         <Kpi icon="case" tone="teal" value={numbers.active} label="Active cases" href="/admin/cases" />
-        <Kpi icon="plane" tone="sky" value={numbers.here.length} label="Patients here now" href="/admin/care" />
-        <Kpi icon="calendar" tone="amber" value={numbers.arriving} label="Arrivals in the next 7 days" href="/admin/care?day=1" />
+        <Kpi icon="plane" tone="sky" value={numbers.here.length} label="In India now" href="/admin/care" />
+        <Kpi icon="calendar" tone="amber" value={numbers.arriving} label="Arriving in 7 days" href="/admin/care?day=1" />
         <Kpi icon="coins" tone="green" value={numbers.pipeline ? money(numbers.pipeline) : "—"} label={numbers.due ? `Quoted · ${money(numbers.due)} still due` : "Quoted in open cases"} href="/admin/reports" />
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mb-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
         <Box title="Needs you now" right={<Pill tone={notices.length ? "red" : "green"}>{notices.length}</Pill>}>
           {notices.length === 0 ? <Empty>Nothing waiting on anyone.</Empty> : null}
-          {notices.slice(0, 7).map((notice, index) => (
-            <Row
-              key={`${notice.title}-${index}`}
-              lead={<Chip icon={notice.icon} tone={notice.tone} small />}
-              title={notice.title}
-              sub={notice.sub}
-              right={
-                <Link href={notice.href.startsWith("?") ? withDrawer(url, Object.fromEntries(new URLSearchParams(notice.href.slice(1)))) : notice.href} scroll={false} className="inline-flex h-8 items-center rounded-[9px] bg-brand-tint px-3 text-xs font-bold text-brand hover:bg-brand/15">
-                  Open
-                </Link>
-              }
-            />
+          {notices.slice(0, 9).map((notice) => (
+            <NoticeRow key={notice.key} notice={notice} url={url} />
           ))}
-          {notices.length > 7 ? (
+          {notices.length > 9 ? (
             <Link href={withDrawer(url, { d: "notifs" })} scroll={false} className="mt-2 inline-block text-xs font-bold text-brand">
-              {notices.length - 7} more
+              {notices.length - 9} more
             </Link>
           ) : null}
         </Box>
@@ -117,7 +107,7 @@ export default async function ConsoleHome({ searchParams }: { searchParams: Prom
         </Box>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         <Box title="Pipeline" right={<MoreLink href="/admin/cases">Board</MoreLink>}>
           <Bars rows={pipeline} />
         </Box>

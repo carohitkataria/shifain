@@ -39,6 +39,8 @@ export type Provider = {
 /** Who looks after the case, set by the desk. The hospital and doctor default to the ones the patient asked for. */
 export type CareTeam = {
   coordinatorId: string | null;
+  /** When the case was given to this coordinator; their "new patient" notice counts from it. */
+  coordinatorAssignedAt?: string | null;
   hospitalId: string | null;
   doctorId: string | null;
   driverId: string | null;

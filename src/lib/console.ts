@@ -13,10 +13,13 @@ import { indiaNow, indiaToday } from "./patient-app";
 import { listWebChats, type WebChatSummary } from "./web-intake";
 import type { Appointment } from "./patient-portal";
 import { settleStuckPlan } from "./cases";
+import type { ConversationIntake } from "./conversation-intake";
+import type { Lead } from "./partners";
+import { byUrgency, caseNotices, chatNotice, isUnassigned, RECENT_DAYS, type Notice } from "./notice-rules";
 
 /**
  * What the owner console reads besides the pages it already had: the badges on
- * the rail and ribbon, what needs someone now, every conversation across the
+ * the menu and header, what needs someone now, every conversation across the
  * channels, the cases as a board, and what is happening on the ground today.
  * Every read falls back to nothing when the database is away, so the console
  * still opens.
@@ -176,8 +179,7 @@ export const conversations = cache(async (): Promise<Conversation[]> => {
       caseRef: chat.caseReference,
       last: lastMessage?.content ?? "",
       at: chat.updatedAt,
-      // A visitor waiting is one who asked for a person and has not been taken over.
-      waiting: chat.humanRequestedAt && !chat.handoff ? 1 : 0,
+      waiting: chat.waiting,
       telegramChatId: null,
       botRole: null,
     });
@@ -248,6 +250,7 @@ const initials = (name: string) =>
 
 /** What comes next on a case, in a few words. */
 function nextOf(record: ConsoleCase, today: string): string {
+  if (record.status === "draft") return "Not signed in yet — call to help";
   if (record.status === "plan-failed") return "Plan failed — read the reports";
   if (record.status === "new") return record.reports.length ? `${record.reports.length} report${record.reports.length === 1 ? "" : "s"} in, waiting` : "Waiting to be read";
   if (record.status === "planning") return "Plan being drafted";
@@ -401,53 +404,86 @@ const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 
 // ---------------------------------------------------------------- needs you now
 
-export type Notice = { icon: string; tone: "red" | "brand" | "amber" | "sky" | "teal" | "rose"; title: string; sub: string; href: string };
+export type { Notice } from "./notice-rules";
 
-const caseLink = (reference: string, tab?: string) => `?d=case&ref=${encodeURIComponent(reference)}${tab ? `&tab=${tab}` : ""}`;
+/** Where in the owner console each part of a case is worked: a drawer tab, or its card on the care desk. */
+const DRAWER_TAB: Record<string, string> = { plan: "plan", rides: "schedule", messages: "messages" };
+const caseLink = (reference: string, part?: string) =>
+  part && !DRAWER_TAB[part] ? `/admin/cases/${encodeURIComponent(reference)}#${part}` : `?d=case&ref=${encodeURIComponent(reference)}${part ? `&tab=${DRAWER_TAB[part]}` : ""}`;
 
+/** Telegram enquiries that stopped half way: a number, no case. */
+const telegramUnfinishedRead = cache(() =>
+  readOr<Pick<ConversationIntake, "_id" | "telegramChatId" | "fields" | "caseReference" | "updatedAt">[]>([], (db) =>
+    db
+      .collection<ConversationIntake>("conversation_intakes")
+      .find({ complete: false, caseReference: null, "fields.phone": { $nin: [null, ""] }, updatedAt: { $gte: new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString() } } as never, { projection: { telegramChatId: 1, fields: 1, caseReference: 1, updatedAt: 1 } })
+      .sort({ updatedAt: -1 })
+      .limit(50)
+      .toArray() as never,
+  ),
+);
+
+const newLeadsRead = cache(() => readOr<Lead[]>([], (db) => db.collection<Lead>("leads").find({ status: "new" }).sort({ createdAt: 1 }).limit(200).toArray()));
+
+/** Everything that needs someone, the most urgent first. */
 export const notifications = cache(async (): Promise<Notice[]> => {
-  const [cases, apps, chats] = await Promise.all([
+  const [cases, apps, chats, telegram, leads, convs] = await Promise.all([
     activeCasesRead(),
     readOr<PartnerApplication[]>([], (db) => db.collection<PartnerApplication>("partner_applications").find({ status: { $in: ["new", "reviewing"] } }).toArray()),
     webChatsRead(),
+    telegramUnfinishedRead(),
+    newLeadsRead(),
+    conversations(),
   ]);
-  const today = indiaToday();
+  const now = Date.now();
+  const recent = new Date(now - RECENT_DAYS * 86_400_000).toISOString();
   const out: Notice[] = [];
+  let olderUnassigned = 0;
   for (const record of cases) {
-    if (record.status === "plan-failed") out.push({ icon: "alert", tone: "red", title: `Plan failed for ${record.patient.name}`, sub: record.planError ?? "The planner could not read the reports", href: caseLink(record._id) });
-    for (const request of record.requests ?? []) {
-      if (request.status === "open") out.push({ icon: "repeat", tone: "brand", title: "Doctor change requested", sub: `${record.patient.name} — ${request.reasons.join(", ") || "no reason given"}`, href: caseLink(record._id) });
-    }
-    for (const call of record.appointments ?? []) {
-      if (call.status === "requested") out.push({ icon: "phone", tone: "amber", title: "Call request waiting", sub: `${record.patient.name} — ${call.date}, ${call.window}`, href: caseLink(record._id) });
-    }
-    for (const ride of record.rides ?? []) {
-      if (ride.status === "requested") out.push({ icon: "car", tone: "amber", title: "Car requested", sub: `${record.patient.name} — to ${ride.address || ride.to}${ride.when === "now" ? ", now" : `, ${ride.when.replace("T", " ")}`}`, href: caseLink(record._id, "schedule") });
-    }
-    for (const task of record.tasks ?? []) {
-      if (task.status === "open" && task.owner === "desk" && (!task.due || task.due <= today)) out.push({ icon: "check", tone: "sky", title: task.title, sub: `${record.patient.name}${task.due ? ` · due ${task.due}` : ""}`, href: caseLink(record._id) });
+    for (const notice of caseNotices(record, { audience: "owner", today: indiaToday(), now, link: caseLink })) {
+      // A long-standing backlog is one line, so it cannot bury today's cases.
+      if (notice.key.startsWith("unassigned:") && record.createdAt < recent) olderUnassigned += 1;
+      else out.push(notice);
     }
   }
-  const fresh = cases.filter((record) => record.status === "new" && !record.care?.coordinatorId).length;
-  if (fresh) out.push({ icon: "user-plus", tone: "brand", title: `${fresh} new case${fresh === 1 ? "" : "s"} without a coordinator`, sub: "Assign someone who speaks their language", href: "/admin/cases?f=unassigned" });
-  if (apps.length) out.push({ icon: "users", tone: "sky", title: `${apps.length} partner application${apps.length === 1 ? "" : "s"}`, sub: "Waiting for a decision", href: "/admin/partners/applications" });
-  const humans = chats.filter((chat) => chat.humanRequestedAt && !chat.handoff).length;
-  if (humans) out.push({ icon: "msg", tone: "rose", title: `${humans} website visitor${humans === 1 ? "" : "s"} asked for a person`, sub: "Take over the chat", href: "?d=inbox&ch=web" });
-  return out;
+  if (olderUnassigned) out.push({ key: `unassigned-older:${olderUnassigned}`, icon: "user-plus", tone: "brand", title: `${olderUnassigned} older case${olderUnassigned === 1 ? "" : "s"} without a coordinator`, sub: "Assign someone, or close them", href: "/admin/cases?f=unassigned", at: null, rank: 2 });
+  for (const chat of chats) {
+    const notice = chatNotice(chat, now, "Website chat", `?d=inbox&ch=web&c=${encodeURIComponent(`web:${chat.id}`)}`);
+    if (notice) out.push(notice);
+  }
+  for (const intake of telegram) {
+    const notice = chatNotice(
+      { id: intake._id, name: intake.fields.name, phone: intake.fields.phone, country: intake.fields.country, treatment: intake.fields.treatment, caseReference: intake.caseReference, waiting: 0, handoff: false, updatedAt: intake.updatedAt },
+      now,
+      "Telegram",
+      `?d=inbox&ch=telegram&c=${encodeURIComponent(`telegram:${intake.telegramChatId}`)}`,
+    );
+    if (notice) out.push(notice);
+  }
+  for (const row of convs) {
+    if (row.channel === "web" || !row.waiting || row.at < recent) continue;
+    out.push({ key: `message:${row.key}:${row.at}`, icon: "msg", tone: "rose", title: `${row.name} is waiting for a reply`, sub: row.last, href: `?d=inbox&ch=${row.channel}&c=${encodeURIComponent(row.key)}`, at: row.at, rank: 0 });
+  }
+  for (const lead of leads) {
+    out.push({ key: `lead:${lead._id}`, icon: "phone", tone: "teal", title: `Call ${lead.name}`, sub: ["New lead", lead.phone, lead.need].filter(Boolean).join(" · "), href: "/admin/leads", at: lead.createdAt, rank: 1 });
+  }
+  if (apps.length) out.push({ key: `applications:${apps.length}`, icon: "users", tone: "sky", title: `${apps.length} partner application${apps.length === 1 ? "" : "s"}`, sub: "Waiting for a decision", href: "/admin/partners/applications", at: null, rank: 2 });
+  return out.sort(byUrgency);
 });
 
-/** The badges on the rail and the ribbon. */
+/** The badges on the menu and the header. */
 export async function badges() {
-  const [rows, notices, waiting, apps] = await Promise.all([
-    caseRows(),
+  const [cases, notices, waiting, apps] = await Promise.all([
+    activeCasesRead(),
     notifications(),
     waitingBy(),
     readOr<number>(0, (db) => db.collection("partner_applications").countDocuments({ status: { $in: ["new", "reviewing"] } })),
   ]);
   return {
-    cases: rows.filter((row) => row.status === "new" && !row.coordinatorId).length,
+    cases: cases.filter(isUnassigned).length,
     partners: apps,
     notifications: notices.length,
+    notices,
     waiting,
   };
 }

@@ -802,18 +802,18 @@ export function WebsiteEditor({ initial, live: liveInitial, hasDraft, draftUpdat
         <span role="status" className={`rounded-full px-3 py-1.5 text-xs font-bold ${status.kind === "error" ? "bg-red-50 text-red-600" : changes ? "bg-saffron-tint text-[#b5650d]" : "bg-leaf-tint text-leaf"}`}>
           {status.kind === "error" ? status.text : status.kind === "saving" ? (status.text ?? "Saving draft…") : changes ? `${changes} unpublished change${changes === 1 ? "" : "s"}${status.text ? ` · ${status.text}` : ""}` : status.kind === "published" ? status.text : "All changes live"}
         </span>
-        <button type="button" onClick={() => setDrawer({ kind: "sections" })} className="inline-flex h-10 items-center gap-1.5 rounded-[11px] border border-line bg-white px-3.5 text-[13px] font-bold hover:border-brand/30 hover:text-brand">
+        <button type="button" onClick={() => setDrawer({ kind: "sections" })} aria-label="Sections" title="Sections" className="inline-flex h-[34px] pointer-coarse:h-11 items-center gap-1.5 rounded-[9px] border border-line bg-white px-3.5 text-[13px] font-bold hover:border-brand/30 hover:text-brand">
           <CIcon name="list" size={16} />
           <span className="hidden sm:inline">Sections</span>
         </button>
-        <button type="button" onClick={discard} disabled={!changes || pending} aria-label="Discard unpublished changes" title="Discard unpublished changes" className="grid h-10 w-10 place-items-center rounded-[11px] border border-line bg-white text-ink-muted hover:text-brand disabled:opacity-40">
+        <button type="button" onClick={discard} disabled={!changes || pending} aria-label="Discard unpublished changes" title="Discard unpublished changes" className="grid h-[34px] w-[34px] pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-[9px] border border-line bg-white text-ink-muted hover:text-brand disabled:opacity-40">
           <CIcon name="undo" size={16} />
         </button>
-        <a href="/" target="_blank" rel="noopener noreferrer" className="hidden h-10 items-center gap-1.5 rounded-[11px] border border-line bg-white px-3.5 text-[13px] font-bold hover:text-brand lg:inline-flex">
+        <a href="/" target="_blank" rel="noopener noreferrer" className="hidden h-[34px] pointer-coarse:h-11 items-center gap-1.5 rounded-[9px] border border-line bg-white px-3.5 text-[13px] font-bold hover:text-brand lg:inline-flex">
           <CIcon name="external" size={16} />
           Live
         </a>
-        <button type="button" onClick={publish} disabled={!changes || pending} className="inline-flex h-10 items-center gap-1.5 rounded-[11px] bg-brand px-4 text-[13px] font-bold text-white hover:bg-brand-deep disabled:opacity-50">
+        <button type="button" onClick={publish} disabled={!changes || pending} className="inline-flex h-[34px] pointer-coarse:h-11 items-center gap-1.5 rounded-[9px] bg-brand px-4 text-[13px] font-bold text-white hover:bg-brand-deep disabled:opacity-50">
           <CIcon name="upload" size={16} />
           Publish
         </button>
@@ -918,7 +918,7 @@ export function WebsiteEditor({ initial, live: liveInitial, hasDraft, draftUpdat
               <button type="button" onClick={() => setDrawer(null)} className="inline-flex h-10 items-center rounded-[11px] border border-line px-4 text-[13px] font-bold">
                 Done
               </button>
-              <button type="button" onClick={publish} disabled={!changes || pending} className="inline-flex h-10 items-center gap-1.5 rounded-[11px] bg-brand px-4 text-[13px] font-bold text-white disabled:opacity-50">
+              <button type="button" onClick={publish} disabled={!changes || pending} className="inline-flex h-[34px] pointer-coarse:h-11 items-center gap-1.5 rounded-[9px] bg-brand px-4 text-[13px] font-bold text-white disabled:opacity-50">
                 <CIcon name="upload" size={16} />
                 Publish
               </button>

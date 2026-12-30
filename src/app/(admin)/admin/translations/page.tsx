@@ -100,7 +100,7 @@ export default async function TranslationsPage({
               <option value="ai">Not checked yet</option>
               <option value="edited">Edited</option>
             </select>
-            <button type="submit" className="btn btn-primary !py-2 text-sm">
+            <button type="submit" className="btn btn-primary text-sm">
               Show
             </button>
           </form>
@@ -133,7 +133,7 @@ export default async function TranslationsPage({
                       aria-label={`${LOCALE_META[locale].english} for: ${row.source}`}
                     />
                     <div className="mt-2 flex items-center gap-4">
-                      <button type="submit" className="btn btn-primary !py-1.5 text-sm">
+                      <button type="submit" className="btn btn-primary text-sm">
                         Save
                       </button>
                       <button type="submit" formAction={resetTranslationAction} className="text-sm font-semibold text-ink-soft hover:underline">

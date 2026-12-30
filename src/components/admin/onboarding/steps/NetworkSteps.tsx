@@ -71,7 +71,7 @@ export function DoctorsStep({
                 ))}
               </select>
             </label>
-            <button type="submit" className="btn btn-primary min-h-11 !py-2.5 text-sm">
+            <button type="submit" className="btn btn-primary text-sm">
               Add and open
             </button>
           </form>
@@ -92,7 +92,7 @@ export function DoctorsStep({
                 ))}
               </select>
             </label>
-            <button type="submit" disabled={!others.length} className="btn btn-secondary min-h-11 !py-2.5 text-sm disabled:opacity-50">
+            <button type="submit" disabled={!others.length} className="btn btn-secondary text-sm disabled:opacity-50">
               Add here
             </button>
           </form>
@@ -121,7 +121,7 @@ export function DoctorsStep({
                 ))}
               </select>
             </label>
-            <button type="submit" className="btn btn-secondary min-h-11 !py-2.5 text-sm">
+            <button type="submit" className="btn btn-secondary text-sm">
               Filter
             </button>
           </form>
@@ -158,7 +158,7 @@ export function DoctorsStep({
                 </optgroup>
                 <option value="remove">Remove from this hospital</option>
               </select>
-              <button type="submit" className="btn btn-secondary min-h-10 !py-2 text-sm">
+              <button type="submit" className="btn btn-secondary text-sm">
                 Apply
               </button>
             </form>
@@ -247,7 +247,7 @@ export function DoctorsStep({
         ) : (
           <span />
         )}
-        <Link href={next} className="btn btn-primary min-h-11 !py-2.5 text-sm">
+        <Link href={next} className="btn btn-primary text-sm">
           Continue
         </Link>
       </div>

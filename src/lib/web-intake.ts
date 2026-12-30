@@ -15,6 +15,7 @@ import {
   nextProfileQuestion,
 } from "./conversation-intake";
 import type { Locale } from "./i18n";
+import { chatWaiting } from "./notice-rules";
 
 export { isIntakeReady, nextProfileQuestion };
 
@@ -397,6 +398,8 @@ export type WebChatSummary = {
   state: IntakeState;
   handoff: boolean;
   humanRequestedAt: string | null;
+  /** Messages waiting on a person (notice-rules.ts). */
+  waiting: number;
   lastMessage: WebMessage | null;
   messageCount: number;
   updatedAt: string;
@@ -421,6 +424,7 @@ export async function listWebChats(limit = 60): Promise<WebChatSummary[]> {
     state: row.state,
     handoff: Boolean(row.handoff),
     humanRequestedAt: row.humanRequestedAt ?? null,
+    waiting: chatWaiting(row),
     lastMessage: row.messages[row.messages.length - 1] ?? null,
     messageCount: row.messages.length,
     updatedAt: row.updatedAt,

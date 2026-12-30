@@ -3,14 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { CareDesk } from "@/components/desk/CareDesk";
 import { isAuthenticated } from "@/lib/auth";
-import { deskCase } from "@/lib/desk";
+import { deskCase, notOwnerHref } from "@/lib/desk";
 
 export const dynamic = "force-dynamic";
 
 /** One case at the owner console: the same desk a coordinator works, plus assigning the coordinator. */
 export default async function AdminCaseDesk({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ done?: string }> }) {
-  if (!(await isAuthenticated())) redirect("/admin/login");
   const { ref } = await params;
+  if (!(await isAuthenticated())) redirect(await notOwnerHref(ref));
   const { done } = await searchParams;
   const found = await deskCase(ref);
   if (!found) notFound();

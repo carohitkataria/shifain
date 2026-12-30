@@ -21,3 +21,11 @@ export function withDrawer(url: string, drawer: Record<string, string | null | u
   const rest = params.toString();
   return rest ? `${path}?${rest}` : path;
 }
+
+/** A link inside the console: "?d=case&ref=…" opens a drawer over the page being shown; anything else is a page. */
+export function consoleHref(current: string, href: string): string {
+  return href.startsWith("?") ? withDrawer(current, Object.fromEntries(new URLSearchParams(href.slice(1)))) : href;
+}
+
+/** Remembers, in this browser, whether the menu is open ("full") or icons only ("mini"). */
+export const NAV_COOKIE = "shifain_nav";

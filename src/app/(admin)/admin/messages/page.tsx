@@ -21,7 +21,7 @@ export default async function MessagesPage({
   const { chat, tab } = await searchParams;
 
   const webChats = await readOr<WebChatSummary[]>([], () => listWebChats(60));
-  const waiting = webChats.filter((item) => item.humanRequestedAt && !item.handoff).length;
+  const waiting = webChats.filter((item) => item.waiting).length;
   const web = tab === "web";
 
   const tabs = (

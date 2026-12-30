@@ -101,13 +101,13 @@ export function WebChatInbox({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-ink">{who(chat)}</span>
-                        {chat.humanRequestedAt && !chat.handoff ? (
+                        {chat.waiting && !chat.handoff ? (
                           <span className="shrink-0 rounded-full bg-red-50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-red-700">
                             Wants a person
                           </span>
                         ) : null}
                         {chat.handoff ? (
-                          <span className="shrink-0 rounded-full bg-saffron/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-saffron">You</span>
+                          <span className="shrink-0 rounded-full bg-saffron/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-saffron">You{chat.waiting ? ` · ${chat.waiting} new` : ""}</span>
                         ) : null}
                       </span>
                       <span className="mt-0.5 block truncate text-xs text-ink-soft">
@@ -221,7 +221,7 @@ export function WebChatInbox({
                   placeholder={selected.handoff ? "Reply to the patient…" : "Reply — the AI will pause for this patient…"}
                   className="min-w-0 flex-1 resize-none rounded-xl border border-line bg-surface-muted px-4 py-2.5 text-sm focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-tint"
                 />
-                <button type="submit" disabled={busy || !reply.trim()} className="btn btn-primary !px-4 !py-2.5 text-sm disabled:opacity-40">
+                <button type="submit" disabled={busy || !reply.trim()} className="btn btn-primary text-sm disabled:opacity-40">
                   Send
                 </button>
               </div>

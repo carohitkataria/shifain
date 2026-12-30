@@ -78,7 +78,7 @@ import { deskCallAction, deskChangeAction, deskFamilyAction, deskNewRideAction, 
 import { CIcon } from "./CIcon";
 import { CountryChannel, DrawerKeys, QuickReply, ScrollToEnd } from "./client";
 import { SECTIONS } from "./sections";
-import { Av, Chip, Empty, Note, Pill, Row, TONE, area, btn, field, initialsOf, label, type Tone } from "./ui";
+import { Av, Chip, Empty, Note, NoticeRow, Pill, Row, TONE, area, btn, field, initialsOf, label, type Tone } from "./ui";
 
 type Counts = { waiting: Record<InboxChannel | "all", number>; notifications: number };
 
@@ -306,28 +306,13 @@ async function InboxDrawer({ url, close, channel, open, counts }: { url: string;
 
 // ---------------------------------------------------------------- notifications
 
-const resolve = (url: string, href: string) => {
-  if (!href.startsWith("?")) return href;
-  return withDrawer(url, Object.fromEntries(new URLSearchParams(href.slice(1))));
-};
-
 async function NoticesDrawer({ url, close }: { url: string; close: string }) {
   const notices = await notifications();
   return (
-    <Frame close={close} size="narrow" title="Notifications" sub={`${notices.length} need someone`} lead={<Chip icon="bell" tone="rose" />}>
+    <Frame close={close} size="narrow" title="Notifications" sub={notices.length ? `${notices.length} waiting, most urgent first` : undefined} lead={<Chip icon="bell" tone="rose" />}>
       {notices.length === 0 ? <Empty>Nothing needs you right now.</Empty> : null}
-      {notices.map((notice, index) => (
-        <Row
-          key={`${notice.title}-${index}`}
-          lead={<Chip icon={notice.icon} tone={notice.tone} small />}
-          title={notice.title}
-          sub={notice.sub}
-          right={
-            <Link href={resolve(url, notice.href)} scroll={false} className={`${btn.soft} ${btn.sm}`}>
-              Open
-            </Link>
-          }
-        />
+      {notices.map((notice) => (
+        <NoticeRow key={notice.key} notice={notice} url={url} />
       ))}
     </Frame>
   );
@@ -405,10 +390,10 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
               <input type="hidden" name="back" value={here} />
               <input type="hidden" name="id" value={request.id} />
               <input name="reply" placeholder="Reply to the patient" className={`${field} min-w-48 flex-1`} />
-              <button name="status" value="accepted" className={`${btn.ok} ${btn.sm} !h-10`}>
+              <button name="status" value="accepted" className={`${btn.ok} ${btn.sm} !h-[34px]`}>
                 Accept
               </button>
-              <button name="status" value="declined" className={`${btn.danger} ${btn.sm} !h-10`}>
+              <button name="status" value="declined" className={`${btn.danger} ${btn.sm} !h-[34px]`}>
                 Decline
               </button>
             </form>
@@ -426,10 +411,10 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
               <input type="hidden" name="back" value={here} />
               <input type="hidden" name="id" value={call.id} />
               <input name="slot" placeholder="Agreed time & link, e.g. 26 Oct 10:30 Zoom" className={`${field} min-w-48 flex-1`} />
-              <button name="status" value="confirmed" className={`${btn.ok} ${btn.sm} !h-10`}>
+              <button name="status" value="confirmed" className={`${btn.ok} ${btn.sm} !h-[34px]`}>
                 Confirm
               </button>
-              <button name="status" value="declined" className={`${btn.ghost} ${btn.sm} !h-10`}>
+              <button name="status" value="declined" className={`${btn.ghost} ${btn.sm} !h-[34px]`}>
                 Decline
               </button>
             </form>
@@ -506,7 +491,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                     </option>
                   ))}
               </select>
-              <button className={`${btn.ghost} !h-10`}>Credit</button>
+              <button className={`${btn.ghost} !h-[34px]`}>Credit</button>
             </form>
           </Panel>
         ) : null}
@@ -932,7 +917,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                         {hiddenVisa}
                         <input type="hidden" name="step" value={step} />
                         <input name="note" placeholder="What needs fixing (sent to the patient)" className={`${field} min-w-48 flex-1`} />
-                        <button name="decision" value="reject" className={`${btn.danger} ${btn.sm} !h-10`}>
+                        <button name="decision" value="reject" className={`${btn.danger} ${btn.sm} !h-[34px]`}>
                           Send back
                         </button>
                       </form>
@@ -972,7 +957,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                         {hiddenVisa}
                         <input type="hidden" name="step" value="filed" />
                         <input name="applicationId" placeholder="e-Visa application number" className={`${field} min-w-48 flex-1`} />
-                        <button className={`${btn.ok} ${btn.sm} !h-10`}>Record as filed</button>
+                        <button className={`${btn.ok} ${btn.sm} !h-[34px]`}>Record as filed</button>
                       </form>
                     ) : null}
                   </div>

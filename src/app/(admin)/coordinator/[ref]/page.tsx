@@ -9,11 +9,13 @@ export default async function CoordinatorCase({ params, searchParams }: { params
   const actor = await deskActor();
   if (!actor) redirect("/admin/login");
   const { ref } = await params;
+  // The owner has the same desk inside the console.
+  if (actor.kind === "admin") redirect(`/admin/cases/${encodeURIComponent(ref)}`);
   const { done } = await searchParams;
   const found = await deskCase(ref);
   if (!found) notFound();
   return (
-    <CoordinatorShell name={actor.name} title={found.record.patient.name} back="/coordinator">
+    <CoordinatorShell title={found.record.patient.name} sub={found.record._id} back="/coordinator">
       <CareDesk record={found.record} actor={found.actor} back={`/coordinator/${found.record._id}`} done={done} />
     </CoordinatorShell>
   );

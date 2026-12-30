@@ -1,12 +1,12 @@
 import { AdminIcon } from "./AdminIcon";
 
 export const adminField =
-  "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint";
+  "w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-[13.5px] pointer-coarse:min-h-11 text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint";
 /** A table column heading in the console's label style (never `block`, which would break the row). */
-export const TH = "px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-ink-soft";
+export const TH = "px-3 py-2 text-left text-xs font-bold text-ink-soft";
 
 export const adminLabel =
-  "mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft";
+  "mb-1 block text-xs font-bold text-ink-soft";
 
 const TONE: Record<string, string> = {
   good: "bg-leaf/10 text-leaf",
@@ -19,7 +19,7 @@ const TONE: Record<string, string> = {
 /** Where a record sits in its own lifecycle, coloured so a list scans. */
 export function Stage({ value, tone = "quiet" }: { value: string; tone?: keyof typeof TONE }) {
   return (
-    <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${TONE[tone]}`}>
+    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONE[tone]}`}>
       {value}
     </span>
   );
@@ -60,12 +60,12 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="card p-6">
-      <h2 className="flex items-center font-extrabold text-ink">
+    <section className="card !rounded-xl p-4">
+      <h2 className="flex items-center text-sm font-extrabold text-ink">
         {title}
         {hint ? <Hint text={hint} /> : null}
       </h2>
-      <div className="mt-4">{children}</div>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }

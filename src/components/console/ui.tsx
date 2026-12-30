@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { consoleHref } from "@/lib/console-url";
+import { waited, type Notice } from "@/lib/notice-rules";
 import { CIcon } from "./CIcon";
 
 /**
@@ -25,12 +27,12 @@ export const TONE: Record<Tone, string> = {
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
 /** The page heading: a title, a line under it, and the page's own controls on the right. */
-export function Greet({ title, sub, right }: { title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
+export function Greet({ title, sub, right }: { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-2xl font-extrabold tracking-tight text-ink [&_b]:text-brand">{title}</h2>
-        {sub ? <div className="mt-0.5 text-[13px] text-ink-muted">{sub}</div> : null}
+        {title ? <h2 className="text-lg font-extrabold tracking-tight text-ink [&_b]:text-brand">{title}</h2> : null}
+        {sub ? <div className="text-[12.5px] text-ink-muted">{sub}</div> : null}
       </div>
       {right ? <div className="flex flex-wrap items-center gap-2.5">{right}</div> : null}
     </div>
@@ -68,17 +70,21 @@ export const initialsOf = (name: string) =>
 export function Kpi({ icon, tone, value, label, trend, href }: { icon: string; tone: Tone; value: React.ReactNode; label: string; trend?: { dir: "up" | "down" | "flat"; text: string } | null; href?: string }) {
   const body = (
     <>
-      <div className="mb-3 flex items-center justify-between">
-        <Chip icon={icon} tone={tone} />
-        {trend ? <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-bold", trend.dir === "up" ? TONE.green : trend.dir === "down" ? TONE.rose : TONE.grey)}>{trend.text}</span> : null}
+      <Chip icon={icon} tone={tone} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-xl font-extrabold leading-tight tabular-nums tracking-tight text-ink">
+          {value}
+          {trend ? <span className={cx("rounded-full px-2 py-0.5 text-[11px] tracking-normal font-bold", trend.dir === "up" ? TONE.green : trend.dir === "down" ? TONE.rose : TONE.grey)}>{trend.text}</span> : null}
+        </div>
+        <div className="truncate text-xs font-semibold text-ink-muted" title={label}>
+          {label}
+        </div>
       </div>
-      <div className="text-2xl font-extrabold tracking-tight text-ink">{value}</div>
-      <div className="mt-0.5 text-xs font-semibold text-ink-muted">{label}</div>
     </>
   );
-  const cls = "flex flex-col rounded-2xl border border-line bg-white p-4 text-left shadow-[0_1px_2px_rgba(30,32,50,.04),0_6px_20px_rgba(30,32,50,.05)] transition";
+  const cls = "flex items-center gap-2.5 rounded-xl border border-line bg-white px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(30,32,50,.04),0_6px_20px_rgba(30,32,50,.05)] transition";
   return href ? (
-    <Link href={href} className={cx(cls, "hover:-translate-y-0.5 hover:shadow-lg")}>
+    <Link href={href} className={cx(cls, "hover:border-brand/30")}>
       {body}
     </Link>
   ) : (
@@ -88,10 +94,10 @@ export function Kpi({ icon, tone, value, label, trend, href }: { icon: string; t
 
 export function Box({ title, right, children, className }: { title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cx("min-w-0 rounded-2xl border border-line bg-white p-[18px] shadow-[0_1px_2px_rgba(30,32,50,.04),0_6px_20px_rgba(30,32,50,.05)]", className)}>
+    <section className={cx("min-w-0 rounded-xl border border-line bg-white p-3.5 shadow-[0_1px_2px_rgba(30,32,50,.04),0_6px_20px_rgba(30,32,50,.05)]", className)}>
       {title || right ? (
-        <div className="mb-3 flex items-center justify-between gap-2.5">
-          {title ? <h3 className="text-[15px] font-extrabold text-ink">{title}</h3> : <span />}
+        <div className="mb-2 flex items-center justify-between gap-2.5">
+          {title ? <h3 className="text-sm font-extrabold text-ink">{title}</h3> : <span />}
           {right}
         </div>
       ) : null}
@@ -110,7 +116,7 @@ export function MoreLink({ href, children }: { href: string; children: React.Rea
 }
 
 /** One row in a panel list. */
-export function Row({ lead, title, sub, right, href }: { lead?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; href?: string }) {
+export function Row({ lead, title, sub, right, href, scroll }: { lead?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; href?: string; scroll?: boolean }) {
   const inner = (
     <>
       {lead}
@@ -121,13 +127,33 @@ export function Row({ lead, title, sub, right, href }: { lead?: React.ReactNode;
       {right}
     </>
   );
-  const cls = "group flex w-full items-center gap-3 border-b border-surface-muted py-2.5 text-left last:border-b-0";
+  const cls = "group flex w-full items-center gap-3 border-b border-surface-muted py-2 text-left last:border-b-0";
   return href ? (
-    <Link href={href} className={cls}>
+    <Link href={href} scroll={scroll} className={cls}>
       {inner}
     </Link>
   ) : (
     <div className={cls}>{inner}</div>
+  );
+}
+
+/** One thing waiting on someone: the whole row opens it, and the clock says how long it has waited. */
+export function NoticeRow({ notice, url }: { notice: Notice; url: string }) {
+  const since = waited(notice.at);
+  return (
+    <Row
+      href={consoleHref(url, notice.href)}
+      scroll={!notice.href.startsWith("?")}
+      lead={<Chip icon={notice.icon} tone={notice.tone} small />}
+      title={notice.title}
+      sub={notice.sub}
+      right={
+        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-ink-muted">
+          {since ? <span title="Waiting for">{since}</span> : null}
+          <CIcon name="chev-r" size={15} />
+        </span>
+      }
+    />
   );
 }
 
@@ -154,9 +180,9 @@ export function Bars({ rows, max }: { rows: { label: string; value: number; colo
 /** A segmented control of links. */
 export function Seg({ items, label }: { items: { label: React.ReactNode; href: string; on: boolean; icon?: string }[]; label?: string }) {
   return (
-    <div className="inline-flex rounded-[11px] border border-line bg-white p-[3px]" role="group" aria-label={label}>
+    <div className="inline-flex rounded-[9px] border border-line bg-white p-[2px]" role="group" aria-label={label}>
       {items.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={item.on ? "page" : undefined} className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition", item.on ? "bg-brand text-white" : "text-ink-muted hover:text-ink")}>
+        <Link key={item.href} href={item.href} aria-current={item.on ? "page" : undefined} className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1 pointer-coarse:py-2.5 text-[12.5px] font-semibold transition", item.on ? "bg-brand text-white" : "text-ink-muted hover:text-ink")}>
           {item.icon ? <CIcon name={item.icon} size={16} /> : null}
           {item.label}
         </Link>
@@ -168,9 +194,9 @@ export function Seg({ items, label }: { items: { label: React.ReactNode; href: s
 /** Tabs under a page heading; each one a page or a view of it. */
 export function Tabs({ items }: { items: { label: string; href: string; on: boolean; count?: number | null; muted?: number | null }[] }) {
   return (
-    <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-line" aria-label="Sections">
+    <nav className="mb-3.5 flex gap-1 overflow-x-auto border-b border-line" aria-label="Sections">
       {items.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={item.on ? "page" : undefined} className={cx("-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-[13.5px] font-bold transition", item.on ? "border-brand text-brand" : "border-transparent text-ink-muted hover:text-ink")}>
+        <Link key={item.href} href={item.href} aria-current={item.on ? "page" : undefined} className={cx("-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 pointer-coarse:py-3 text-[13px] font-bold transition", item.on ? "border-brand text-brand" : "border-transparent text-ink-muted hover:text-ink")}>
           {item.label}
           {item.count ? <span className="rounded-full bg-rose-500 px-1.5 text-[11px] text-white">{item.count}</span> : null}
           {item.muted != null ? <span className="font-semibold text-ink-muted">{item.muted}</span> : null}
@@ -182,7 +208,7 @@ export function Tabs({ items }: { items: { label: string; href: string; on: bool
 
 export function FChip({ label, href, on, count, icon }: { label: string; href: string; on: boolean; count?: number; icon?: string }) {
   return (
-    <Link href={href} aria-current={on ? "page" : undefined} className={cx("inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-semibold transition", on ? "border-brand/25 bg-brand-tint text-brand" : "border-line bg-white text-ink-soft hover:border-brand/25")}>
+    <Link href={href} aria-current={on ? "page" : undefined} className={cx("inline-flex h-[30px] pointer-coarse:h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] font-semibold transition", on ? "border-brand/25 bg-brand-tint text-brand" : "border-line bg-white text-ink-soft hover:border-brand/25")}>
       {icon ? <CIcon name={icon} size={16} /> : null}
       {label}
       {count != null ? <span className={cx("rounded-[10px] px-1.5 text-[11px]", on ? "bg-white text-brand" : "bg-surface-muted text-ink-muted")}>{count}</span> : null}
@@ -192,7 +218,7 @@ export function FChip({ label, href, on, count, icon }: { label: string; href: s
 
 export function Note({ tone = "amber", icon = "info", children }: { tone?: Tone; icon?: string; children: React.ReactNode }) {
   return (
-    <div className={cx("flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold", TONE[tone])}>
+    <div className={cx("flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-[13px] font-semibold", TONE[tone])}>
       <CIcon name={icon} size={16} />
       <div className="min-w-0 flex-1 text-ink">{children}</div>
     </div>
@@ -203,24 +229,24 @@ export function TableWrap({ children }: { children: React.ReactNode }) {
   return <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(30,32,50,.04),0_6px_20px_rgba(30,32,50,.05)]">{children}</div>;
 }
 
-export const th = "whitespace-nowrap border-b border-line bg-[#fafafd] px-3.5 py-2.5 text-left text-[11.5px] font-bold text-ink-muted";
-export const td = "whitespace-nowrap border-b border-surface-muted px-3.5 py-2.5 align-middle text-[13px]";
+export const th = "whitespace-nowrap border-b border-line bg-[#fafafd] px-3 py-2 text-left text-[11.5px] font-bold text-ink-muted";
+export const td = "whitespace-nowrap border-b border-surface-muted px-3 py-2 align-middle text-[13px]";
 
 export const btn = {
-  primary: "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] bg-brand px-4 text-[13px] font-bold text-white transition hover:bg-brand-deep",
-  ghost: "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] border border-line bg-white px-4 text-[13px] font-bold text-ink transition hover:border-brand/30 hover:text-brand",
-  soft: "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] bg-brand-tint px-4 text-[13px] font-bold text-brand transition hover:bg-brand/15",
-  danger: "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] bg-red-50 px-4 text-[13px] font-bold text-red-600 transition hover:bg-red-100",
-  ok: "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] bg-leaf-tint px-4 text-[13px] font-bold text-leaf transition hover:bg-leaf/15",
-  sm: "!h-8 !rounded-[9px] !px-3 !text-xs",
+  primary: "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] bg-brand px-3 text-[13px] font-bold pointer-coarse:h-11 text-white transition hover:bg-brand-deep",
+  ghost: "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] border border-line bg-white px-3 text-[13px] font-bold pointer-coarse:h-11 text-ink transition hover:border-brand/30 hover:text-brand",
+  soft: "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] bg-brand-tint px-3 text-[13px] font-bold pointer-coarse:h-11 text-brand transition hover:bg-brand/15",
+  danger: "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] bg-red-50 px-3 text-[13px] font-bold pointer-coarse:h-11 text-red-600 transition hover:bg-red-100",
+  ok: "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] bg-leaf-tint px-3 text-[13px] font-bold pointer-coarse:h-11 text-leaf transition hover:bg-leaf/15",
+  sm: "!h-7 !px-2.5 !text-xs pointer-coarse:!h-10",
 };
 
-export const field = "h-10 w-full rounded-[11px] border border-line bg-white px-3 text-[13.5px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-tint";
-export const area = "min-h-[96px] w-full rounded-[11px] border border-line bg-white px-3 py-2.5 text-[13.5px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-tint";
-export const label = "mb-3 block text-[12px] font-bold text-ink-soft [&>input]:mt-1.5 [&>select]:mt-1.5 [&>textarea]:mt-1.5";
+export const field = "h-[34px] pointer-coarse:h-11 w-full rounded-[9px] border border-line bg-white px-3 text-[13.5px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-tint";
+export const area = "min-h-[72px] w-full rounded-[9px] border border-line bg-white px-3 py-2.5 text-[13.5px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-tint";
+export const label = "mb-2.5 block text-[12px] font-bold text-ink-soft [&>input]:mt-1 [&>select]:mt-1 [&>textarea]:mt-1";
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="p-6 text-center text-[13px] text-ink-muted">{children}</p>;
+  return <p className="p-4 text-center text-[13px] text-ink-muted">{children}</p>;
 }
 
 /** Where something on the ground stands right now. */

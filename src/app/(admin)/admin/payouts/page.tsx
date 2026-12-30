@@ -129,7 +129,7 @@ export default async function PayoutsPage({
                     </span>
                     <form action={createPayoutAction} className="shrink-0">
                       <input type="hidden" name="partnerUserId" value={partnerUserId} />
-                      <button type="submit" className="btn btn-primary !py-2 text-sm">
+                      <button type="submit" className="btn btn-primary text-sm">
                         Draw a statement
                       </button>
                     </form>
@@ -185,7 +185,7 @@ export default async function PayoutsPage({
                         type="submit"
                         name="status"
                         value={next}
-                        className={`btn !py-2.5 text-sm ${
+                        className={`btn text-sm ${
                           next === "cancelled" ? "btn-secondary !text-red-600" : "btn-primary"
                         }`}
                       >

@@ -1,8 +1,9 @@
 import type { Filter } from "mongodb";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CIcon } from "@/components/console/CIcon";
+import { FChip } from "@/components/console/ui";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { Card, Empty, NotConfigured, Saved, Stage, Warn, adminField, adminLabel } from "@/components/admin/Panel";
+import { Empty, NotConfigured, Saved, Stage, Warn, adminField, adminLabel } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { isDatabaseConfigured, readOr } from "@/lib/db";
 import { COUNTRIES } from "@/lib/countries";
@@ -53,37 +54,21 @@ export default async function LeadsPage({
       {saved ? <Saved what={saved === "deleted" ? "lead removed" : undefined} /> : null}
       {error === "name" ? <Warn>A lead needs at least a name.</Warn> : null}
 
-      {open > 0 ? (
-        <p className="mb-6 rounded-lg bg-brand-tint px-3.5 py-2.5 text-sm font-semibold text-brand-deep">
-          {open} still open.
-        </p>
-      ) : null}
-
-      <div className="mb-6 flex flex-wrap gap-2">
-        <Link
-          href="/admin/leads"
-          className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
-            status ? "bg-surface-muted text-ink-soft" : "bg-brand text-white"
-          }`}
-        >
-          All
-        </Link>
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <FChip label="All" href="/admin/leads" on={!status} />
         {STATUSES.map((value) => (
-          <Link
-            key={value}
-            href={`/admin/leads?status=${value}`}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${
-              status === value ? "bg-brand text-white" : "bg-surface-muted text-ink-soft"
-            }`}
-          >
-            {value}
-          </Link>
+          <FChip key={value} label={value[0].toUpperCase() + value.slice(1)} href={`/admin/leads?status=${value}`} on={status === value} />
         ))}
       </div>
 
-      <div className="space-y-6">
-        <Card title="Record a lead" hint="Enough to call them back. Everything else can wait.">
-          <form action={saveLeadAction} className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-3">
+        {/* The people to call come first; the form opens when it is needed. */}
+        <details className="card !rounded-xl" open={leads.length === 0 && !status}>
+          <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-4 text-sm font-bold text-brand">
+            <CIcon name="user-plus" size={17} />
+            Record a lead
+          </summary>
+          <form action={saveLeadAction} className="grid gap-3 px-4 pb-4 pt-1 sm:grid-cols-2 lg:grid-cols-4">
             <label>
               <span className={adminLabel}>Name</span>
               <input name="name" required className={adminField} />
@@ -138,19 +123,19 @@ export default async function LeadsPage({
             </label>
 
             <div className="sm:col-span-2">
-              <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+              <button type="submit" className="btn btn-primary text-sm">
                 Save lead
               </button>
             </div>
           </form>
-        </Card>
+        </details>
 
         {leads.length === 0 ? (
           <Empty>No leads recorded yet.</Empty>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {leads.map((lead) => (
-              <li key={lead._id} className="card p-5">
+              <li key={lead._id} className="card !rounded-xl px-4 py-3">
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="font-extrabold text-ink">{lead.name}</p>
@@ -171,10 +156,15 @@ export default async function LeadsPage({
                       ) : null}
                     </p>
                   </div>
+                  {lead.phone ? (
+                    <a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${lead.name}`} title="Call" className="c-icon grid">
+                      <CIcon name="phone" size={18} />
+                    </a>
+                  ) : null}
                   <Stage value={lead.status} tone={TONE[lead.status] ?? "quiet"} />
                 </div>
 
-                <details className="mt-3">
+                <details className="mt-1">
                   <summary className="cursor-pointer text-sm font-bold text-brand">Update</summary>
                   <form
                     action={saveLeadAction}
@@ -216,14 +206,14 @@ export default async function LeadsPage({
                     </label>
 
                     <div className="flex flex-wrap gap-3 sm:col-span-2">
-                      <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+                      <button type="submit" className="btn btn-primary text-sm">
                         Save
                       </button>
                     </div>
                   </form>
                   <form action={deleteLeadAction} className="mt-3">
                     <input type="hidden" name="id" value={lead._id} />
-                    <button type="submit" className="btn btn-secondary !py-2.5 text-sm !text-red-600">
+                    <button type="submit" className="btn btn-secondary text-sm !text-red-600">
                       Delete this lead
                     </button>
                   </form>

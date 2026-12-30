@@ -92,14 +92,14 @@ export function TelegramSetup({
             <button
               onClick={() => setupWebhook("patient")}
               disabled={!patientConfigured || loading !== null}
-              className="btn btn-primary !px-3 !py-1.5 text-xs disabled:opacity-50"
+              className="btn btn-primary !px-3 text-xs disabled:opacity-50"
             >
               {loading === "patient" ? "Registering..." : "Register webhook"}
             </button>
             <button
               onClick={() => checkStatus("patient")}
               disabled={!patientConfigured || loading !== null}
-              className="btn btn-secondary !px-3 !py-1.5 text-xs disabled:opacity-50"
+              className="btn btn-secondary !px-3 text-xs disabled:opacity-50"
             >
               {loading === "check-patient" ? "Checking..." : "Check status"}
             </button>
@@ -128,14 +128,14 @@ export function TelegramSetup({
             <button
               onClick={() => setupWebhook("partner")}
               disabled={!partnerConfigured || loading !== null}
-              className="btn btn-primary !px-3 !py-1.5 text-xs disabled:opacity-50"
+              className="btn btn-primary !px-3 text-xs disabled:opacity-50"
             >
               {loading === "partner" ? "Registering..." : "Register webhook"}
             </button>
             <button
               onClick={() => checkStatus("partner")}
               disabled={!partnerConfigured || loading !== null}
-              className="btn btn-secondary !px-3 !py-1.5 text-xs disabled:opacity-50"
+              className="btn btn-secondary !px-3 text-xs disabled:opacity-50"
             >
               {loading === "check-partner" ? "Checking..." : "Check status"}
             </button>
