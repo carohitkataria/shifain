@@ -1,6 +1,6 @@
 /** The seven steps: where a case is, whose turn it is, what the app opens, and which hospital comes first. No database. */
 import assert from "node:assert/strict";
-import { emptyFlow, partOpen, priceLabel, readReply, replyProblem, stepOf, suggestHospitals, type CaseFlow, type HospitalRequest } from "../../src/lib/flow-rules.ts";
+import { emptyFlow, partOpen, patientItems, priceLabel, readReply, replyProblem, stepOf, suggestHospitals, type CaseFlow, type HospitalRequest } from "../../src/lib/flow-rules.ts";
 
 const TODAY = "2026-12-30";
 const at = "2026-12-29T10:00:00.000Z";
@@ -54,5 +54,11 @@ assert.equal(replyProblem(form({ kind: "quote", price: "" })), "price");
 assert.equal(replyProblem(form({ kind: "need-info" })), "note");
 assert.equal(replyProblem(form({ kind: "maybe" })), "kind");
 assert.equal(replyProblem(form({ kind: "cannot" })), null);
+
+// what the patient sees as open: never the team's notes to itself, and no passport before a price is accepted
+const item = (kind: string, owner: string) => ({ id: `${kind}-${owner}`, kind, owner, title: "x", sub: null, section: "case", at }) as never;
+const open = [item("task", "desk"), item("task", "patient"), item("document", "patient"), item("call", "desk")];
+assert.deepEqual(patientItems(open, true).map((entry) => entry.id), ["task-patient", "document-patient", "call-desk"]);
+assert.deepEqual(patientItems(open, false).map((entry) => entry.id), ["task-patient", "call-desk"]);
 
 console.log("flow: steps, turns, what is open, suggested hospital, prices and replies pass");
