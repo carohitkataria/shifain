@@ -1,0 +1,55 @@
+# Tells Bing and Yandex (through IndexNow) which pages of shifain.com are new,
+# changed or removed, once a day. Google does not take part: it reads the sitemap.
+# To send pages at once: Actions → indexnow → Run workflow.
+name: indexnow
+
+on:
+  schedule:
+    - cron: "47 20 * * *" # 02:17 in India
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "Only these pages (full addresses, separated by spaces). Empty: whatever changed."
+        default: ""
+      all:
+        description: "Send every page in the sitemap"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Only show what would be sent"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The last run's fingerprints. If GitHub has dropped them, every page is sent once more, which is harmless.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .indexnow-state.json
+          key: indexnow-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: indexnow-
+      - run: node scripts/seo/indexnow.mjs
+        env:
+          URLS: ${{ inputs.urls }}
+          ALL: ${{ inputs.all }}
+          DRY_RUN: ${{ inputs.dry_run }}
+      # Kept only when the submission went through, so a failed one is tried again.
+      - if: success() && hashFiles('.indexnow-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .indexnow-state.json
+          key: indexnow-${{ github.run_id }}-${{ github.run_attempt }}
