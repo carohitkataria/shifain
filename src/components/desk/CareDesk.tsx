@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { readOr } from "@/lib/db";
+import { caseFileOf } from "@/lib/case-options";
+import { toCheck } from "@/lib/case-reader-rules";
+import { CaseFileDesk } from "./CaseFileDesk";
 import type { DeskActor } from "@/lib/desk";
 import { careContext, coordinators, listProviders, type JourneyCase } from "@/lib/journey";
 import {
@@ -76,7 +79,10 @@ const OPEN_LABEL: Record<string, string> = {
   "doctor-change": "Doctor change requested",
   balance: "Balance due",
   "missing-report": "Report missing",
+  visa: "Visa",
 };
+/** The visa question still open with the patient, in words (the item itself holds a key). */
+const VISA_OPEN: Record<string, string> = { confirm: "patient to confirm their nationality's rule", choose: "patient to choose who applies" };
 const Pill = ({ value }: { value: string }) => <span className={`${pill} ${TONE[value] ?? "bg-surface-muted text-ink-soft"}`}>{value}</span>;
 
 function Card({ id, title, count, children }: { id: string; title: string; count?: number; children: React.ReactNode }) {
@@ -182,6 +188,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             ["open", "Open items"],
             ["messages", `Messages${unread ? ` (${unread})` : ""}`],
             ["care", "Care team"],
+            ["case-file-card", "Case file"],
             ["journey", "Journey"],
             ["rides", "Cars"],
             ["calls", "Calls & visits"],
@@ -215,7 +222,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                             ? item.kind === "call"
                               ? ` (${item.title})`
                               : ""
-                            : `: ${item.title}`}
+                            : `: ${item.kind === "visa" ? VISA_OPEN[item.title] ?? item.title : item.title}`}
                       </span>
                       {item.sub ? <span className="block text-xs text-ink-muted">{item.sub}</span> : null}
                     </span>
@@ -245,6 +252,10 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
               <textarea name="text" required rows={2} placeholder="Reply to the patient (they see it in their app)" className={field} />
               <button className="btn btn-primary !px-4 text-sm">Send</button>
             </form>
+          </Card>
+
+          <Card id="case-file-card" title="Case file & hospitals" count={toCheck(caseFileOf(record))}>
+            <CaseFileDesk record={record} back={back} />
           </Card>
 
           <Card id="care" title="Care team">

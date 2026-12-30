@@ -2,10 +2,7 @@ import { Icon } from "../Icon";
 import { Eyebrow, SectionHeading } from "./Common";
 import { t } from "@/lib/localize";
 import { OpenChatButton } from "../OpenChatButton";
-import { MESSAGE_US } from "../Header";
-import { TelegramGlyph } from "../TelegramGlyph";
-import { PlanForm } from "./Hero";
-import { botLink } from "@/lib/telegram-login";
+import { CaseIntake } from "../CaseIntake";
 import type { SiteContent } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
 
@@ -113,17 +110,13 @@ export function Tracker({ content, locale }: { content: SiteContent; locale: Loc
   );
 }
 
-const waHref = (value: string) => `https://wa.me/${value.replace(/\D/g, "")}`;
-
 /**
  * The page's close: the plan request is in the hero, so this sends the
- * patient back up to it, with the chat, Telegram and WhatsApp as the other
- * ways in. With the hero switched off, the form is here instead, so links to
+ * patient back up to it, with the help chat beside it. With the hero switched off, the form is here instead, so links to
  * #quote-form always have somewhere to land.
  */
-export async function Closing({ content, locale }: { content: SiteContent; locale: Locale }) {
-  const { closing, hero, contact } = content;
-  const telegram = await botLink().catch(() => null);
+export function Closing({ content, locale }: { content: SiteContent; locale: Locale }) {
+  const { closing, hero } = content;
   const formInHero = content.sections.hero?.enabled !== false;
   return (
     <section id="get-started" className="ui-section scroll-mt-20 bg-hero">
@@ -138,31 +131,13 @@ export async function Closing({ content, locale }: { content: SiteContent; local
               {t(hero.primaryCta, locale)}
             </a>
           ) : null}
-          {telegram ? (
-            <a
-              href={telegram}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full bg-[#229ed9] px-6 text-[15px] font-semibold text-white transition hover:bg-[#1b8bc0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto"
-            >
-              <TelegramGlyph className="h-5 w-5" />
-              {t(MESSAGE_US, locale)}
-            </a>
-          ) : null}
-          <span className="flex basis-full flex-wrap gap-x-6 gap-y-1 lg:justify-end">
-            <OpenChatButton className="ui-link">{t(closing.primaryCta, locale)}</OpenChatButton>
-            {contact.whatsapp ? (
-              <a href={waHref(contact.whatsapp)} target="_blank" rel="noopener noreferrer" className="ui-link">
-                {t(closing.secondaryCta, locale)}
-              </a>
-            ) : null}
-          </span>
+          <OpenChatButton className="ui-link">{t(closing.primaryCta, locale)}</OpenChatButton>
         </div>
       </div>
       {formInHero ? null : (
         <div id="quote-form" className="ui-container mt-8 scroll-mt-24">
           <div className="min-w-0 rounded-[1.25rem] bg-white p-5 ring-1 ring-[#e6e3f4] sm:p-8 lg:ml-auto lg:max-w-3xl">
-            <PlanForm content={content} locale={locale} />
+            <CaseIntake locale={locale} />
           </div>
         </div>
       )}

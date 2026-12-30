@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import { getDb } from "./db";
 import { caseNumber, countryCodeFor, MIN_PHONE_DIGITS, phonesMatch } from "./access-rules";
 import type { Plan } from "./ai/plan-schema";
+import type { CaseField, CaseFile, FileReading } from "./case-reader-rules";
+import type { CaseFlow } from "./flow-rules";
 
 /**
  * "draft": kept but not opened yet. The request used a phone or email that
@@ -61,8 +63,30 @@ export type PatientCase = {
   accountEmail?: string | null;
   /** The hospital or doctor page the patient asked from, when they did. */
   requested?: CaseRequest | null;
-  /** When the patient ticked the consent box on the website form. */
+  /** When the patient ticked the consent box on the website form; null on a draft kept without it. */
   consentAt?: string | null;
+  /** The case while the patient is still filling it in: what each file said, and their corrections. */
+  intake?: IntakeDraft | null;
+  /** The case as the patient confirmed it: what their reports say, and their results. */
+  caseFile?: CaseFile | null;
+  /** Hospital choice, hospital replies, acceptance and recovery (flow-rules.ts). */
+  flow?: CaseFlow | null;
+  /** When the files of an unfinished request without consent were removed. */
+  reportsRemovedAt?: string | null;
+};
+
+export type IntakeDraft = {
+  readings: FileReading[];
+  edits: Partial<Record<CaseField, string>>;
+  labEdits: Record<string, string>;
+  /** The problem in the patient's own words, when they told us instead of (or as well as) uploading. */
+  words: string | null;
+  helper: { name: string; relation: string } | null;
+  /** An email the patient left to finish later, and the hash of the link sent there. */
+  resume?: { hash: string; expiresAt: string } | null;
+  /** A code could not be sent to the number: the coordinator confirms it by hand. */
+  codeFailed?: boolean;
+  confirmedAt: string | null;
 };
 
 export type CaseRequest = {
@@ -147,6 +171,8 @@ export async function createCase(
     source: input.source,
     referredBy: input.referredBy,
     ...(input.requested ? { requested: input.requested } : {}),
+    // Always written, so a draft kept without consent can be told from an older one that never recorded it.
+    consentAt: input.consentAt ?? null,
   };
   const db = await getDb();
   // The same request twice in a row (a double tap, a phone retrying on a weak
@@ -165,18 +191,57 @@ export async function createCase(
     await submits.replaceOne({ _id: key }, { reference: record._id, at: new Date() });
   }
   await submits.createIndex({ at: 1 }, { expireAfterSeconds: Math.ceil(RESUBMIT_WINDOW_MS / 1000), name: "at_ttl" }).catch(() => undefined);
-  // Five digits per country: on the rare clash, draw again.
+  const drawn = record._id;
+  await insertCase(record);
+  // The number was drawn again after a clash: the repeat guard points at the one that stuck.
+  if (record._id !== drawn) await submits.updateOne({ _id: key }, { $set: { reference: record._id } }).catch(() => undefined);
+  return record;
+}
+
+/** Stores a new case. Five digits per country: on the rare clash, draw its number again. */
+async function insertCase(record: PatientCase): Promise<void> {
+  const db = await getDb();
   for (let attempt = 0; ; attempt++) {
     try {
       await db.collection<PatientCase>("cases").insertOne(record);
-      // The number was drawn again after a clash: the repeat guard points at the one that stuck.
-      if (attempt > 0) await submits.updateOne({ _id: key }, { $set: { reference: record._id } }).catch(() => undefined);
-      return record;
+      return;
     } catch (error) {
       if (!isDuplicateKey(error) || attempt >= 20) throw error;
-      record._id = newReference(input.patient);
+      record._id = newReference(record.patient);
     }
   }
+}
+
+/**
+ * An empty draft for a patient who has just agreed and is about to send their
+ * reports. It goes past the repeat guard on purpose: that guard tells two
+ * requests apart by who sent them, and nothing is known about anyone yet.
+ */
+export async function createIntakeDraft(input: { locale: string; country: string; consentAt: string | null; requested?: CaseRequest | null }): Promise<PatientCase> {
+  const now = new Date().toISOString();
+  const patient = { name: "", phone: "", country: input.country, email: null };
+  const record: PatientCase = {
+    _id: newReference(patient),
+    status: "draft",
+    createdAt: now,
+    updatedAt: now,
+    locale: input.locale,
+    patient,
+    statedNeed: null,
+    intakeRoute: "reports",
+    description: null,
+    answers: null,
+    reports: [],
+    plan: null,
+    planError: null,
+    source: "website",
+    referredBy: null,
+    ...(input.requested ? { requested: input.requested } : {}),
+    consentAt: input.consentAt,
+    intake: { readings: [], edits: {}, labEdits: {}, words: null, helper: null, confirmedAt: null },
+  };
+  await insertCase(record);
+  return record;
 }
 
 export async function savePlan(reference: string, plan: Plan): Promise<void> {

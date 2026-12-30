@@ -71,6 +71,10 @@ function RateForm({ hospitalId, rate, diseases, doctors }: { hospitalId: string;
         What the price includes
         <input name="inclusions" defaultValue={rate?.inclusions ?? ""} placeholder="Surgery, 5 nights in a twin room, medicines in hospital" className={field} />
       </label>
+      <label className="flex items-center gap-2 pb-3 text-[13px] font-semibold text-ink sm:col-span-5">
+        <input type="checkbox" name="starred" value="on" defaultChecked={rate?.starred ?? false} className="h-4 w-4 accent-[var(--color-brand)]" />
+        ★ Suggest this hospital first for this disease (if several are starred, the higher commission comes first)
+      </label>
       <div className="flex items-end pb-3">
         <button className={btn.primary}>{rate ? "Save" : "Add"}</button>
       </div>
@@ -156,6 +160,7 @@ export default async function HospitalRatesPage({ params, searchParams }: { para
                         {rate.inclusions ? ` · ${rate.inclusions}` : ""}
                       </small>
                     </span>
+                    {rate.starred ? <Pill tone="amber">★ Suggested first</Pill> : null}
                     <Pill tone={rate.active ? "green" : "grey"}>{rate.active ? "Active" : "Hidden"}</Pill>
                   </summary>
                   <div className="px-4 pb-4">

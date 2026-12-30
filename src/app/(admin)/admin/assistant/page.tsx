@@ -33,7 +33,7 @@ const PATH_LABEL: Record<AnswerPath, { label: string; bar: string }> = {
 
 const EXAMPLES = `For example:
 - Always mention that we have Russian- and Uzbek-speaking coordinators.
-- If someone asks about cancer treatment, say our oncology partners review reports within 24 hours.
+- If someone asks about cancer treatment, say our oncology partners review reports within 48 hours.
 - Never recommend a specific hospital by name; the plan does that.
 - Keep replies under two sentences on Telegram.`;
 

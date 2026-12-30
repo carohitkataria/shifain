@@ -38,7 +38,7 @@ import {
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { audit } from "@/lib/audit";
 
-const SECTIONS = new Set(["", "case", "calendar", "reports", "stay", "companions", "family", "payments", "documents", "notifications", "settings", "tasks", "messages"]);
+const SECTIONS = new Set(["", "case", "options", "calendar", "reports", "stay", "companions", "family", "payments", "documents", "notifications", "settings", "tasks", "messages"]);
 const text = (formData: FormData, name: string, max = 300) => {
   const value = String(formData.get(name) ?? "").trim().slice(0, max);
   return value || null;

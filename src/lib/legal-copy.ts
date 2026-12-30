@@ -15,7 +15,7 @@ export type LegalSection = { title: L; paragraphs: L[] };
 export type LegalDoc = { title: L; lead: L; sections: LegalSection[] };
 
 /** The version date, shown in the reader's language. */
-export const LEGAL_UPDATED = "2026-12-15";
+export const LEGAL_UPDATED = "2026-12-30";
 
 export const LEGAL_COMMON = {
   updated: l("Last updated", "Последнее обновление", "Oxirgi yangilanish"),
@@ -55,6 +55,16 @@ export const PRIVACY: LegalDoc = {
           "Детали поездки, если вы решите ехать: даты, сопровождающие и документы для медицинской визы.",
           "Safarga qaror qilsangiz, uning tafsilotlari: sanalar, siz bilan boradiganlar va tibbiy viza uchun hujjatlar.",
         ),
+        l(
+          "What our AI service reads from the files you send, so you do not have to type it: your name, age, contact number, condition, test results and medicines from reports, and the details page of your passport if you upload it. You check and correct all of it.",
+          "То, что наш сервис ИИ считывает из ваших файлов, чтобы вам не печатать: имя, возраст, телефон, состояние, результаты анализов и лекарства из документов, а также данные паспорта, если вы его загрузите. Вы всё проверяете и исправляете.",
+          "Fayllaringizdan sun'iy intellekt xizmatimiz o'qiydigan ma'lumotlar, siz yozmasligingiz uchun: hujjatlardan ism, yosh, telefon, ahvol, tahlil natijalari va dorilar, yuklasangiz, pasport ma'lumotlari ham. Hammasini siz tekshirib, tuzatasiz.",
+        ),
+        l(
+          "The names and work numbers of doctors, laboratories and clinics printed on reports. We keep these separately, without your name, your case or anything about your health, to find medical partners. We never tell them that you sent us a report.",
+          "Имена и рабочие телефоны врачей, лабораторий и клиник, напечатанные на документах. Мы храним их отдельно, без вашего имени, обращения и сведений о здоровье, чтобы находить медицинских партнёров. Мы никогда не сообщаем им, что вы прислали нам документ.",
+          "Hujjatlarda bosilgan shifokorlar, laboratoriyalar va klinikalarning nomlari va ish telefonlari. Ularni tibbiy hamkorlar topish uchun alohida, ismingiz, murojaatingiz va sog'lig'ingiz haqidagi ma'lumotlarsiz saqlaymiz. Siz bizga hujjat yuborganingizni ularga hech qachon aytmaymiz.",
+        ),
       ],
     },
     {
@@ -71,9 +81,9 @@ export const PRIVACY: LegalDoc = {
       title: l("Who sees it", "Кто это видит", "Kim ko'radi"),
       paragraphs: [
         l(
-          "Our coordinators. The hospital and doctors treating you, once you decide to go ahead. Family members only if you invite them, and only the parts you choose.",
-          "Наши координаторы. Клиника и врачи, которые будут вас лечить, — когда вы решите ехать. Члены семьи — только если вы их пригласите и только то, что вы выберете.",
-          "Koordinatorlarimiz. Sizni davolaydigan shifoxona va shifokorlar — siz qaror qilganingizdan keyin. Oila a'zolari — faqat siz taklif qilsangiz va faqat siz tanlagan qismlarni.",
+          "Our coordinators. The hospitals you choose, or that you ask your coordinator to choose, see your case file without your name, phone or email, so they can give an opinion and a price. Your name and contact details go only to the hospital whose price you accept. Family members only if you invite them, and only the parts you choose.",
+          "Наши координаторы. Клиники, которые вы выбрали сами или поручили выбрать координатору, видят вашу карту без имени, телефона и почты, чтобы дать мнение и цену. Имя и контакты получает только клиника, чью цену вы приняли. Члены семьи — только если вы их пригласите и только то, что вы выберете.",
+          "Koordinatorlarimiz. Siz tanlagan yoki koordinatorga tanlashni topshirgan shifoxonalar fikr va narx berish uchun ishingizni ismingiz, telefoningiz va emailingizsiz ko'radi. Ism va aloqa ma'lumotlaringiz faqat narxini qabul qilgan shifoxonangizga beriladi. Oila a'zolari — faqat siz taklif qilsangiz va faqat siz tanlagan qismlarni.",
         ),
         l(
           "Service providers that process it for us: an AI service (Google Gemini, or Anthropic Claude as a backup) reads reports to draft your plan; ElevenLabs turns speech into text and back in voice chat; Resend sends our emails; Telegram and WhatsApp carry messages you choose to receive there; MongoDB Atlas stores our database. They may process data outside your country and outside India.",
@@ -81,9 +91,9 @@ export const PRIVACY: LegalDoc = {
           "Biz uchun ma'lumotlarni qayta ishlaydigan xizmatlar: sun'iy intellekt xizmati (Google Gemini yoki zaxira sifatida Anthropic Claude) rejangiz loyihasini tuzish uchun hujjatlarni o'qiydi; ElevenLabs ovozli chatda nutqni matnga va aksincha aylantiradi; Resend xatlarimizni yuboradi; Telegram va WhatsApp siz tanlagan xabarlarni yetkazadi; MongoDB Atlas ma'lumotlar bazamizni saqlaydi. Ular ma'lumotlarni mamlakatingiz va Hindistondan tashqarida qayta ishlashi mumkin.",
         ),
         l(
-          "Other patients, in Connections: when you sign in to your account, other signed-in patients and family members can see your name, city, country and photo, so people from the same place can find each other. Turn on privacy mode in Connections to hide them. Your phone number is shown only to people whose connection request you accept, and messages are seen only by the two of you. Nothing about your health or your case is shown there.",
-          "Другие пациенты, в разделе «Земляки»: когда вы входите в аккаунт, другие пациенты и члены их семей, вошедшие в аккаунт, видят ваше имя, город, страну и фото, чтобы люди из одних мест могли найти друг друга. Включите режим приватности в разделе «Земляки», чтобы скрыть их. Ваш номер телефона видят только те, чей запрос вы приняли, а сообщения — только вы двое. Ничего о вашем здоровье и вашем случае там не показывается.",
-          "Boshqa bemorlar, «Hamyurtlar» bo'limida: akkauntingizga kirganingizda, akkauntga kirgan boshqa bemorlar va oila a'zolari ismingiz, shahringiz, mamlakatingiz va rasmingizni ko'radi — bir joydan kelganlar bir-birini topishi uchun. Ularni yashirish uchun «Hamyurtlar»da maxfiylik rejimini yoqing. Telefon raqamingiz faqat so'rovini qabul qilganlaringizga ko'rinadi, xabarlarni esa faqat ikkalangiz ko'rasiz. U yerda sog'lig'ingiz yoki ishingiz haqida hech narsa ko'rsatilmaydi.",
+          "Other patients, only if you join Connections: they then see your name, city and country, so people from the same place can find each other. Nobody is listed without joining, and you can leave at any time. Your phone number, photo, health and case are never shown there, and messages are seen only by the two of you.",
+          "Другие пациенты — только если вы присоединитесь к разделу «Земляки»: тогда они увидят ваше имя, город и страну, чтобы люди из одних мест могли найти друг друга. Без вашего согласия вас там нет, и выйти можно в любой момент. Телефон, фото, здоровье и ваш случай там не показываются, а сообщения видите только вы двое.",
+          "Boshqa bemorlar — faqat «Hamyurtlar»ga qo'shilsangiz: shunda ular ismingiz, shahringiz va mamlakatingizni ko'radi, bir joydan kelganlar bir-birini topishi uchun. Qo'shilmasangiz, ro'yxatda bo'lmaysiz va istalgan vaqtda chiqishingiz mumkin. Telefoningiz, rasmingiz, sog'lig'ingiz va ishingiz u yerda ko'rsatilmaydi, xabarlarni esa faqat ikkalangiz ko'rasiz.",
         ),
       ],
     },
@@ -94,6 +104,11 @@ export const PRIVACY: LegalDoc = {
           "Your case record, including your contact details, the plan and the reports and scans you upload, is kept on file. It is not deleted automatically. To have it removed, write to us and our team will delete it.",
           "Запись о вашем случае — контакты, план и загруженные выписки и снимки — хранится у нас. Она не удаляется автоматически. Чтобы её удалить, напишите нам, и наша команда её удалит.",
           "Ishingiz yozuvi — aloqa ma'lumotlari, reja va siz yuklagan hujjat va tasvirlar — bizda saqlanadi. U avtomatik o'chirilmaydi. Uni o'chirish uchun bizga yozing, jamoamiz uni o'chiradi.",
+        ),
+        l(
+          "If you start an upload and do not finish, we keep it as a draft so you can continue, and a coordinator may contact you about it if you agreed to that. If you did not agree to us using your health data, the report files are deleted after 30 days.",
+          "Если вы начали загрузку и не закончили, мы сохраняем черновик, чтобы вы могли продолжить, и координатор может связаться с вами, если вы на это согласились. Если вы не дали согласия на использование медицинских данных, файлы документов удаляются через 30 дней.",
+          "Yuklashni boshlab tugatmasangiz, davom ettirishingiz uchun uni qoralama sifatida saqlaymiz va rozi bo'lgan bo'lsangiz, koordinator siz bilan bog'lanishi mumkin. Tibbiy ma'lumotlardan foydalanishga rozilik bermagan bo'lsangiz, hujjat fayllari 30 kundan keyin o'chiriladi.",
         ),
       ],
     },
@@ -165,6 +180,11 @@ export const TERMS: LegalDoc = {
           "The first plan is drafted automatically from what you send, with the help of AI, and can be wrong. It is a starting point, not medical advice. Prices are estimates until the treating hospital has reviewed your reports and confirmed them in writing.",
           "Первый план составляется автоматически по присланным материалам с помощью ИИ и может содержать ошибки. Это отправная точка, а не медицинская консультация. Цены — оценка, пока клиника не изучит ваши документы и не подтвердит их письменно.",
           "Birinchi reja siz yuborgan ma'lumotlar asosida sun'iy intellekt yordamida avtomatik tuziladi va xato bo'lishi mumkin. Bu tibbiy maslahat emas, boshlang'ich nuqta. Narxlar davolovchi shifoxona hujjatlaringizni ko'rib chiqib, yozma tasdiqlamaguncha taxminiydir.",
+        ),
+        l(
+          "We have agreements with the hospitals we suggest, and they may pay us a fee. This can affect which hospital is suggested first. You can see every hospital, choose any of them, or ask your coordinator to choose. The hospital sets the price, and you are asked to accept it before anything is booked.",
+          "С рекомендуемыми клиниками у нас есть договоры, и они могут платить нам вознаграждение. Это может влиять на то, какая клиника предлагается первой. Вы можете посмотреть все клиники, выбрать любую или поручить выбор координатору. Цену назначает клиника, и вы подтверждаете её до любого бронирования.",
+          "Tavsiya qiladigan shifoxonalarimiz bilan shartnomamiz bor va ular bizga haq to'lashi mumkin. Bu qaysi shifoxona birinchi taklif qilinishiga ta'sir qilishi mumkin. Barcha shifoxonalarni ko'rishingiz, istalganini tanlashingiz yoki tanlashni koordinatorga topshirishingiz mumkin. Narxni shifoxona belgilaydi va biror narsa band qilinishidan oldin uni siz tasdiqlaysiz.",
         ),
       ],
     },

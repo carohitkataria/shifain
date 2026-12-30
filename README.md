@@ -69,11 +69,9 @@ Because the marketing pages are statically rendered per language, publishing cal
 
 ## The homepage
 
-Sections, in shipped order: hero and enquiry form · headline numbers · why Shifain (star) ·
-your journey (path) · treatment categories · AI plan & estimate builder · upload reports band ·
-live case tracker · price guarantee and translator · indicative costs · hospitals · doctors ·
-comparison · included services (star) · why India (star) · for doctors & hospitals ·
-patient stories · FAQ · closing call to action.
+The first screen has one main action, **Upload my reports**, and one other way in, "I have no
+reports". One Help button floats beside it. Partner links live in the footer and on
+`/[locale]/partners`.
 
 Notable pieces:
 
@@ -85,17 +83,35 @@ Notable pieces:
   travel items (flights, stay, transfers) and recalculates the estimate live.
 - **Treatment cards** link through to `/[locale]/treatments/[slug]`, generated from the same
   content the admin panel edits.
-- **Logins**: patients sign in from the header; doctors and hospitals from the partner section
-  low on the page.
+- **Logins**: patients sign in from the header; doctors from the footer or the partners page.
 
-## Enquiries
+## The patient's seven steps
 
-The hero form posts to `/api/enquiry`, which validates, requires the consent box, opens a case
-in MongoDB, stores the reports on the case and starts the AI plan. It is limited per address and
-site-wide per hour, refuses oversized bodies before reading them, and drops posts that fill the
-hidden spam field. Only if the database cannot be reached is the enquiry appended to
-`.data/enquiries.jsonl` (override with `SHIFAIN_ENQUIRY_LOG`) — that file does not survive a
-redeploy, so the team is alerted at once with who to call back.
+`src/lib/flow-rules.ts` decides which step a case is on, whose turn it is and which parts of
+the app are open: can you help me · do you understand my case · my options · do I trust it ·
+getting there · in India · recovery at home. The patient's home shows that one step with one
+main button. Nothing about travel opens before the patient accepts a hospital's price.
+
+1. **Opening a case** (`src/components/CaseIntake.tsx`, `/api/intake`, `src/lib/intake-flow.ts`).
+   The patient agrees, uploads reports (10 files, 14 MB each, 25 MB together) or writes the
+   problem. AI reads each file into one case file, only what the report states
+   (`src/lib/case-reader-rules.ts`). They check it, answer at most three questions, and a code to
+   their mobile opens the case and account. Until then it is a draft; the team sees unfinished
+   ones under Leads.
+2. **Checking.** Unclear values are marked red or amber. A coordinator compares them with the
+   original page on the case's **Case file** tab; a file cannot go to a hospital unchecked.
+3. **Choosing** (`src/lib/case-options.ts`). Four hospitals are shown first. The one starred for
+   the disease (Hospitals → rates) is suggested; between starred ones, the higher commission
+   under Partners decides. Commission never leaves the server, and the page and the terms say
+   that Shifain may earn one.
+4. **The hospital's reply.** The file, without name or number, goes as a private 30-day link to
+   the international desk email on the hospital's record. The price it gives is the "Confirmed
+   price"; everything before is an "Estimate". It learns who the patient is once they accept.
+
+Doctors, laboratories and clinics named on reports are kept under Leads as possible partners,
+with nothing about the patient beside them.
+
+The older `/api/enquiry` route still serves the booking form on hospital and doctor pages.
 
 ## Portals
 
@@ -113,7 +129,7 @@ site links "Partner with us" instead. Logins are created in the admin panel unde
 | Owner | `/admin/login` | `ADMIN_ID` and `ADMIN_PASSWORD` |
 | Coordinator | `/admin/login`, then `/coordinator` | email and password, created in admin under Partner logins |
 | Referring doctor | `/[locale]/portal/doctor` | email and password, created in admin |
-| Patient | `/[locale]/portal/patient` | a six-digit code emailed to them, or their case reference and phone |
+| Patient | `/[locale]/portal/patient` | mobile number or email with a password, or a six-digit code to either |
 
 The patient's email route asks for an address, sends a code, and answers
 identically whether or not that address has a case — so the page cannot be used
@@ -123,25 +139,17 @@ silently cannot work. WhatsApp OTP slots in beside it later: the code issuing
 and checking in `src/lib/patient-auth.ts` is already independent of how the code
 is delivered.
 
-## Telling us what is wrong
+## Language
 
-Three routes, all of which produce a plan:
-
-- **Upload reports** — the most accurate. PDFs and photos, read directly.
-- **Describe it** — for a patient with nothing to hand.
-- **Answer the standard questions** — for a patient who would rather not send
-  documents to a company they have just met.
-
-Country is asked before the phone number so the dialling code fills itself in,
-and the code stays editable for anyone whose number does not match where they
-live. The site opens in the language that fits the country the visitor is
+The site opens in the language that fits the country the visitor is
 browsing from, and every language stays in the header switcher.
 
 ## Reports
 
 Uploaded files are part of the patient's record and are **kept for good**.
 Nothing deletes them on a timer; they go only when the team deletes the case in
-the console. Older versions deleted them after 30 days through a MongoDB TTL
+the console. The one exception: files of an unfinished request where the patient
+did not give consent are deleted after 30 days, and nothing else is. Older versions deleted them after 30 days through a MongoDB TTL
 index; at start-up (`src/instrumentation.ts`) the app removes that index and the
 database rule that required an expiry date, if a database still has them.
 
@@ -262,6 +270,9 @@ npm run test:assistant -- --only price --verbose
 # The owner console, driven in a real browser (needs a running server):
 npm i --no-save playwright-core
 node scripts/test/admin-panel.mjs
+
+# The homepage, opening a case, legal pages and headers (FULL=1 needs a test database):
+FULL=1 BASE_URL=http://localhost:3000 node scripts/test/site-flow.mjs
 
 npm run db:seed    # load src/data/catalogue into MongoDB
 npm run db:partner -- --email dr@example.com --name "Dr A Rao" --role doctor

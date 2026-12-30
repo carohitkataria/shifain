@@ -4,13 +4,12 @@ import { useState, useEffect } from "react";
 
 export function MobileMenu({
   items,
-  cta,
   wide = false,
 }: {
   /** Shown up to the 2xl breakpoint instead of xl, for languages whose menu runs longer. */
   wide?: boolean;
-  items: { href: string; label: string }[];
-  cta?: { href: string; label: string };
+  /** `wide`: a section the homepage leaves out on a phone. */
+  items: { href: string; label: string; wide?: boolean }[];
 }) {
   const [open, setOpen] = useState(false);
 
@@ -48,20 +47,11 @@ export function MobileMenu({
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="flex min-h-12 items-center rounded-xl px-4 text-[15px] font-semibold text-ink transition hover:bg-surface-muted"
+                className={`${item.wide ? "hidden md:flex" : "flex"} min-h-12 items-center rounded-xl px-4 text-[15px] font-semibold text-ink transition hover:bg-surface-muted`}
               >
                 {item.label}
               </a>
             ))}
-            {cta ? (
-              <a
-                href={cta.href}
-                onClick={() => setOpen(false)}
-                className="mt-2 flex min-h-12 items-center justify-center rounded-xl bg-brand-deep px-4 text-sm font-bold text-white transition hover:bg-brand sm:hidden"
-              >
-                {cta.label}
-              </a>
-            ) : null}
           </nav>
         </div>
       )}

@@ -32,9 +32,9 @@ export const ENQUIRY_RECEIVED = {
   // Shown only when the enquiry could not reach the database: say what is true then, and no more.
   title: l("We have your request", "Ваша заявка у нас", "So'rovingiz qabul qilindi"),
   body: l(
-    "A coordinator will contact you on the phone number you gave, usually within 24 hours, and prepare your free plan with you. If you sent reports, they may ask you to send them again.",
-    "Координатор свяжется с вами по указанному номеру телефона, обычно в течение 24 часов, и подготовит с вами бесплатный план. Если вы отправляли документы, вас могут попросить прислать их ещё раз.",
-    "Koordinator siz bergan telefon raqami orqali, odatda 24 soat ichida bog'lanadi va siz bilan bepul reja tayyorlaydi. Agar hujjat yuborgan bo'lsangiz, ularni qayta yuborishingiz so'ralishi mumkin.",
+    "A coordinator will contact you on the phone number you gave, within 48 hours and usually the same day, and prepare your free plan with you. If you sent reports, they may ask you to send them again.",
+    "Координатор свяжется с вами по указанному номеру телефона, в течение 48 часов, обычно в тот же день, и подготовит с вами бесплатный план. Если вы отправляли документы, вас могут попросить прислать их ещё раз.",
+    "Koordinator siz bergan telefon raqami orqali, 48 soat ichida, odatda shu kuniyoq bog'lanadi va siz bilan bepul reja tayyorlaydi. Agar hujjat yuborgan bo'lsangiz, ularni qayta yuborishingiz so'ralishi mumkin.",
   ),
   reference: l("Your reference", "Ваш номер обращения", "Murojaat raqamingiz"),
 };

@@ -64,6 +64,7 @@ export async function saveRateAction(formData: FormData) {
     priceMax,
     stayDays: stay !== null && stay > 0 ? Math.round(stay) : null,
     inclusions: text(formData, "inclusions", 600) || null,
+    starred: formData.get("starred") === "on",
     active: formData.get("active") !== "off",
   });
   revalidatePath(page);

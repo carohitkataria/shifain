@@ -3,20 +3,16 @@
 import { redirect } from "next/navigation";
 import { loadPortal } from "@/lib/patient-portal";
 import {
-  MAX_PHOTO_BYTES,
-  PHOTO_TYPES,
   decideRequest,
   myProfile,
   removeConnection,
-  removePhoto,
-  savePhoto,
   sendChat,
   sendRequest,
   updateProfile,
   withdrawRequest,
 } from "@/lib/community";
+import { isListed } from "@/lib/community-rules";
 import { allowHit } from "@/lib/rate-limit";
-import { sniffMediaType } from "@/lib/upload-guard";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 
 /**
@@ -50,7 +46,8 @@ const back = (locale: Locale, tab: string, note: string, extra = "") =>
 export async function connectAction(formData: FormData) {
   const { locale, profile } = await me(formData);
   const other = otherOf(formData);
-  if (!other || !allowHit(`community-request:${profile._id}`, 30, 60 * 60_000)) redirect(back(locale, "people", "err=generic"));
+  // Someone who asks to connect is seen by the other person, so they must have joined too.
+  if (!other || !isListed(profile) || !allowHit(`community-request:${profile._id}`, 30, 60 * 60_000)) redirect(back(locale, "people", "err=generic"));
   const result = await sendRequest(profile._id, other);
   if (!result.ok) redirect(back(locale, "people", `err=${result.reason === "blocked" ? "blocked" : result.reason === "private" ? "private" : "generic"}`));
   redirect(back(locale, "people", "ok=sent"));
@@ -96,26 +93,7 @@ export async function saveProfileAction(formData: FormData) {
     name: name || profile.name,
     city: field(formData, "city", 80) || null,
     country: field(formData, "country", 80) || null,
-    phone: field(formData, "phone", 30).replace(/[^\d+\s()-]/g, "").trim() || null,
-    private: formData.get("private") === "on",
+    optedInAt: formData.get("listed") === "on" ? (profile.optedInAt ?? new Date().toISOString()) : null,
   });
-  redirect(back(locale, "profile", "ok=saved"));
-}
-
-export async function photoAction(formData: FormData) {
-  const { locale, profile } = await me(formData);
-  if (formData.get("remove") === "1") {
-    await removePhoto(profile._id);
-    redirect(back(locale, "profile", "ok=photo"));
-  }
-  const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0 || file.size > MAX_PHOTO_BYTES || !allowHit(`community-photo:${profile._id}`, 10, 60 * 60_000)) {
-    redirect(back(locale, "profile", "err=photo"));
-  }
-  const bytes = Buffer.from(await file.arrayBuffer());
-  // The file's own bytes decide its type, never its name or what the browser said.
-  const type = sniffMediaType(bytes);
-  if (!type || !(PHOTO_TYPES as readonly string[]).includes(type)) redirect(back(locale, "profile", "err=photo"));
-  await savePhoto(profile._id, type, bytes);
-  redirect(back(locale, "profile", "ok=photo"));
+  redirect(back(locale, formData.get("from") === "join" ? "people" : "profile", "ok=saved"));
 }

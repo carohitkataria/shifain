@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import { deskBack, deskCase, type DeskActor } from "./desk";
+import { addHospitalRequest, checkCaseFile, saveHospitalReply, sendToHospital, type SendResult } from "./case-options";
+import { CASE_FIELDS } from "./case-reader-rules";
+import { flowOf, readReply } from "./flow-rules";
 import { answerAppointment } from "./patient-portal";
 import {
   addCaseFiles,
@@ -278,5 +281,48 @@ export async function deskFamilyAction(formData: FormData) {
     const passport = oneOf(["missing", "uploaded", "verified"] as const, text(formData, "passport"));
     if (id && passport) await updateFamilyMember(record._id, id, { passport }, via());
     return "family updated";
+  });
+}
+
+// ---------------------------------------------------------------- the case file and the hospitals
+
+/** The English case file, corrected and (when ticked) marked as checked against the reports. */
+export async function deskCaseFileAction(formData: FormData) {
+  await work(formData, async (record, actor) => {
+    const english = Object.fromEntries(CASE_FIELDS.filter((key) => formData.has(`f-${key}`)).map((key) => [key, String(formData.get(`f-${key}`) ?? "")]));
+    const labs = Object.fromEntries([...formData.entries()].filter(([key]) => key.startsWith("l-")).map(([key, value]) => [key.slice(2), String(value)]));
+    const checked = formData.get("checked") === "yes";
+    await checkCaseFile(record, { english, labs, checked }, actor.name);
+    return checked ? "case file checked" : "case file saved, not checked yet";
+  });
+}
+
+const SENT: Record<SendResult, string> = {
+  sent: "case file sent",
+  unchecked: "check the case file first",
+  "no-consent": "the patient has not agreed to share the file yet",
+  "no-email": "this hospital has no email: add it under International patient desk",
+  "mail-failed": "the email could not be sent, try again",
+  gone: "hospital not found on this case",
+};
+
+export async function deskSendHospitalAction(formData: FormData) {
+  await work(formData, async (record) => {
+    const { result, to } = await sendToHospital(record, text(formData, "request", 40) ?? "");
+    return `${SENT[result]}${to ? ` to ${to}` : ""}`;
+  });
+}
+
+export async function deskAddHospitalAction(formData: FormData) {
+  await work(formData, async (record) => ((await addHospitalRequest(record, text(formData, "hospitalId", 120) ?? "")) ? "hospital added" : "hospital already on this case"));
+}
+
+/** A reply the hospital gave by phone or email, entered by the desk. */
+export async function deskHospitalReplyAction(formData: FormData) {
+  await work(formData, async (record) => {
+    const request = flowOf(record).requests.find((item) => item.id === text(formData, "request", 40));
+    if (!request) return "hospital not found on this case";
+    const problem = await saveHospitalReply(record, request, readReply(formData), "coordinator");
+    return problem === "price" ? "enter the price" : problem === "note" ? "write what they need to know" : problem === "closed" ? "the patient has already accepted" : problem ? "choose the reply" : "reply saved, the patient has been told";
   });
 }

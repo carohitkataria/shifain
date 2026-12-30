@@ -392,6 +392,44 @@ export async function ensureAccount(email: string, name: string, locale: string,
   );
 }
 
+/** The key of an account that was opened with a mobile number and no proved email. */
+export const phoneAccountId = (digits: string) => `tel:${normalisePhone(digits)}`;
+
+/**
+ * The account of a patient who proved their mobile number by a code. An email
+ * they typed is not proof of that inbox, so it never becomes the account's
+ * key here: whoever owns it could otherwise find their account taken.
+ * Returns whether the number already had an account; that account keeps its
+ * own details, and its password if it has one.
+ */
+export async function ensurePhoneAccount(digits: string, details: { name: string; country: string; locale: string }, passwordHash: string | null): Promise<{ existing: boolean }> {
+  const now = new Date().toISOString();
+  const accounts = (await getDb()).collection<PatientAccount>("patient_accounts");
+  const password = passwordHash ? { passwordHash, passwordSetAt: now } : {};
+  const known = await accountForPhone(digits);
+  if (known) {
+    await accounts.updateOne({ _id: known._id }, { $set: { phoneVerifiedAt: now, updatedAt: now, ...(known.passwordHash ? {} : password) } });
+    return { existing: true };
+  }
+  const [firstName = "", ...rest] = details.name.trim().split(/\s+/);
+  await accounts.updateOne(
+    { _id: phoneAccountId(digits) },
+    {
+      $set: { phoneVerifiedAt: now, updatedAt: now, ...password },
+      // accountForPhone reads dial and phone together, so the whole number may stand in one of them.
+      $setOnInsert: { email: "", firstName, lastName: rest.join(" "), country: details.country, dial: "", phone: normalisePhone(digits), locale: details.locale, createdAt: now },
+    },
+    { upsert: true },
+  );
+  return { existing: false };
+}
+
+/** Signs in to an account by the key it is kept under: a proved email, or a proved mobile number. */
+export async function startAccountSession(account: Pick<PatientAccount, "_id">, options: SessionOptions = {}): Promise<void> {
+  if (account._id.startsWith("tel:")) await startPatientSession(account._id.slice(4), options);
+  else await startPatientEmailSession(account._id, options);
+}
+
 export async function startPatientEmailSession(email: string, options: SessionOptions = {}): Promise<void> {
   await setSession(`e:${normaliseEmail(email)}`, options);
 }

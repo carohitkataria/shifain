@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import { PARTNER_LEAD_STATUSES, deletePartnerLead, setPartnerLeadStatus } from "@/lib/partner-leads";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -465,4 +466,15 @@ export async function deleteLeadAction(formData: FormData) {
   }
   revalidatePath("/admin/leads");
   redirect("/admin/leads?saved=deleted");
+}
+
+/** A doctor, laboratory or clinic whose name was printed on patients' reports: how far the partner talk has got. */
+export async function partnerLeadAction(formData: FormData) {
+  await guard();
+  const id = String(formData.get("id") ?? "").slice(0, 200);
+  const status = PARTNER_LEAD_STATUSES.find((item) => item === formData.get("status"));
+  if (id && formData.get("remove") === "1") await deletePartnerLead(id);
+  else if (id && status) await setPartnerLeadStatus(id, status);
+  revalidatePath("/admin/leads");
+  redirect("/admin/leads?saved=1#partners");
 }

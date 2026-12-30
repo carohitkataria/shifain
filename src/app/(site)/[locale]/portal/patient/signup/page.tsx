@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertCircle, ArrowLeft, ArrowRight, KeyRound, Languages, LogIn, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, KeyRound, LogIn, ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/patient-app/AuthShell";
 import { SignUpFields } from "@/components/patient-app/SignUpFields";
 import { PasswordInput } from "@/components/patient-app/PasswordInput";
@@ -9,7 +9,7 @@ import { readPendingContact } from "@/lib/pending-signin";
 import { isDatabaseConfigured } from "@/lib/db";
 import { APP } from "@/lib/patient-app-copy";
 import { LOGIN, SIGNUP } from "@/lib/patient-login-copy";
-import { LOCALES, LOCALE_META, DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { t } from "@/lib/localize";
 import { signUpAction, verifySignUpAction } from "../actions";
 import { LEGAL_COMMON } from "@/lib/legal-copy";
@@ -18,11 +18,10 @@ import { MIN_PASSWORD } from "@/lib/password-hash";
 export const dynamic = "force-dynamic";
 
 /**
- * Create an account, in the same frame as the sign-in page: name, gender,
- * address, contact number, email, how to be reached, preferred language and a
- * password; then a six-digit code to the email and, where a phone sender is
- * set up, one to the mobile (SMS, WhatsApp or Telegram, as the country
- * prefers). The account opens with that password once the codes come back.
+ * Create an account without a case, in the same frame as the sign-in page:
+ * name, country, mobile, email and a password; then a six-digit code to the
+ * email and, where a phone sender is set up, one to the mobile. Most patients
+ * never need it: uploading reports opens the account too, so it says that first.
  */
 export default async function PatientSignUpPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ sent?: string; email?: string; dev?: string; error?: string; pc?: string; via?: string; pdev?: string }> }) {
   const { locale: raw } = await params;
@@ -39,7 +38,6 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
     code: APP.errors.code,
     "phone-code": SIGNUP.errPhoneCode,
     "password-short": SIGNUP.errPasswordShort,
-    "password-mismatch": SIGNUP.errPasswordMismatch,
   };
   const error = query.error ? (ERRORS[query.error] ?? APP.errors.details) : null;
   const codeStep = Boolean(query.sent && email);
@@ -117,6 +115,12 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
         </form>
       ) : (
         <form action={signUpAction} className="pl-form">
+          <p className="pl-lead">
+            {t(SIGNUP.uploadFirst, locale)}{" "}
+            <Link href={`/${locale}#quote-form`} className="pl-text-link">
+              {t(SIGNUP.uploadLink, locale)}
+            </Link>
+          </p>
           <input type="hidden" name="locale" value={locale} />
           <div className="pl-two">
             <label className="pl-field">
@@ -133,65 +137,23 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
             </label>
           </div>
 
-          <fieldset className="pl-field pl-fieldset">
-            <legend className="pl-label">{t(APP.iAm, locale)}</legend>
-            <div className="pl-choices">
-              {(["female", "male", "unspecified"] as const).map((value, index) => (
-                <label key={value}>
-                  <input type="radio" name="gender" value={value} required={index === 0} />
-                  <span>{t(value === "unspecified" ? SIGNUP.preferNot : APP[value], locale)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
           <SignUpFields
             locale={locale}
             email={email}
             labels={{
-              address: t(SIGNUP.address, locale),
-              addressPlaceholder: t(SIGNUP.addressPlaceholder, locale),
-              city: t(SIGNUP.city, locale),
-              pin: t(SIGNUP.pin, locale),
               country: t(SIGNUP.country, locale),
               choose: t(APP.choose, locale),
               phone: t(SIGNUP.phone, locale),
               code: t(SIGNUP.code, locale),
               mobile: t(APP.mobile, locale),
               email: t(SIGNUP.email, locale),
-              reachMe: t(APP.reachMeSignup, locale),
-              tapToChange: t(APP.tapToChange, locale),
-              suggested: t(APP.suggested, locale),
-              telegram: t(APP.telegram, locale),
-              whatsapp: t(APP.whatsapp, locale),
-              call: t(APP.call, locale),
             }}
           />
 
           <label className="pl-field">
-            <span className="pl-label">{t(SIGNUP.language, locale)}</span>
-            <span className="pl-input pl-select">
-              <Languages size={18} strokeWidth={1.75} aria-hidden="true" />
-              <select name="language" defaultValue={locale} required>
-                {LOCALES.map((code) => (
-                  <option key={code} value={code}>
-                    {LOCALE_META[code].label}
-                  </option>
-                ))}
-              </select>
-            </span>
+            <span className="pl-label">{t(SIGNUP.password, locale)}</span>
+            <PasswordInput name="password" id="pl-new-password" autoComplete="new-password" minLength={MIN_PASSWORD} show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(SIGNUP.passwordPlaceholder, locale)} />
           </label>
-
-          <div className="pl-two">
-            <label className="pl-field">
-              <span className="pl-label">{t(SIGNUP.password, locale)}</span>
-              <PasswordInput name="password" id="pl-new-password" autoComplete="new-password" minLength={MIN_PASSWORD} show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(SIGNUP.passwordPlaceholder, locale)} />
-            </label>
-            <label className="pl-field">
-              <span className="pl-label">{t(SIGNUP.passwordAgain, locale)}</span>
-              <PasswordInput name="passwordAgain" id="pl-new-password-again" autoComplete="new-password" minLength={MIN_PASSWORD} show={t(LOGIN.showPassword, locale)} hide={t(LOGIN.hidePassword, locale)} placeholder={t(SIGNUP.passwordAgainPlaceholder, locale)} />
-            </label>
-          </div>
 
           <label className="pl-check pl-agree">
             <input type="checkbox" name="agree" value="yes" required />

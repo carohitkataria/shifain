@@ -41,6 +41,9 @@ export async function GET(request: NextRequest) {
       // Signed in: to the account's home, where the plan is shown being prepared.
       target = `/${locale}/portal/patient?case=${record._id}&done=case`;
       opened = record._id;
+    } else if (record?.status === "draft" && record.intake && !record.intake.confirmedAt) {
+      // Reports uploaded but never confirmed: back to the form that has them, not to an account.
+      target = `/${locale}#quote-form`;
     } else if (record?.status === "draft") {
       target = `${portal}?done=draft-other`;
     }

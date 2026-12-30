@@ -4,9 +4,10 @@ import { loadApp, type AppProps } from "@/lib/patient-app";
 import { visaOf, visaPathOf } from "@/lib/visa";
 import { DATE_FIELDS, DETAIL_FIELDS, STEP_OWNER, VISA_FREE, detailProblems, progress, routesFor, stateOf, stepsFor, whoseTurn, type VisaRoute, type VisaStep } from "@/lib/visa-rules";
 import { documentList } from "@/lib/journey-rules";
+import { samePerson } from "@/lib/case-reader-rules";
 import { VISA } from "@/lib/visa-copy";
 import { t } from "@/lib/localize";
-import { ownVisaAction, saveVisaDetailsAction, uploadVisaFileAction, visaRouteAction } from "../../visa-actions";
+import { ownVisaAction, passportNameAction, saveVisaDetailsAction, uploadVisaFileAction, visaRouteAction } from "../../visa-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function VisaPage(props: AppProps) {
   const notice = raw.ok ? (
     <p className="a-hint" role="status">
       <AppIcon name="check" />
-      <span>{t(raw.ok === "uploaded" ? VISA.uploaded : raw.ok === "exempt" ? VISA.exemptDone : VISA.saved, locale)}</span>
+      <span>{t(raw.ok === "read" ? VISA.passportRead : raw.ok === "uploaded" ? VISA.uploaded : raw.ok === "exempt" ? VISA.exemptDone : VISA.saved, locale)}</span>
     </p>
   ) : raw.err ? (
     <p className="a-hint a-alert" role="alert">
@@ -196,6 +197,28 @@ export default async function VisaPage(props: AppProps) {
     </>
   );
 
+  const upload = (step: VisaStep) => {
+    const state = stateOf(visa, step);
+    return (
+    <form key={step} action={uploadVisaFileAction} encType="multipart/form-data" className="a-card a-pad a-sec">
+      {hidden}
+      <input type="hidden" name="step" value={step} />
+      <div className="a-row" style={{ gap: 8, alignItems: "center" }}>
+        <b style={{ fontSize: 14, flex: 1 }}>{t(VISA.steps[step], locale)}</b>
+        <span className={`a-pill ${state.status === "done" ? "t-ok" : ""}`}>{t(VISA.status[state.status], locale)}</span>
+      </div>
+      <small className="a-tiny a-muted">{t(VISA.hints[step as keyof typeof VISA.hints], locale)}</small>
+      {state.status === "rejected" && state.note ? <small style={{ display: "block", color: "var(--rose)" }}>{state.note}</small> : null}
+      {isPatient ? (
+        <span className="a-row" style={{ gap: 8, marginTop: 8 }}>
+          <input type="file" name="file" required accept={step === "photo" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png,image/webp"} className="a-input" style={{ flex: 1 }} />
+          <button className="a-btn a-btn-s">{t(state.status === "done" ? VISA.replace : VISA.upload, locale)}</button>
+        </span>
+      ) : null}
+    </form>
+    );
+  };
+
   const checklist = (
     <aside className="a-visa-side a-card a-pad">
       <b style={{ fontSize: 14 }}>{t(VISA.checklist, locale)}</b>
@@ -252,7 +275,18 @@ export default async function VisaPage(props: AppProps) {
             </a>
           ) : null}
 
-          <form action={saveVisaDetailsAction} className="a-card a-pad">
+          {isPatient && details?.fullName && record.patient.name && !samePerson(details.fullName, record.patient.name) ? (
+            <form action={passportNameAction} className="a-card a-pad" style={{ marginBottom: 12 }}>
+              {hidden}
+              <p style={{ fontSize: 13.5 }}>{t(VISA.nameDiffers(details.fullName, record.patient.name), locale)}</p>
+              <button className="a-btn a-btn-t" style={{ marginTop: 10 }}>
+                {t(VISA.usePassportName, locale)}
+              </button>
+            </form>
+          ) : null}
+
+          {upload("passport")}
+          <form action={saveVisaDetailsAction} className="a-card a-pad a-sec">
             {hidden}
             <b style={{ fontSize: 14, display: "block" }}>{t(VISA.steps.details, locale)}</b>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "0 12px" }}>
@@ -283,27 +317,7 @@ export default async function VisaPage(props: AppProps) {
             ) : null}
           </form>
 
-          {UPLOADS.filter((step) => steps.includes(step)).map((step) => {
-            const state = stateOf(visa, step);
-            return (
-              <form key={step} action={uploadVisaFileAction} encType="multipart/form-data" className="a-card a-pad a-sec">
-                {hidden}
-                <input type="hidden" name="step" value={step} />
-                <div className="a-row" style={{ gap: 8, alignItems: "center" }}>
-                  <b style={{ fontSize: 14, flex: 1 }}>{t(VISA.steps[step], locale)}</b>
-                  <span className={`a-pill ${state.status === "done" ? "t-ok" : ""}`}>{t(VISA.status[state.status], locale)}</span>
-                </div>
-                <small className="a-tiny a-muted">{t(VISA.hints[step as keyof typeof VISA.hints], locale)}</small>
-                {state.status === "rejected" && state.note ? <small style={{ display: "block", color: "var(--rose)" }}>{state.note}</small> : null}
-                {isPatient ? (
-                  <span className="a-row" style={{ gap: 8, marginTop: 8 }}>
-                    <input type="file" name="file" required accept={step === "photo" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png,image/webp"} className="a-input" style={{ flex: 1 }} />
-                    <button className="a-btn a-btn-s">{t(state.status === "done" ? VISA.replace : VISA.upload, locale)}</button>
-                  </span>
-                ) : null}
-              </form>
-            );
-          })}
+          {UPLOADS.filter((step) => step !== "passport" && steps.includes(step)).map(upload)}
           {granted.status !== "done" ? switchLink("own") : null}
         </div>
         {checklist}

@@ -7,7 +7,7 @@ import { notifyPartner } from "./telegram-notify";
 import type { PartnerUser } from "./partner-auth";
 
 /** How soon a coordinator should pick up a case that needs a person. */
-export const REPLY_TARGET_HOURS = 24;
+export const REPLY_TARGET_HOURS = 48;
 
 /**
  * Tells the team a case needs a person now — the automatic plan failed, files

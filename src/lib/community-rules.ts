@@ -5,13 +5,13 @@
  * scripts/test/community.test.mts.
  *
  *   - Everyone who signs in (a patient, or a family member the patient
- *     invited) has their own profile: name, city, country and photo.
- *   - Profiles are seen by other signed-in patients unless privacy mode is on.
- *     A private profile is left out of the list and cannot be sent a request;
+ *     invited) has their own profile: name, city and country, nothing else.
+ *   - Joining is their choice: nobody is listed until they say yes, and they
+ *     can leave again. Someone who is not listed cannot be sent a request;
  *     people already connected still see each other.
  *   - A request is accepted or rejected by the person it was sent to. After a
  *     rejection the sender cannot ask again for seven days.
- *   - Once connected, the two see each other's contact number and can chat.
+ *   - Once connected, the two can chat. Phone numbers and photos are never shown.
  */
 
 export const REJECT_BLOCK_DAYS = 7;
@@ -28,14 +28,15 @@ export type CommunityProfile = {
   name: string;
   city: string | null;
   country: string | null;
-  photoId: string | null;
-  /** The number shown to connections only. */
-  phone: string | null;
-  private: boolean;
+  /** When they agreed to be listed; null or missing (profiles made before joining was a choice) means they have not. */
+  optedInAt?: string | null;
   locale: string;
   createdAt: string;
   updatedAt: string;
 };
+
+/** Whether other patients may find this person: only after they joined. */
+export const isListed = (profile: Pick<CommunityProfile, "optedInAt">) => Boolean(profile.optedInAt);
 
 export type RequestStatus = "pending" | "accepted" | "rejected";
 
@@ -78,7 +79,7 @@ export function relationBetween(me: string, other: string, requests: ConnectionR
 export type SendCheck = { ok: true } | { ok: false; reason: "self" | "private" | "connected" | "pending" | "received" | "blocked"; until?: string };
 
 /** Whether I may send this person a request now. */
-export function maySendRequest(me: string, other: Pick<CommunityProfile, "_id" | "private">, requests: ConnectionRequest[], now: number = Date.now()): SendCheck {
+export function maySendRequest(me: string, other: Pick<CommunityProfile, "_id" | "optedInAt">, requests: ConnectionRequest[], now: number = Date.now()): SendCheck {
   const relation = relationBetween(me, other._id, requests, now);
   switch (relation.state) {
     case "self":
@@ -92,18 +93,18 @@ export function maySendRequest(me: string, other: Pick<CommunityProfile, "_id" |
     case "blocked":
       return { ok: false, reason: "blocked", until: relation.until };
   }
-  if (other.private) return { ok: false, reason: "private" };
+  if (!isListed(other)) return { ok: false, reason: "private" };
   return { ok: true };
 }
 
-/** Whether I may see this profile at all: my own, a public one, or someone I am connected to. */
-export function mayView(me: string, profile: Pick<CommunityProfile, "_id" | "private">, requests: ConnectionRequest[]): boolean {
+/** Whether I may see this profile at all: my own, a listed one, or someone I am connected to. */
+export function mayView(me: string, profile: Pick<CommunityProfile, "_id" | "optedInAt">, requests: ConnectionRequest[]): boolean {
   if (profile._id === me) return true;
-  if (!profile.private) return true;
+  if (isListed(profile)) return true;
   return relationBetween(me, profile._id, requests).state === "connected";
 }
 
-/** Contact number and chat: connected people only. */
+/** Chat: connected people only. */
 export const mayContact = (relation: Relation) => relation.state === "connected";
 
 const same = (a: string | null | undefined, b: string | null | undefined) =>

@@ -16,6 +16,7 @@ import {
   type PlanTile,
   type TodoItem,
 } from "./journey-rules";
+import { hasAccepted, patientItems, stepOf, type StepState } from "./flow-rules";
 import { COUNTRY_BY_NAME } from "./countries";
 import { readOr } from "./db";
 import type { Doctor, HospitalDoctorLink } from "./catalogue";
@@ -39,6 +40,8 @@ export type AppData = {
   record: JourneyCase | null;
   ctx: CareContext | null;
   today: string;
+  /** The one step the case is on, and whose turn it is. */
+  step: StepState;
   todo: TodoItem[];
   events: CalendarEvent[];
   tiles: PlanTile[];
@@ -86,7 +89,8 @@ export async function buildApp(locale: Locale, content: SiteContent, portal: Por
     record,
     ctx,
     today,
-    todo: record ? todoList(record) : [],
+    step: stepOf(record, today),
+    todo: record ? patientItems(todoList(record), hasAccepted(record) && stepOf(record, today).step < 7) : [],
     events: record ? calendarEvents(record, { doctorVisits: ctx?.doctorVisits }) : [],
     tiles: record ? planTiles(record, { driver: ctx?.driver?.name, hotel: ctx?.hotel?.name, interpreter: ctx?.interpreter?.name }) : [],
     feed,

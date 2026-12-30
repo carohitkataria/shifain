@@ -15,8 +15,10 @@ register(
     encodeURIComponent(`
       const FAKE_DB = ${JSON.stringify(fakes + "db.mts")};
       const FAKE_HEADERS = ${JSON.stringify(fakes + "next-headers.mts")};
+      const FAKE_SERVER = ${JSON.stringify(fakes + "next-server.mts")};
       export async function resolve(specifier, context, next) {
         if (specifier === "next/headers") return { url: FAKE_HEADERS, shortCircuit: true };
+        if (specifier === "next/server") return { url: FAKE_SERVER, shortCircuit: true };
         let result;
         try {
           result = await next(specifier, context);

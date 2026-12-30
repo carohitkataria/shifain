@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { AppShell, href } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
@@ -6,7 +5,7 @@ import { ChatRefresh } from "@/components/patient-app/ChatRefresh";
 import { fmtDay } from "@/components/patient-app/view";
 import { initials, loadApp, type AppData, type AppProps } from "@/lib/patient-app";
 import { conversation, myProfile, profilesById, publicProfiles, requestsOf, unreadFrom } from "@/lib/community";
-import { closeness, mayContact, relationBetween, sortForMe, type CommunityProfile, type Relation } from "@/lib/community-rules";
+import { closeness, isListed, mayContact, relationBetween, sortForMe, type CommunityProfile, type Relation } from "@/lib/community-rules";
 import { COMMUNITY as C } from "@/lib/community-copy";
 import { t } from "@/lib/localize";
 import type { Locale } from "@/lib/i18n";
@@ -14,7 +13,6 @@ import {
   chatAction,
   connectAction,
   decideAction,
-  photoAction,
   removeConnectionAction,
   saveProfileAction,
   withdrawAction,
@@ -28,10 +26,10 @@ const ID = /^pr_[a-f0-9]{18}$/;
 
 /**
  * Connections: patients and family members from the same city and country.
- * Everyone signed in has their own profile (name, city, country, photo),
- * seen by other patients unless privacy mode is on. A request is accepted or
- * rejected; a rejection pauses the sender for seven days (the notice is shown
- * before rejecting). Connected people see each other's number and can chat.
+ * Joining is a choice: until then nobody sees them, and they are asked first.
+ * Others see a name, city and country, never a number or photo. A request is
+ * accepted or rejected; a rejection pauses the sender for seven days (the
+ * notice is shown before rejecting). Connected people can chat.
  */
 export default async function ConnectionsPage(props: AppProps) {
   const app = await loadApp(props);
@@ -44,7 +42,7 @@ export default async function ConnectionsPage(props: AppProps) {
 
   // Everyone this page may name: the people list, and anyone in a request with me.
   const involved = requests.flatMap((item) => [item.from, item.to]).filter((id) => id !== me._id);
-  const [people, known, unread] = await Promise.all([tab === "people" ? publicProfiles(me._id) : Promise.resolve([]), profilesById(involved), unreadFrom(me._id)]);
+  const [people, known, unread] = await Promise.all([tab === "people" && isListed(me) ? publicProfiles(me._id) : Promise.resolve([]), profilesById(involved), unreadFrom(me._id)]);
   const relationOf = (id: string) => relationBetween(me._id, id, requests);
   const incoming = requests.filter((item) => item.to === me._id && item.status === "pending");
   const outgoing = requests.filter((item) => item.from === me._id && item.status === "pending");
@@ -71,6 +69,8 @@ export default async function ConnectionsPage(props: AppProps) {
   let body: React.ReactNode;
   if (chatWith) {
     body = await chatView(app, me, chatWith, known.get(chatWith) ?? null, relationOf(chatWith));
+  } else if (tab === "people" && !isListed(me)) {
+    body = <ProfileForm app={app} me={me} joining />;
   } else if (tab === "people") {
     const q = (raw.q ?? "").trim().toLowerCase().slice(0, 60);
     const shown = sortForMe(me, people).filter((person) => !q || person.name.toLowerCase().includes(q) || (person.city ?? "").toLowerCase().includes(q));
@@ -184,16 +184,6 @@ export default async function ConnectionsPage(props: AppProps) {
             <span className="a-t">
               <b>{person.name}</b>
               <small>{placeOf(person)}</small>
-              <small>
-                {t(C.phone, locale)}:{" "}
-                {person.phone ? (
-                  <a href={`tel:${person.phone.replace(/[^\d+]/g, "")}`} style={{ fontWeight: 700, color: "var(--primary)" }}>
-                    {person.phone}
-                  </a>
-                ) : (
-                  t(C.noPhone, locale)
-                )}
-              </small>
             </span>
             <span className="a-row" style={{ gap: 6 }}>
               <Link href={href(app, "companions", `chat=${person._id}`)} className="a-btn a-btn-p" style={{ minHeight: 36, padding: "0 12px" }}>
@@ -225,10 +215,10 @@ export default async function ConnectionsPage(props: AppProps) {
   return (
     <AppShell app={app} section="companions" title={t(C.title, locale)} tabs={tabs}>
       <p className="a-tiny a-muted">{t(C.lead, locale)}</p>
-      {me.private ? (
+      {tab !== "people" && !isListed(me) ? (
         <p className="a-hint">
           <AppIcon name="lock" />
-          <span>{t(C.privateNow, locale)}</span>
+          <span>{t(C.notListed, locale)}</span>
         </p>
       ) : null}
       {ok ? (
@@ -263,10 +253,8 @@ function Fields({ locale, other }: { locale: Locale; other: string }) {
   );
 }
 
-function Avatar({ person, size = 40 }: { person: Pick<CommunityProfile, "name" | "photoId">; size?: number }) {
-  return person.photoId ? (
-    <Image src={`/api/patient/community/photo/${person.photoId}`} alt="" width={size} height={size} unoptimized style={{ width: size, height: size, borderRadius: 12, objectFit: "cover", flex: "none" }} />
-  ) : (
+function Avatar({ person, size = 40 }: { person: Pick<CommunityProfile, "name">; size?: number }) {
+  return (
     <span className="a-av" style={{ width: size, height: size, borderRadius: 12, fontSize: 13 }}>
       {initials(person.name)}
     </span>
@@ -370,7 +358,7 @@ async function chatView(app: AppData, me: CommunityProfile, otherId: string, oth
           <Avatar person={other} size={36} />
           <span className="a-t">
             <b>{other.name}</b>
-            <small className="a-muted">{other.phone ?? placeOf(other)}</small>
+            <small className="a-muted">{placeOf(other)}</small>
           </span>
         </div>
         <div className="a-bubbles">
@@ -395,41 +383,18 @@ async function chatView(app: AppData, me: CommunityProfile, otherId: string, oth
 const fmtTime = (iso: string, locale: Locale) =>
   new Date(iso).toLocaleString(locale === "oz" ? "uz" : locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function ProfileForm({ app, me }: { app: AppData; me: CommunityProfile }) {
+/** What others will see, and the choice to be listed. `joining`: the first time, before they have agreed. */
+function ProfileForm({ app, me, joining = false }: { app: AppData; me: CommunityProfile; joining?: boolean }) {
   const { locale } = app;
   return (
     <>
       <p className="a-hint">
         <AppIcon name="users" />
-        <span>{t(C.profileLead, locale)}</span>
+        <span>{t(joining ? C.joinLead : C.profileLead, locale)}</span>
       </p>
-      <div className="a-card a-pad a-sec">
-        <div className="a-row" style={{ gap: 12, alignItems: "center" }}>
-          <Avatar person={me} size={64} />
-          <form action={photoAction} encType="multipart/form-data" style={{ flex: 1 }}>
-            <input type="hidden" name="locale" value={locale} />
-            <label className="a-field" style={{ marginTop: 0 }}>
-              <span>{t(C.photo, locale)}</span>
-              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required className="a-input" />
-            </label>
-            <small className="a-tiny a-muted">{t(C.photoHint, locale)}</small>
-            <span className="a-row" style={{ gap: 8, marginTop: 8 }}>
-              <button className="a-btn a-btn-s" style={{ minHeight: 36 }}>
-                {t(C.uploadPhoto, locale)}
-              </button>
-            </span>
-          </form>
-        </div>
-        {me.photoId ? (
-          <form action={photoAction} style={{ marginTop: 8 }}>
-            <input type="hidden" name="locale" value={locale} />
-            <input type="hidden" name="remove" value="1" />
-            <button className="a-link">{t(C.removePhoto, locale)}</button>
-          </form>
-        ) : null}
-      </div>
       <form action={saveProfileAction} className="a-card a-pad a-sec">
         <input type="hidden" name="locale" value={locale} />
+        {joining ? <input type="hidden" name="from" value="join" /> : null}
         <label className="a-field" style={{ marginTop: 0 }}>
           <span>{t(C.name, locale)}</span>
           <input className="a-input" name="name" defaultValue={me.name} required maxLength={80} />
@@ -444,19 +409,15 @@ function ProfileForm({ app, me }: { app: AppData; me: CommunityProfile }) {
             <input className="a-input" name="country" defaultValue={me.country ?? ""} maxLength={80} />
           </label>
         </div>
-        <label className="a-field">
-          <span>{t(C.phoneShared, locale)}</span>
-          <input className="a-input" name="phone" type="tel" defaultValue={me.phone ?? ""} maxLength={30} />
-        </label>
         <label className="a-tog-label" style={{ marginTop: 14 }}>
           <span style={{ flex: 1 }}>
-            <b style={{ fontSize: 14, display: "block" }}>{t(C.privacy, locale)}</b>
-            <span className="a-tiny a-muted">{t(C.privacyHint, locale)}</span>
+            <b style={{ fontSize: 14, display: "block" }}>{t(C.listed, locale)}</b>
+            <span className="a-tiny a-muted">{t(C.listedHint, locale)}</span>
           </span>
-          <input type="checkbox" name="private" defaultChecked={me.private} style={{ width: 22, height: 22, accentColor: "var(--primary)" }} />
+          <input type="checkbox" name="listed" required={joining} defaultChecked={isListed(me)} style={{ width: 22, height: 22, accentColor: "var(--primary)" }} />
         </label>
         <button className="a-btn a-btn-p a-w" style={{ marginTop: 14 }}>
-          {t(C.save, locale)}
+          {t(joining ? C.join : C.save, locale)}
         </button>
       </form>
     </>

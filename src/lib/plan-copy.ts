@@ -137,9 +137,9 @@ export const PLAN_COPY = {
   next: {
     title: l("What happens next", "Что дальше", "Keyin nima bo'ladi"),
     steps: [
-      l("A coordinator who speaks {language} reviews your case — usually within 24 hours.", "Координатор, говорящий на {language}, изучит ваш случай — обычно в течение 24 часов.", "{language} tilida gapiradigan koordinator holatingizni ko'rib chiqadi — odatda 24 soat ichida."),
-      l("The treating hospital confirms the plan and the price within 48 hours.", "Клиника подтверждает план и стоимость в течение 48 часов.", "Shifoxona reja va narxni 48 soat ichida tasdiqlaydi."),
-      l("Then we arrange your visa invitation, travel, stay and a translator.", "Затем мы оформляем приглашение для визы, поездку, проживание и переводчика.", "So'ng viza taklifnomasi, safar, turar joy va tarjimonni tashkil qilamiz."),
+      l("A coordinator who speaks {language} checks your case and replies within 48 hours, usually the same day.", "Координатор, говорящий на {language}, проверит ваш случай и ответит в течение 48 часов, обычно в тот же день.", "{language} tilida gapiradigan koordinator holatingizni tekshiradi va 48 soat ichida, odatda shu kuniyoq javob beradi."),
+      l("You choose a hospital and doctor. The hospital reads your case without your name and confirms the price before you fly.", "Вы выбираете клинику и врача. Клиника читает ваш случай без имени и подтверждает цену до вылета.", "Siz shifoxona va shifokorni tanlaysiz. Shifoxona holatingizni ismingizsiz o'qiydi va narxni uchishingizdan oldin tasdiqlaydi."),
+      l("Once you accept the price, we arrange the visa, travel, stay and a translator.", "Когда вы согласитесь с ценой, мы оформим визу, поездку, проживание и переводчика.", "Narxga rozi bo'lganingizdan keyin viza, safar, turar joy va tarjimonni tashkil qilamiz."),
     ],
     language: { en: l("English", "английском", "ingliz"), ru: l("Russian", "русском", "rus"), uz: l("Uzbek", "узбекском", "o'zbek") },
     follow: l("Follow your case", "Следите за своим случаем", "Holatingizni kuzating"),
@@ -163,7 +163,7 @@ export const PLAN_COPY = {
   days: l("days in India in total", "дней в Индии всего", "kun Hindistonda jami"),
   itinerary: l("Your journey", "Ваш маршрут", "Sizning safaringiz"),
   packageTitle: l("Your package", "Ваш пакет", "Sizning paketingiz"),
-  saveChoices: l("Choose and save your trip options", "Выбрать и сохранить параметры поездки", "Safar parametrlarini tanlash va saqlash"),
+  saveChoices: l("Choose your hospital and doctor", "Выбрать клинику и врача", "Shifoxona va shifokorni tanlash"),
   packageNote: l(
     "Switch anything off that you do not need. The estimate updates as you go.",
     "Отключите всё, что вам не нужно. Смета пересчитается сразу.",
@@ -174,14 +174,14 @@ export const PLAN_COPY = {
   optional: l("Optional", "По желанию", "Ixtiyoriy"),
   total: l("Estimated total", "Предварительная сумма", "Taxminiy summa"),
   indicative: l(
-    "Indicative range from our own research, not yet a hospital quote. The treating hospital confirms your guaranteed price within 48 hours, and you are not charged more than it unless something new is found during treatment.",
-    "Ориентировочный диапазон по нашим данным, это ещё не счёт клиники. Клиника подтвердит гарантированную цену в течение 48 часов; больше вы не заплатите, если во время лечения не обнаружится что-то новое.",
-    "Bu bizning tadqiqotimizga asoslangan taxminiy oraliq, hali shifoxona narxi emas. Shifoxona kafolatlangan narxni 48 soat ichida tasdiqlaydi; davolash paytida yangi narsa topilmasa, ko'proq to'lamaysiz.",
+    "Indicative range from our own research, not yet a hospital quote. The hospital confirms your price before you fly.",
+    "Ориентировочный диапазон по нашим данным, это ещё не счёт клиники. Клиника подтвердит цену до вашего вылета.",
+    "Bu bizning tadqiqotimizga asoslangan taxminiy oraliq, hali shifoxona narxi emas. Shifoxona narxni uchishingizdan oldin tasdiqlaydi.",
   ),
   noEstimate: l(
-    "We do not publish a figure for this pathway yet. Your coordinator brings you the hospital's quoted price within 48 hours.",
-    "По этому направлению мы пока не публикуем сумму. Координатор пришлёт цену клиники в течение 48 часов.",
-    "Bu yo'nalish bo'yicha hali summa e'lon qilmaymiz. Koordinator shifoxona narxini 48 soat ichida yuboradi.",
+    "We do not publish a figure for this pathway yet. Your coordinator brings you the price the hospital confirms.",
+    "По этому направлению мы пока не публикуем сумму. Координатор пришлёт цену, подтверждённую клиникой.",
+    "Bu yo'nalish bo'yicha hali summa e'lon qilmaymiz. Koordinator shifoxona tasdiqlagan narxni yuboradi.",
   ),
   questions: l("What we still need to ask you", "Что нам ещё нужно у вас уточнить", "Sizdan yana nimani so'rashimiz kerak"),
   missing: l("Reports that would sharpen this", "Документы, которые уточнят план", "Rejani aniqlashtiradigan hujjatlar"),
