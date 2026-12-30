@@ -4,12 +4,14 @@ import { HelpButton, OpenSheet, Sheet, ShareLocation, Toast } from "./client";
 import { Logo } from "@/components/Logo";
 import { APP } from "@/lib/patient-app-copy";
 import { initials, telHref, type AppData } from "@/lib/patient-app";
+import { partOpen, type AppPart } from "@/lib/flow-rules";
 import { t } from "@/lib/localize";
 import type { L } from "@/lib/content-types";
 
 export type Section =
   | "home"
   | "case"
+  | "options"
   | "calendar"
   | "reports"
   | "stay"
@@ -45,6 +47,11 @@ const DONE: Record<string, L> = {
     "So'rovingizda boshqa akkauntga tegishli telefon yoki pochta ko'rsatilgan, shuning uchun u ochilmadi. O'sha akkaunt bilan kiring yoki jamoamiz siz bilan bog'lanadi.",
   ),
   change: APP.changeRequested,
+  asked: l("Thank you. We check your case file and ask for the price.", "Спасибо. Мы проверим ваш случай и запросим цену.", "Rahmat. Holatingiz faylini tekshirib, narxni so'raymiz."),
+  accepted: l("Accepted. Now we prepare your trip.", "Принято. Теперь готовим поездку.", "Qabul qilindi. Endi safarga tayyorlanamiz."),
+  "price-changed": l("The hospital changed its reply. Please read it again.", "Клиника изменила ответ. Прочитайте его ещё раз.", "Shifoxona javobini o'zgartirdi. Qayta o'qing."),
+  paused: l("Paused. Your coordinator will write to you.", "На паузе. Координатор напишет вам.", "To'xtatildi. Koordinator sizga yozadi."),
+  slow: l("Too many changes at once. Try again in a while.", "Слишком много изменений. Попробуйте позже.", "Juda ko'p o'zgarish. Birozdan keyin urinib ko'ring."),
   removed: l("Removed", "Удалено", "O'chirildi"),
   uploaded: l("Uploaded — your coordinator checks it", "Загружено — координатор проверит", "Yuklandi — koordinator tekshiradi"),
   "upload-failed": l("Nothing uploaded — PDF or photo, up to 14 MB", "Ничего не загружено — PDF или фото до 14 МБ", "Hech narsa yuklanmadi — PDF yoki rasm, 14 MB gacha"),
@@ -159,6 +166,9 @@ export function AppShell({ app, section, title, children, sheets, tabs, wide = f
   const sub = record ? `${t(APP.caseShort, locale)} …${record._id.slice(-4)}${home && need ? ` · ${need}` : ""}` : "";
   const done = app.query.done ? DONE[app.query.done] ?? APP.saved : null;
   const emergency = ctx?.hospital?.emergencyPhone || ctx?.hospital?.phone || null;
+  // A part of the app appears when its step comes (cab and translator near the trip, not before).
+  const step = app.step.step;
+  const open = (key: string) => partOpen(key as AppPart, step);
   const nav: { key: Section; icon: string; label: L }[] = [
     { key: "home", icon: "home", label: APP.nav.home },
     { key: "case", icon: "case", label: APP.nav.case },
@@ -176,6 +186,7 @@ export function AppShell({ app, section, title, children, sheets, tabs, wide = f
     ],
     [
       { key: "case", icon: "case", label: APP.nav.case },
+      { key: "options", icon: "hospital", label: APP.titles.options },
       { key: "reports", icon: "file", label: APP.quickTiles.reports },
       { key: "payments", icon: "wallet", label: APP.quickTiles.payments },
     ],
@@ -221,7 +232,7 @@ export function AppShell({ app, section, title, children, sheets, tabs, wide = f
         </Link>
         {side.map((group, index) => (
           <ul key={index} className="a-side-list">
-            {group.map(link)}
+            {group.filter((item) => open(item.key)).map(link)}
           </ul>
         ))}
         <ul className="a-side-list a-side-foot">{footer.map(link)}</ul>
@@ -276,13 +287,26 @@ export function AppShell({ app, section, title, children, sheets, tabs, wide = f
             {t(item.label, locale)}
           </Link>
         ))}
-        <Link href={href(app, "translator")} className="a-cta" aria-label={t(APP.nav.translate, locale)} aria-current={section === "translate" ? "page" : undefined}>
-          <AppIcon name="translate" />
-        </Link>
-        <Link href={href(app, "calendar")} className="a-nv" aria-current={section === "calendar" ? "page" : undefined}>
-          <AppIcon name="calendar" />
-          {t(APP.nav.calendar, locale)}
-        </Link>
+        {open("translate") ? (
+          <Link href={href(app, "translator")} className="a-cta" aria-label={t(APP.nav.translate, locale)} aria-current={section === "translate" ? "page" : undefined}>
+            <AppIcon name="translate" />
+          </Link>
+        ) : (
+          <Link href={href(app, "messages")} className="a-cta" aria-label={t(APP.titles.messages, locale)} aria-current={section === "messages" ? "page" : undefined}>
+            <AppIcon name="chat" />
+          </Link>
+        )}
+        {open("calendar") ? (
+          <Link href={href(app, "calendar")} className="a-nv" aria-current={section === "calendar" ? "page" : undefined}>
+            <AppIcon name="calendar" />
+            {t(APP.nav.calendar, locale)}
+          </Link>
+        ) : (
+          <Link href={href(app, "reports")} className="a-nv" aria-current={section === "reports" ? "page" : undefined}>
+            <AppIcon name="file" />
+            {t(APP.quickTiles.reports, locale)}
+          </Link>
+        )}
         <OpenSheet id="more" className="a-nv">
           <AppIcon name="grid" />
           {t(APP.nav.more, locale)}
@@ -294,10 +318,11 @@ export function AppShell({ app, section, title, children, sheets, tabs, wide = f
           {tile("tasks", "alert", APP.quickTiles.tasks, href(app, "tasks"))}
           {tile("messages", "chat", APP.quickTiles.messages, href(app, "messages"))}
           {tile("reports", "file", APP.quickTiles.reports, href(app, "reports"))}
-          {tile("payments", "wallet", APP.quickTiles.payments, href(app, "payments"))}
-          {tile("stay", "plane", APP.quickTiles.stay, href(app, "stay"))}
+          {open("options") ? tile("options", "hospital", APP.titles.options, href(app, "options")) : null}
+          {open("payments") ? tile("payments", "wallet", APP.quickTiles.payments, href(app, "payments")) : null}
+          {open("stay") ? tile("stay", "plane", APP.quickTiles.stay, href(app, "stay")) : null}
           {tile("family", "family", APP.quickTiles.family, href(app, "family"))}
-          {tile("companions", "users", APP.quickTiles.companions, href(app, "companions"))}
+          {open("companions") ? tile("companions", "users", APP.quickTiles.companions, href(app, "companions")) : null}
           {tile("settings", "gear", APP.quickTiles.settings, href(app, "settings"))}
           {tile("help", "chat", APP.quickTiles.help, href(app, "help"))}
         </div>

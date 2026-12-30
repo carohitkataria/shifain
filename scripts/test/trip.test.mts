@@ -101,7 +101,8 @@ const src = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.
 assert.match(src("src/app/api/enquiry/route.ts"), /signedIn \? `\/\$\{locale\}\/portal\/patient\?case=\$\{record\._id\}&done=case`/);
 assert.match(src("src/app/api/case/activate/route.ts"), /target = `\/\$\{locale\}\/portal\/patient\?case=\$\{record\._id\}&done=case`/);
 const home = src("src/app/(site)/[locale]/portal/patient/(account)/page.tsx");
-assert.match(home, /record\.status === "planning" \? <PlanWaiting/, "the home shows the plan being written, and refreshes when it is ready");
+assert.match(home, /<CurrentStep app=\{app\}/, "the home opens with the step the case is on");
+assert.match(src("src/components/patient-app/CurrentStep.tsx"), /step\.key === "reading" \? <PlanWaiting/, "which shows the plan being written, and refreshes when it is ready");
 assert.match(home, /href\(app, "trip"\)/, "the home links to the trip draft");
 
 console.log("trip: draft choices, package lines, summary and landing pass");

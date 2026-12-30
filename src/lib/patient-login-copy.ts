@@ -85,9 +85,9 @@ export const LOGIN = {
     "Pochta yoki telefon va parol mos kelmadi. Parol hali yoʻqmi? Quyidagi kod bilan kiring va sozlamalarda parol oʻrnating.",
   ),
   errPlan: l(
-    "Sign in to see your plan. Use the email or mobile number on your case, or your case number.",
-    "Войдите, чтобы увидеть свой план: по почте или номеру телефона из заявки либо по номеру случая.",
-    "Rejangizni ko'rish uchun kiring: arizadagi email yoki telefon raqami yoki holat raqami bilan.",
+    "Sign in to see your plan. Use the email or mobile number on your case.",
+    "Войдите, чтобы увидеть свой план: по почте или номеру телефона из заявки.",
+    "Rejangizni ko'rish uchun kiring: arizadagi email yoki telefon raqami bilan.",
   ),
   /** After a plan request whose phone or email is already registered: it waits as a draft until they sign in. */
   heldRequest: l(
@@ -135,12 +135,11 @@ export const LOGIN = {
 /** Words of the patient sign-up page, which shares the sign-in page's frame. */
 export const SIGNUP = {
   title: l("Create account", "Создать аккаунт", "Akkaunt yaratish"),
+  uploadFirst: l("Have medical reports? You don't need this form: your account opens when you send them.", "Есть медицинские документы? Эта форма не нужна: аккаунт откроется, когда вы их отправите.", "Tibbiy hujjatlaringiz bormi? Bu shakl kerak emas: ularni yuborganingizda akkaunt ochiladi."),
+  uploadLink: l("Upload my reports", "Загрузить документы", "Hujjatlarimni yuklash"),
   password: l("Create a password", "Придумайте пароль", "Parol yarating"),
   passwordPlaceholder: l("At least 8 characters", "Не меньше 8 символов", "Kamida 8 ta belgi"),
-  passwordAgain: l("Repeat the password", "Повторите пароль", "Parolni takrorlang"),
-  passwordAgainPlaceholder: l("The same password again", "Тот же пароль ещё раз", "Xuddi shu parol"),
   errPasswordShort: l("Choose a password of at least 8 characters.", "Пароль должен быть не короче 8 символов.", "Parol kamida 8 ta belgidan iborat bo'lsin."),
-  errPasswordMismatch: l("The two passwords are not the same.", "Пароли не совпадают.", "Ikki parol bir xil emas."),
   emailCode: l("Code from your email", "Код из письма", "Pochtadagi kod"),
   phoneCode: l("Code sent to your mobile", "Код на телефон", "Telefonga kelgan kod"),
   phoneCodeLead: {

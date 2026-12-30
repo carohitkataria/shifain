@@ -16,6 +16,7 @@ import {
   type PlanTile,
   type TodoItem,
 } from "./journey-rules";
+import { hasAccepted, stepOf, type StepState } from "./flow-rules";
 import { COUNTRY_BY_NAME } from "./countries";
 import { readOr } from "./db";
 import type { Doctor, HospitalDoctorLink } from "./catalogue";
@@ -39,6 +40,8 @@ export type AppData = {
   record: JourneyCase | null;
   ctx: CareContext | null;
   today: string;
+  /** The one step the case is on, and whose turn it is. */
+  step: StepState;
   todo: TodoItem[];
   events: CalendarEvent[];
   tiles: PlanTile[];
@@ -61,6 +64,10 @@ export const loadApp = cache(async (props: AppProps): Promise<AppData> => {
   const [content, portal] = await Promise.all([getContent(), loadPortal(locale, query.case)]);
   return buildApp(locale, content, portal, query);
 });
+
+/** Passports, visas and cars are for later: before a hospital and price are accepted they are not asked for. */
+const TRAVEL: TodoItem["kind"][] = ["document", "family-passport", "visa"];
+export const openNow = (items: TodoItem[], accepted: boolean) => (accepted ? items : items.filter((item) => !TRAVEL.includes(item.kind)));
 
 /** The same, for a page that already loaded the portal (the older screens inside the app frame). */
 export async function buildApp(locale: Locale, content: SiteContent, portal: PortalData, query: AppData["query"]): Promise<AppData> {
@@ -86,7 +93,8 @@ export async function buildApp(locale: Locale, content: SiteContent, portal: Por
     record,
     ctx,
     today,
-    todo: record ? todoList(record) : [],
+    step: stepOf(record, today),
+    todo: record ? openNow(todoList(record), hasAccepted(record)) : [],
     events: record ? calendarEvents(record, { doctorVisits: ctx?.doctorVisits }) : [],
     tiles: record ? planTiles(record, { driver: ctx?.driver?.name, hotel: ctx?.hotel?.name, interpreter: ctx?.interpreter?.name }) : [],
     feed,

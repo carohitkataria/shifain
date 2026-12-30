@@ -6,6 +6,11 @@ member to a free treatment plan, through the chat, the voice assistant or the
 plan form. Everything on the page either builds trust for that step or gets
 out of the way.
 
+> Changed 2026-12-30: the first screen now has one main action (upload reports),
+> one other way in (tell us the problem) and one Help button. Chat and voice sit
+> behind Help, partner sections moved to the footer and `/partners`. The audit and
+> wireframes below describe the page before that; the design system still applies.
+
 ## 1. Audit of the page before this redesign
 
 Measured with Playwright at 390 × 844 (phone) and 1440 × 900 (desktop).

@@ -89,6 +89,9 @@ export async function openCase(input: {
 export async function activateDraft(reference: string): Promise<boolean> {
   const db = await getDb();
   const now = new Date().toISOString();
+  // A case the patient is still filling in opens only once they have confirmed what it says.
+  const draft = await db.collection<PatientCase>("cases").findOne({ _id: reference }, { projection: { intake: 1 } });
+  if (draft?.intake && !draft.intake.confirmedAt) return false;
   const claimed = await db.collection<PatientCase>("cases").findOneAndUpdate(
     { _id: reference, status: "draft" },
     { $set: { status: "planning", updatedAt: now } },

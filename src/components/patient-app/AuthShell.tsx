@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import Image from "next/image";
 import Link from "next/link";
-import "@fontsource/dm-serif-display/400.css";
 import { ClipboardCheck, Cross, HeartHandshake, Languages, UserRoundCheck } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -11,8 +10,6 @@ import { LOGIN } from "@/lib/patient-login-copy";
 import { t } from "@/lib/localize";
 import type { Locale } from "@/lib/i18n";
 import "@/app/(site)/[locale]/portal/patient/login/login.css";
-
-// The design's display face (DM Serif Display, from our own domain). It has no Cyrillic, so Russian and Uzbek (Cyrillic) headings fall back to Georgia.
 
 /** The welcome photo, once it is in public/patient-login; until then the story card stands on its purple wash alone. */
 const PHOTO = ["welcome.webp", "welcome.jpg", "welcome.png"].find((name) => fs.existsSync(path.join(process.cwd(), "public", "patient-login", name)));

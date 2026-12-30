@@ -92,7 +92,7 @@ export const VISA = {
     granted: l("E-visa issued", "Электронная виза выдана", "E-viza berildi"),
   } satisfies Record<VisaStep, L>,
   hints: {
-    passport: l("A clear scan or photo of the page with your photo. Valid at least 6 months after you arrive.", "Чёткий скан или фото страницы с фотографией. Срок действия — не менее 6 месяцев после приезда.", "Rasmli sahifaning aniq skani yoki surati. Kelganingizdan keyin kamida 6 oy amal qilishi kerak."),
+    passport: l("A clear scan or photo of the page with your photo. Valid at least 6 months after you arrive. Our AI reads it to fill in the form below; you check it.", "Чёткий скан или фото страницы с фотографией. Срок действия — не менее 6 месяцев после приезда. Наш ИИ прочитает его и заполнит анкету ниже; вы её проверите.", "Rasmli sahifaning aniq skani yoki surati. Kelganingizdan keyin kamida 6 oy amal qilishi kerak. Sun'iy intellektimiz uni o'qib, quyidagi anketani to'ldiradi; siz tekshirasiz."),
     photo: l("Recent, front-facing, white background, no glasses. JPG or PNG.", "Недавнее фото анфас, на белом фоне, без очков. JPG или PNG.", "Yaqinda olingan, to'g'ridan, oq fonda, ko'zoynaksiz. JPG yoki PNG."),
     reports: l("Your latest reports and your doctor's referral, if you have one.", "Последние результаты обследований и направление врача, если есть.", "So'nggi tahlillar va shifokor yo'llanmasi, agar bo'lsa."),
     attendants: l("The bio page of each person travelling with you (up to 2).", "Страница с фото каждого сопровождающего (до 2 человек).", "Siz bilan boradigan har bir kishining rasmli sahifasi (2 tagacha)."),
@@ -107,6 +107,14 @@ export const VISA = {
   saveDetails: l("Save details", "Сохранить данные", "Saqlash"),
   download: l("Download your e-visa", "Скачать электронную визу", "E-vizani yuklab olish"),
   saved: l("Saved", "Сохранено", "Saqlandi"),
+  passportRead: l("We filled in the form from your passport. Check every field, add what is missing, and save.", "Мы заполнили анкету по паспорту. Проверьте каждое поле, добавьте недостающее и сохраните.", "Anketani pasportingizdan to'ldirdik. Har bir maydonni tekshiring, yetishmaganini qo'shing va saqlang."),
+  nameDiffers: (passport: string, reports: string) =>
+    l(
+      `Your passport says “${passport}”, your reports say “${reports}”. The visa and the hospital need the passport name. Are they both you?`,
+      `В паспорте указано «${passport}», в документах — «${reports}». Для визы и клиники нужно имя из паспорта. Это один и тот же человек?`,
+      `Pasportda “${passport}”, hujjatlarda “${reports}” deb yozilgan. Viza va shifoxona uchun pasportdagi ism kerak. Ikkalasi ham sizmi?`,
+    ),
+  usePassportName: l("Yes, use the passport name", "Да, использовать имя из паспорта", "Ha, pasportdagi ismni ishlatish"),
   uploaded: l("Uploaded — the checklist is updated", "Загружено — список обновлён", "Yuklandi — ro'yxat yangilandi"),
   badFile: l("That file could not be used. Upload a PDF or a photo up to 14 MB.", "Этот файл не подходит. Загрузите PDF или фото до 14 МБ.", "Bu fayl mos emas. 14 MB gacha PDF yoki rasm yuklang."),
   fixDetails: l("Some details need attention: see the marked fields.", "Некоторые данные требуют внимания — см. отмеченные поля.", "Ba'zi ma'lumotlarni to'g'rilash kerak — belgilangan maydonlarga qarang."),

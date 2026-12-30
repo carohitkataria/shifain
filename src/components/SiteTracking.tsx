@@ -94,20 +94,20 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
 
 const NOTICE = {
   en: {
-    text: "We use cookies (Google Analytics and Microsoft Clarity) to see how visitors use Shifain, so we can improve it. Your plan and account pages are never recorded. No ads, and we never sell your data.",
-    privacy: "Privacy policy",
+    text: "Cookies help us improve the site. Your health pages are never recorded.",
+    privacy: "Details",
     accept: "Accept",
     decline: "Decline",
   },
   ru: {
-    text: "Мы используем файлы cookie (Google Analytics и Microsoft Clarity), чтобы понимать, как посетители пользуются Shifain, и улучшать сайт. Страницы вашего плана и личного кабинета не записываются. Без рекламы, и мы никогда не продаём ваши данные.",
-    privacy: "Политика конфиденциальности",
+    text: "Cookie помогают улучшать сайт. Страницы о здоровье не записываются.",
+    privacy: "Подробнее",
     accept: "Принять",
     decline: "Отклонить",
   },
   uz: {
-    text: "Tashrifchilar Shifain'dan qanday foydalanishini bilish va saytni yaxshilash uchun cookie fayllaridan (Google Analytics va Microsoft Clarity) foydalanamiz. Rejangiz va shaxsiy kabinetingiz sahifalari yozib olinmaydi. Reklama yo'q va ma'lumotlaringizni hech qachon sotmaymiz.",
-    privacy: "Maxfiylik siyosati",
+    text: "Cookie saytni yaxshilashga yordam beradi. Sog'liq sahifalari yozib olinmaydi.",
+    privacy: "Batafsil",
     accept: "Qabul qilish",
     decline: "Rad etish",
   },
@@ -148,23 +148,23 @@ export function SiteTracking({ locale }: { locale: Locale }) {
     <div
       role="region"
       aria-label="Cookie notice"
-      className="fixed inset-x-4 bottom-4 z-[2147483000] mx-auto max-w-xl rounded-2xl border border-line bg-white p-4 text-sm leading-relaxed text-ink shadow-xl sm:bottom-6"
+      className="fixed inset-x-0 bottom-0 z-[2147483000] flex items-center justify-center gap-x-3 border-t border-line bg-white px-4 py-1.5 text-[12px] sm:gap-x-4 sm:text-[13px] leading-snug text-ink"
     >
-      <p className="m-0">
+      <p className="m-0 min-w-0 flex-1 sm:flex-none">
         {copy.text}{" "}
         <a href={`/${locale}/privacy`} className="font-semibold text-brand underline">
           {copy.privacy}
         </a>
       </p>
-      <div className="mt-3 flex justify-end gap-2">
+      <div className="flex shrink-0 gap-1">
         <button
           type="button"
           onClick={() => choose("denied")}
-          className="min-h-11 rounded-full border border-line px-5 font-semibold text-ink hover:border-brand"
+          className="min-h-11 rounded-full px-2 sm:px-3 font-semibold text-ink underline-offset-2 hover:underline"
         >
           {copy.decline}
         </button>
-        <button type="button" onClick={() => choose("granted")} className="min-h-11 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-deep">
+        <button type="button" onClick={() => choose("granted")} className="min-h-11 rounded-full px-2 sm:px-3 font-bold text-brand underline-offset-2 hover:underline">
           {copy.accept}
         </button>
       </div>

@@ -118,7 +118,7 @@ export function BasicsStep({ hospital, masters, back }: { hospital: Hospital; ma
           </datalist>
         </FieldGroup>
 
-        <FieldGroup title="International patient desk" hint="Stored as the hospital's contact. It is not a login: hospitals do not use this console.">
+        <FieldGroup title="International patient desk" hint="Case files, price requests and visa letters go to this email. It is not a login: the hospital replies through a private link.">
           <div className={grid6}>
             <TextField label="Contact name" name="deskName" span={2} defaultValue={desk?.contactName} />
             <TextField label="Email" name="deskEmail" type="email" span={2} defaultValue={desk?.email} />

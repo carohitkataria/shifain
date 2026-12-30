@@ -20,7 +20,6 @@ const HOMEPAGE_ORDER: string[] = [
   "stories",
   "faq",
   "closing",
-  "partners",
 ];
 
 const homepageSections = () =>
@@ -171,15 +170,15 @@ export const defaultContent: SiteContent = {
         icon: "spark",
         title: l("Instant plan & estimate", "Мгновенный план и смета", "Tezkor reja va hisob"),
         body: l(
-          "A full treatment plan and itemised cost in minutes — not in 48 hours.",
-          "Полный план лечения и детальная смета за минуты, а не за 48 часов.",
-          "To'liq davolash rejasi va batafsil hisob bir necha daqiqada, 48 soatda emas.",
+          "A full treatment plan and itemised cost in minutes. A coordinator checks it within 48 hours.",
+          "Полный план лечения и детальная смета за несколько минут. Координатор проверит их в течение 48 часов.",
+          "To'liq davolash rejasi va batafsil hisob bir necha daqiqada. Koordinator ularni 48 soat ichida tekshiradi.",
         ),
       },
       {
         id: "u2",
         icon: "shield",
-        title: l("Guaranteed price", "Гарантированная цена", "Kafolatlangan narx"),
+        title: l("Price confirmed by the hospital before you fly", "Цена подтверждена клиникой до вылета", "Narxni shifoxona uchishingizdan oldin tasdiqlaydi"),
         body: l(
           "The confirmed price holds. Nothing extra is charged unless treatment reveals a new finding.",
           "Подтверждённая цена не меняется. Доплата возможна только при новых медицинских находках.",
@@ -243,9 +242,9 @@ export const defaultContent: SiteContent = {
         icon: "upload",
         title: l("Share your reports", "Отправьте документы", "Hujjatlarni yuboring"),
         body: l(
-          "Scans, test results or a doctor's letter, in any language — or describe the problem in the chat.",
-          "Снимки, анализы или заключение врача на любом языке — или опишите проблему в чате.",
-          "Tasvirlar, tahlillar yoki shifokor xulosasi istalgan tilda — yoki muammoni chatda yozing.",
+          "Scans, test results or a doctor's letter, in any language — or tell us the problem in your own words.",
+          "Снимки, анализы или заключение врача на любом языке — или расскажите о проблеме своими словами.",
+          "Tasvirlar, tahlillar yoki shifokor xulosasi istalgan tilda — yoki muammoni o'z so'zlaringiz bilan ayting.",
         ),
       },
       {
@@ -534,7 +533,7 @@ export const defaultContent: SiteContent = {
       "После подтверждения плана клиникой цена фиксируется. Во время лечения доплат нет — единственное исключение — действительно новая медицинская находка, о которой вам сообщат до начала любых дополнительных действий.",
       "Shifoxona rejani tasdiqlagach, narx qat'iy bo'ladi. Davolash davomida qo'shimcha to'lov olinmaydi — yagona istisno davolash chog'ida aniqlangan haqiqatan yangi tibbiy holat bo'lib, bu haqda avvaldan xabar beriladi.",
     ),
-    priceBadge: l("Guaranteed price", "Гарантированная цена", "Kafolatlangan narx"),
+    priceBadge: l("Confirmed before you fly", "Подтверждена до вылета", "Uchishdan oldin tasdiqlanadi"),
     translatorTitle: l("Speak to anyone, in your language", "Говорите с каждым на своём языке", "Har kim bilan o'z tilingizda gaplashing"),
     translatorBody: l(
       "The Shifain app carries a live translator. Point it at a doctor, a nurse, a pharmacist or a taxi driver and speak normally — you are understood, and you understand back. No hunting for an interpreter, no conversation you cannot follow.",
@@ -798,9 +797,9 @@ export const defaultContent: SiteContent = {
         id: "f6",
         question: l("Do you guarantee treatment outcomes?", "Гарантируете ли вы результат лечения?", "Davolash natijasini kafolatlaysizmi?"),
         answer: l(
-          "No. No platform or provider can guarantee medical outcomes. We guarantee the price we confirm — clinical decisions and prognoses belong to the treating doctors.",
-          "Нет. Ни одна платформа или клиника не может гарантировать медицинский результат. Мы гарантируем подтверждённую цену — клинические решения и прогноз остаются за лечащими врачами.",
-          "Yo'q. Hech bir platforma yoki klinika tibbiy natijani kafolatlay olmaydi. Biz tasdiqlangan narxni kafolatlaymiz — klinik qarorlar va prognoz davolovchi shifokorlarga tegishli.",
+          "No. No platform or provider can guarantee medical outcomes. The hospital confirms your price before you fly; clinical decisions and prognoses belong to the treating doctors.",
+          "Нет. Ни одна платформа или клиника не может гарантировать медицинский результат. Цену клиника подтверждает до вылета; клинические решения и прогноз остаются за лечащими врачами.",
+          "Yo'q. Hech bir platforma yoki klinika tibbiy natijani kafolatlay olmaydi. Narxni shifoxona uchishingizdan oldin tasdiqlaydi; klinik qarorlar va prognoz davolovchi shifokorlarga tegishli.",
         ),
       },
     ],
@@ -809,9 +808,9 @@ export const defaultContent: SiteContent = {
   closing: {
     title: l("Get your free treatment plan", "Получите бесплатный план лечения", "Bepul davolash rejasini oling"),
     body: l(
-      "Tell us what you need in three short steps. A coordinator who speaks your language replies within 24 hours.",
-      "Расскажите, что вам нужно, в три коротких шага. Координатор, говорящий на вашем языке, ответит в течение 24 часов.",
-      "Nima kerakligini uchta qisqa qadamda ayting. Sizning tilingizda gaplashadigan koordinator 24 soat ichida javob beradi.",
+      "Upload your reports and check what we read. Your plan is ready in minutes, and a coordinator who speaks your language replies within 48 hours, usually the same day.",
+      "Загрузите документы и проверьте, верно ли мы их прочитали. План готов через несколько минут, а координатор, говорящий на вашем языке, ответит в течение 48 часов, обычно в тот же день.",
+      "Hujjatlaringizni yuklang va nima o'qiganimizni tekshiring. Reja bir necha daqiqada tayyor, tilingizda gaplashadigan koordinator esa 48 soat ichida, odatda shu kuniyoq javob beradi.",
     ),
     primaryCta: l("Prefer to talk? Chat with Shifain", "Хотите поговорить? Чат с Shifain", "Gaplashmoqchimisiz? Shifain bilan suhbat"),
     secondaryCta: l("WhatsApp us", "Написать в WhatsApp", "WhatsApp orqali yozish"),
@@ -819,9 +818,9 @@ export const defaultContent: SiteContent = {
 
   footer: {
     about: l(
-      "Shifain plans and runs medical journeys to India — instant estimates, accredited hospitals, guaranteed prices and support in your language.",
-      "Shifain планирует и сопровождает медицинские поездки в Индию — мгновенные сметы, аккредитованные клиники, гарантированные цены и поддержка на вашем языке.",
-      "Shifain Hindistonga tibbiy safarlarni rejalashtiradi va yo'lga qo'yadi — tezkor hisob, akkreditatsiyalangan shifoxonalar, kafolatlangan narx va o'z tilingizda qo'llov.",
+      "Shifain plans and runs medical journeys to India — instant estimates, accredited hospitals, prices confirmed by the hospital before you fly, and support in your language.",
+      "Shifain планирует и сопровождает медицинские поездки в Индию — мгновенные сметы, аккредитованные клиники, цены, подтверждённые клиникой до вылета, и поддержка на вашем языке.",
+      "Shifain Hindistonga tibbiy safarlarni rejalashtiradi va yo'lga qo'yadi — tezkor hisob, akkreditatsiyalangan shifoxonalar, uchishdan oldin shifoxona tasdiqlagan narx va o'z tilingizda qo'llov.",
     ),
     disclaimer: l(
       "Shifain is a care-coordination platform, not a hospital or a medical provider. Nothing here is medical advice. Diagnosis, treatment and prognosis are decided by qualified healthcare professionals. Costs shown are indicative until confirmed by the treating hospital.",
@@ -844,9 +843,9 @@ export const defaultContent: SiteContent = {
         id: "fc2",
         title: l("Professionals", "Специалистам", "Mutaxassislarga"),
         links: [
-          { id: "fl5", label: l("Refer a patient", "Направить пациента", "Bemor yo'llash"), href: "#partners" },
+          { id: "fl5", label: l("Refer a patient", "Направить пациента", "Bemor yo'llash"), href: "/partners" },
           { id: "fl6", label: l("Doctor login", "Вход для врачей", "Shifokor kirishi"), href: "/portal/doctor" },
-          { id: "fl8", label: l("Partner with us", "Стать партнёром", "Hamkor bo'lish"), href: "#partners" },
+          { id: "fl8", label: l("Partner with us", "Стать партнёром", "Hamkor bo'lish"), href: "/partners" },
         ],
       },
       {

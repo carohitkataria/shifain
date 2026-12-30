@@ -1,11 +1,12 @@
 /**
- * Drives the parts of the public site a patient actually touches: the
- * three-step plan form in the hero, the pages they click through to, the
+ * Drives the parts of the public site a patient actually touches: opening a
+ * case from the homepage, the pages they click through to, the
  * legal pages, missing pages, and the safety rules around them (headers,
  * redirects, the form's consent and spam field).
  *
  *   npm run build && npm start &      (or npm run dev)
  *   BASE_URL=http://localhost:3000 node scripts/test/site-flow.mjs
+ *   FULL=1 with a test database also fills the case in, up to the mobile code.
  *
  * Playwright: uses the installed `playwright` (or playwright-core with CHROME_PATH).
  */
@@ -36,34 +37,47 @@ for (const width of [390, 1280]) {
   await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
   const form = page.locator("#quote-form");
 
-  // Step 1: nothing chosen is refused with a reason.
-  await form.getByRole("button", { name: /Continue/ }).click();
-  check(await form.getByText(/Choose a treatment/).isVisible(), `${width}px  step 1 says why it cannot continue`);
-  await form.getByText("Orthopaedics", { exact: true }).click();
-  await form.getByRole("button", { name: /Continue/ }).click();
-
-  // Step 2: three ways to tell us, and an empty step's error is scrolled into view.
-  for (const route of ["reports", "description", "questions"]) {
-    check((await form.locator(`input[name="route-choice"][value="${route}"]`).count()) === 1, `${width}px  route "${route}" offered`);
-  }
-  await form.locator('input[name="route-choice"][value="description"]').locator("xpath=..").click();
-  await form.getByRole("button", { name: /Continue/ }).click();
-  await page.waitForTimeout(700);
-  const errorBox = await page.locator("#err-condition").boundingBox();
-  check(Boolean(errorBox) && errorBox.y > 0 && errorBox.y + errorBox.height < 900 - 80, `${width}px  the step 2 error is on screen, clear of the chat button`, JSON.stringify(errorBox));
-  await page.fill("#description", "My knee hurts on stairs; my doctor says I need a replacement.");
-  await form.getByRole("button", { name: /Continue/ }).click();
-
-  // Step 3: the country fills the dialling code; consent is required.
-  await page.selectOption("#country", "Uzbekistan");
-  check((await page.inputValue('input[name="dial"]')) === "+998", `${width}px  choosing Uzbekistan fills +998`);
-  await page.fill("#firstName", "TEST Flow");
-  await page.fill("#phone", "90 123 45 67");
-  await form.getByRole("button", { name: /Get|Send|plan/i }).last().click();
-  check(await page.locator("#err-consent").isVisible(), `${width}px  sending without consent is refused`);
-  check((await page.locator('#quote-form input[name="consent"]').count()) === 1, `${width}px  the form links consent to the privacy policy`, String(await page.locator('#quote-form a[href$="/privacy"]').count()));
-  const trap = await page.locator('#quote-form input[name="website"]').boundingBox();
+  // Two ways in, and nothing starts before the patient agrees.
+  const upload = form.getByRole("button", { name: "Upload my reports" });
+  const tell = form.getByRole("button", { name: /tell you the problem/ });
+  check((await upload.isVisible()) && (await tell.isVisible()), `${width}px  both ways to start are offered`);
+  await tell.click();
+  check(await page.locator("#consent-error").isVisible(), `${width}px  starting without consent is refused, with a reason`);
+  check((await form.getByRole("textbox", { name: /problem/i }).count()) === 0, `${width}px  nothing can be sent before consent`);
+  check((await form.locator('a[href$="/privacy"]').count()) === 1, `${width}px  the form links consent to the privacy policy`);
+  const trap = await form.locator('input[name="website"]').boundingBox();
   check(Boolean(trap) && trap.x + trap.width < 0, `${width}px  the spam field is there and off screen`, JSON.stringify(trap));
+  await page.check("#intake-consent");
+  check((await page.locator("#consent-error").count()) === 0, `${width}px  agreeing clears the message`);
+  await tell.click();
+  const words = form.locator("textarea").first();
+  check(await words.isVisible(), `${width}px  then the problem can be written`);
+
+  // With a database the whole way to the mobile code is walked (FULL=1); it leaves a draft behind.
+  if (process.env.FULL) {
+    await words.fill("My knee hurts on stairs; my doctor says I need a replacement.");
+    await form.getByRole("button", { name: "Continue" }).click();
+    const confirm = form.getByRole("button", { name: /this is right|confirm/i }).last();
+    await confirm.waitFor();
+    check(await form.getByText("My knee hurts on stairs", { exact: false }).first().isVisible(), `${width}px  their words are shown back to them`);
+    await confirm.click();
+    await page.waitForTimeout(700);
+    const wrong = await page.locator("#f-name").boundingBox();
+    check((await page.locator("#f-name").getAttribute("aria-invalid")) === "true" && Boolean(wrong) && wrong.y > 0 && wrong.y < 820, `${width}px  a missing name is marked and on screen`, JSON.stringify(wrong));
+    await page.fill("#f-name", "TEST Flow");
+    await page.selectOption("#f-country", "Uzbekistan");
+    await page.fill("#f-phone", "+998 90 123 45 67");
+    await confirm.click();
+    let asked = 0;
+    for (; asked < 5; asked++) {
+      const skip = form.getByRole("button", { name: /skip/i });
+      await page.waitForTimeout(1200);
+      if (!(await skip.count())) break;
+      await skip.click();
+    }
+    check(asked > 0 && asked <= 3, `${width}px  at most three questions`, String(asked));
+    check(await form.getByText("90 123 45 67", { exact: false }).first().isVisible(), `${width}px  the number is shown before a code is sent`);
+  }
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(overflow <= 0, `${width}px  homepage has no horizontal overflow`, `${overflow}px`);

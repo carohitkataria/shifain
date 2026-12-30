@@ -88,9 +88,9 @@ const HANDOFF_NOTE: Record<SayLang, string> = {
  * cases takes a one-time code sent to a contact already on file.
  */
 const CASE_OPENED: Record<SayLang, string> = {
-  en: "Thank you, {name}. Your case is open — number ending {ref}. Your free plan is being prepared now; it takes about a minute and I'm opening it for you. A coordinator will also contact you on {phone} within 24 hours. To ask about your case in this chat, or to see all your cases in your account, say “sign me in” and I'll send you a one-time code.",
-  ru: "Спасибо, {name}. Заявка открыта — номер заканчивается на {ref}. Бесплатный план готовится, это около минуты — открываю его. Координатор также свяжется с вами по номеру {phone} в течение 24 часов. Чтобы спрашивать о заявке в этом чате или видеть все свои заявки в личном кабинете, скажите «войти» — я пришлю одноразовый код.",
-  uz: "Rahmat, {name}. Arizangiz ochildi — raqami {ref} bilan tugaydi. Bepul reja tayyorlanmoqda, bir daqiqacha — uni ochyapman. Koordinator 24 soat ichida {phone} raqami orqali bog'lanadi. Shu chatda arizangiz haqida so'rash yoki barcha arizalaringizni kabinetda ko'rish uchun «kirish» deng — bir martalik kod yuboraman.",
+  en: "Thank you, {name}. Your case is open — number ending {ref}. Your free plan is being prepared now; it takes about a minute and I'm opening it for you. A coordinator will also contact you on {phone} within 48 hours, usually the same day. To ask about your case in this chat, or to see all your cases in your account, say “sign me in” and I'll send you a one-time code.",
+  ru: "Спасибо, {name}. Заявка открыта — номер заканчивается на {ref}. Бесплатный план готовится, это около минуты — открываю его. Координатор также свяжется с вами по номеру {phone} в течение 48 часов, обычно в тот же день. Чтобы спрашивать о заявке в этом чате или видеть все свои заявки в личном кабинете, скажите «войти» — я пришлю одноразовый код.",
+  uz: "Rahmat, {name}. Arizangiz ochildi — raqami {ref} bilan tugaydi. Bepul reja tayyorlanmoqda, bir daqiqacha — uni ochyapman. Koordinator 48 soat ichida, odatda shu kuniyoq, {phone} raqami orqali bog'lanadi. Shu chatda arizangiz haqida so'rash yoki barcha arizalaringizni kabinetda ko'rish uchun «kirish» deng — bir martalik kod yuboraman.",
 };
 
 /** The phone or email is already registered: the request waits as a draft until they sign in or confirm a code. */
@@ -639,7 +639,7 @@ async function caseSummary(intake: WebIntake): Promise<string> {
       ? `The case is about: ${record.statedNeed}. If their latest message is about a different treatment, follow that instead of assuming this one.`
       : "",
     record.plan?.understanding ? `Plan summary: ${record.plan.understanding}` : "",
-    "A coordinator contacts them within 24 hours. For changes to the plan or account, set the matching command.",
+    "A coordinator contacts them within 48 hours, usually the same day. For changes to the plan or account, set the matching command.",
   ]
     .filter(Boolean)
     .join(" ");

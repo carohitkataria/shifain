@@ -326,8 +326,8 @@ export default async function PlanPage({
                   free: t(PLAN_COPY.included, locale),
                 }}
               />
-              {/* The ticks above only update the estimate; the choices themselves are saved on the trip draft. */}
-              <Link href={`/${locale}/portal/patient/trip?case=${record._id}`} className="btn-primary mt-4 inline-flex">
+              {/* The next step of the case: who treats you. Travel is arranged once a price is accepted. */}
+              <Link href={`/${locale}/portal/patient/options?case=${record._id}`} className="btn btn-primary mt-4">
                 {t(PLAN_COPY.saveChoices, locale)}
               </Link>
             </>

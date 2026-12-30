@@ -13,6 +13,7 @@ import { PageTranslator } from "@/components/PageTranslator";
 import { VisitTracker } from "@/components/VisitTracker";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
 import { SiteTracking } from "@/components/SiteTracking";
+import { botLink } from "@/lib/telegram-login";
 import { JsonLd } from "@/components/JsonLd";
 import { isIndexed, organizationJsonLd } from "@/lib/seo";
 import { NavProgress } from "@/components/NavProgress";
@@ -72,6 +73,7 @@ export default async function SiteLayout({
   if (!isLocale(raw)) notFound();
   const locale: Locale = raw;
   const { contact } = await getContent();
+  const telegram = await botLink().catch(() => null);
 
   // A translated language renders the English, then swaps it: the page stays
   // hidden for that moment (at most 2.5 s) so the visitor never sees it switch.
@@ -88,7 +90,7 @@ export default async function SiteLayout({
         <NavProgress />
         {children}
         <JsonLd data={organizationJsonLd(contact)} />
-        <FloatingTools whatsapp={contact.whatsapp || null} phone={contact.phone || null} />
+        <FloatingTools whatsapp={contact.whatsapp || null} telegram={telegram} phone={contact.phone || null} />
         <VisitTracker />
         <CloudflareAnalytics token={process.env.CF_WEB_ANALYTICS_TOKEN?.trim() || null} />
         <SiteTracking locale={locale} />
