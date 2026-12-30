@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { breadcrumbJsonLd, clip, conditionJsonLd, doctorJsonLd, fill, hospitalJsonLd, hospitalTitle, INDEXED_LOCALES, languageAlternates, organizationJsonLd, pageMetadata, phrase } from "../../src/lib/seo.ts";
+import { breadcrumbJsonLd, clip, conditionJsonLd, doctorJsonLd, fill, hospitalJsonLd, hospitalTitle, INDEXED_LOCALES, languageAlternates, organizationJsonLd, pageMetadata, phrase, searchTitle } from "../../src/lib/seo.ts";
 import { CONDITION_TITLES, SEO, TREATMENT_TITLES } from "../../src/lib/seo-copy.ts";
 import { storedText, t } from "../../src/lib/localize.ts";
 import { LOCALES } from "../../src/lib/i18n.ts";
@@ -37,6 +37,13 @@ for (const group of [CONDITION_TITLES, TREATMENT_TITLES]) {
 }
 const diseases = JSON.parse(readFileSync("src/data/catalogue/diseases.json", "utf8")) as { _id: string }[];
 for (const code of Object.keys(CONDITION_TITLES)) assert.ok(diseases.some((item) => item._id === code), `no such condition: ${code}`);
+// The brand is left out where it would push the words patients search for past the cut.
+assert.equal(searchTitle("Terms of use"), "Terms of use | Shifain");
+assert.equal(searchTitle("Heart Bypass and Angioplasty in India: Cost, Hospitals"), "Heart Bypass and Angioplasty in India: Cost, Hospitals");
+assert.equal(searchTitle("About Shifain"), "About Shifain");
+const long = pageMetadata({ locale: "en", path: "", title: "Heart Bypass and Angioplasty in India: Cost, Hospitals", description: "x" });
+assert.equal(long.title, "Heart Bypass and Angioplasty in India: Cost, Hospitals");
+assert.equal(long.openGraph?.title, "Heart Bypass and Angioplasty in India: Cost, Hospitals | Shifain");
 assert.equal(clip("one two three", 9), "one two…");
 assert.equal(clip("short"), "short");
 assert.equal(fill("{name}: {other}", { name: "A" }), "A: {other}");
