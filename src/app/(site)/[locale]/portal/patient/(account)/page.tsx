@@ -48,7 +48,7 @@ export default async function PatientHome(props: AppProps) {
   const next = nextEvent(app.events, today, indiaNow());
   const nextIsCar = next && (next.source === "ride" || /pickup|transfer|airport|car/i.test(`${next.title} ${next.id}`));
   const driver = ctx?.driver;
-  const patientTodo = app.todo;
+  const patientTodo = app.todo.filter((item) => item.owner === "patient");
   const { slots } = await doctorOptions(ctx);
   const open = (part: AppPart) => partOpen(part, app.step.step);
   // Travel comes only after a hospital and its price are accepted.

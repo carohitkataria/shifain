@@ -79,7 +79,10 @@ const OPEN_LABEL: Record<string, string> = {
   "doctor-change": "Doctor change requested",
   balance: "Balance due",
   "missing-report": "Report missing",
+  visa: "Visa",
 };
+/** The visa question still open with the patient, in words (the item itself holds a key). */
+const VISA_OPEN: Record<string, string> = { confirm: "patient to confirm their nationality's rule", choose: "patient to choose who applies" };
 const Pill = ({ value }: { value: string }) => <span className={`${pill} ${TONE[value] ?? "bg-surface-muted text-ink-soft"}`}>{value}</span>;
 
 function Card({ id, title, count, children }: { id: string; title: string; count?: number; children: React.ReactNode }) {
@@ -219,7 +222,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                             ? item.kind === "call"
                               ? ` (${item.title})`
                               : ""
-                            : `: ${item.title}`}
+                            : `: ${item.kind === "visa" ? VISA_OPEN[item.title] ?? item.title : item.title}`}
                       </span>
                       {item.sub ? <span className="block text-xs text-ink-muted">{item.sub}</span> : null}
                     </span>

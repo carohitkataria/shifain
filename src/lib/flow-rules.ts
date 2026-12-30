@@ -5,7 +5,7 @@
  * when, which parts of the app are open, and which hospital is suggested first.
  * Pure: no database, tested in scripts/test/flow.test.mts.
  */
-import { arrivalDate, documentList, visaPathOf, type CaseView } from "./journey-rules";
+import { arrivalDate, documentList, visaPathOf, type CaseView, type TodoItem } from "./journey-rules";
 import type { HospitalRate } from "./pricing-rules";
 
 // ---------------------------------------------------------------- what is kept on the case
@@ -188,6 +188,13 @@ const OPENS_AT: Partial<Record<AppPart, Step>> = { options: 3, companions: 3, ca
 
 /** A part of the app opens when its step comes; chat, reports, family and emergency help are always there. */
 export const partOpen = (part: AppPart, step: Step): boolean => step >= (OPENS_AT[part] ?? 1);
+
+/** Passports and visas are for later: before a hospital and price are accepted they are not asked for. */
+const TRAVEL: TodoItem["kind"][] = ["document", "family-passport", "visa"];
+
+/** The open items the patient's app shows; `travelling` from the accepted price until they are home. The team's own notes to itself stay on the desk. */
+export const patientItems = (items: TodoItem[], travelling: boolean): TodoItem[] =>
+  items.filter((item) => !(item.kind === "task" && item.owner === "desk") && (travelling || !TRAVEL.includes(item.kind)));
 
 // ---------------------------------------------------------------- which hospital first
 

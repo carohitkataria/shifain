@@ -200,13 +200,14 @@ export function AppShell({ app, section, title, children, sheets, tabs, wide = f
     { key: "settings", icon: "gear", label: APP.quickTiles.settings },
     { key: "help", icon: "chat", label: APP.quickTiles.help },
   ];
+  const mine = app.todo.filter((item) => item.owner === "patient").length;
   const link = (item: { key: Section; icon: string; label: L; path?: string }) => (
     <li key={item.key}>
       <Link href={href(app, item.path ?? item.key)} className="a-side-link" aria-current={section === item.key ? "page" : undefined}>
         <AppIcon name={item.icon} />
         <span>{t(item.label, locale)}</span>
         {item.key === "messages" && app.unread ? <span className="a-bdg">{app.unread > 9 ? "9+" : app.unread}</span> : null}
-        {item.key === "tasks" && app.todo.length ? <span className="a-bdg">{app.todo.length}</span> : null}
+        {item.key === "tasks" && mine ? <span className="a-bdg">{mine}</span> : null}
       </Link>
     </li>
   );

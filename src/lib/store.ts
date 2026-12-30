@@ -4,6 +4,7 @@ import path from "node:path";
 import { cache } from "react";
 import { loadServerTranslations } from "./server-translations";
 import { defaultContent } from "./default-content";
+import { withoutRetired } from "./retired-words";
 import { getDb, isDatabaseConfigured, readOr } from "./db";
 import type { SiteContent } from "./content-types";
 
@@ -52,7 +53,7 @@ function merge<T>(base: T, override: unknown): T {
   return (override === undefined ? base : override) as T;
 }
 
-const overlay = (stored: unknown): SiteContent => structuredClone(merge(defaultContent, stored ?? {}));
+const overlay = (stored: unknown): SiteContent => structuredClone(merge(defaultContent, withoutRetired(stored ?? {}, defaultContent)));
 
 async function readFile(): Promise<Plain | null> {
   try {

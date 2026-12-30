@@ -403,9 +403,9 @@ export const defaultContent: SiteContent = {
     optionalLabel: l("Optional", "По желанию", "Ixtiyoriy"),
     totalLabel: l("Estimated total", "Ориентировочный итог", "Taxminiy jami"),
     totalNote: l(
-      "Indicative figure — confirmed and guaranteed after doctor review",
-      "Ориентировочная сумма — подтверждается и фиксируется после осмотра врача",
-      "Taxminiy summa — shifokor ko'rigidan so'ng tasdiqlanadi va kafolatlanadi",
+      "Estimate only: the hospital confirms the price before you fly",
+      "Только ориентировочная сумма: клиника подтвердит цену до вылета",
+      "Faqat taxminiy summa: narxni shifoxona uchishingizdan oldin tasdiqlaydi",
     ),
     cta: l("Start my plan", "Начать мой план", "Rejamni boshlash"),
     lines: [
@@ -613,7 +613,7 @@ export const defaultContent: SiteContent = {
       { id: "r2", label: l("Estimated hospital stay", "Ориентировочный срок в клинике", "Shifoxonada taxminiy turish"), values: ["10–14 days", "10–15 days", "10–14 days"] },
       { id: "r3", label: l("Accreditation", "Аккредитация", "Akkreditatsiya"), values: ["JCI · NABH", "JCI · NABH", "JCI"] },
       { id: "r4", label: l("In-app translator support", "Поддержка переводчика в приложении", "Ilovadagi tarjimon qo'llovi"), values: ["Yes", "Yes", "Yes"] },
-      { id: "r5", label: l("Price guarantee", "Гарантия цены", "Narx kafolati"), values: ["Yes", "Yes", "Yes"] },
+      { id: "r5", label: l("Price confirmed before you fly", "Цена подтверждается до вылета", "Narx uchishdan oldin tasdiqlanadi"), values: ["Yes", "Yes", "Yes"] },
     ],
     footnote: l(
       "Illustrative estimates only. Final plans and costs are confirmed by the hospital after medical evaluation.",
@@ -759,7 +759,7 @@ export const defaultContent: SiteContent = {
       },
       {
         id: "f2",
-        question: l("What does the price guarantee cover?", "Что покрывает гарантия цены?", "Narx kafolati nimani qamrab oladi?"),
+        question: l("What does the confirmed price cover?", "Что входит в подтверждённую цену?", "Tasdiqlangan narxga nimalar kiradi?"),
         answer: l(
           "The confirmed treatment price. You will not be charged extra during treatment unless a new medical finding appears that was not visible in your reports — and you are told before any additional step is taken.",
           "Подтверждённую стоимость лечения. Во время лечения доплат не будет, кроме случая новой медицинской находки, которой не было в документах — и вас предупредят до любых дополнительных действий.",
