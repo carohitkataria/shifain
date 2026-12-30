@@ -106,7 +106,7 @@ export default async function BroadcastsPage({
             </label>
 
             <div className="sm:col-span-2">
-              <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+              <button type="submit" className="btn btn-primary text-sm">
                 Post to partners
               </button>
             </div>
@@ -144,7 +144,7 @@ export default async function BroadcastsPage({
                     </div>
                     <form action={deleteBroadcastAction} className="shrink-0">
                       <input type="hidden" name="id" value={broadcast._id} />
-                      <button type="submit" className="btn btn-secondary !py-2 text-sm !text-red-600">
+                      <button type="submit" className="btn btn-secondary text-sm !text-red-600">
                         Delete
                       </button>
                     </form>

@@ -146,7 +146,7 @@ export function AssistantTester() {
           className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint"
           autoComplete="off"
         />
-        <button type="submit" disabled={busy || !input.trim()} className="btn btn-primary !px-4 !py-2 text-sm disabled:opacity-50">
+        <button type="submit" disabled={busy || !input.trim()} className="btn btn-primary text-sm disabled:opacity-50">
           Send
         </button>
       </form>

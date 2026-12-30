@@ -20,6 +20,16 @@ export async function deskActor(): Promise<DeskActor | null> {
   return partner?.role === "coordinator" ? { kind: "coordinator", name: partner.name, user: partner } : null;
 }
 
+/**
+ * Where a console page about one case sends someone who is not the owner: a
+ * coordinator following a link from an alert to that case on their own desk,
+ * anyone else to sign in.
+ */
+export async function notOwnerHref(reference?: string | null): Promise<string> {
+  const actor = await deskActor();
+  return actor?.kind === "coordinator" ? `/coordinator${reference ? `/${encodeURIComponent(reference)}` : ""}` : "/admin/login";
+}
+
 export const mayWork = (actor: DeskActor, record: Pick<JourneyCase, "care">) =>
   actor.kind === "admin" || record.care?.coordinatorId === actor.user._id;
 

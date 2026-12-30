@@ -167,6 +167,11 @@ export const INTAKE = {
     button: l("Continue my case", "Продолжить заявку", "Arizani davom ettirish"),
     foot: l("The link works for 30 days and opens your health details, so please do not share it.", "Ссылка действует 30 дней и открывает ваши медицинские данные, не пересылайте её.", "Havola 30 kun ishlaydi va sog'liq ma'lumotlaringizni ochadi, uni hech kimga bermang."),
   },
+  remind: {
+    lead: l("You started a case with Shifain and did not finish. What you sent is saved, and you can continue where you stopped.", "Вы начали заявку в Shifain и не закончили её. Всё отправленное сохранено, можно продолжить с того же места.", "Shifain'da ariza boshlagansiz, lekin tugatmagansiz. Yuborganlaringiz saqlangan, to'xtagan joyingizdan davom ettirishingiz mumkin."),
+    first: l("If you would rather talk, a coordinator can call you and finish it with you.", "Если удобнее поговорить, координатор позвонит и закончит заявку вместе с вами.", "Gaplashish qulayroq bo'lsa, koordinator qo'ng'iroq qilib, arizani siz bilan birga tugatadi."),
+    last: l("This is our last email about it.", "Это последнее письмо об этой заявке.", "Bu ariza haqidagi oxirgi xatimiz."),
+  },
   error: l("Something went wrong. Nothing you entered is lost; please try again.", "Что-то пошло не так. Введённое сохранено, попробуйте ещё раз.", "Nimadir xato ketdi. Kiritganlaringiz saqlangan, qayta urinib ko'ring."),
   slow: l("Too many tries from this connection. Please wait an hour, or write to us in the chat.", "Слишком много попыток с этого подключения. Подождите час или напишите нам в чат.", "Bu ulanishdan juda ko'p urinish bo'ldi. Bir soat kuting yoki chatda yozing."),
   timeline: l("Your plan is ready in minutes. A coordinator replies within 48 hours, usually the same day.", "План готов через несколько минут. Координатор отвечает в течение 48 часов, обычно в тот же день.", "Reja bir necha daqiqada tayyor. Koordinator 48 soat ichida, odatda shu kuniyoq javob beradi."),

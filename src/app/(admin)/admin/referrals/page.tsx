@@ -306,7 +306,7 @@ export default async function ReferralsPage({
                     </p>
                   ) : (
                     <div className="sm:col-span-2">
-                      <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+                      <button type="submit" className="btn btn-primary text-sm">
                         Save and recalculate
                       </button>
                     </div>

@@ -91,7 +91,7 @@ function EntryForm({
         </label>
       </div>
       <div className="flex items-center gap-3">
-        <button type="submit" className="btn btn-primary !py-2 text-sm">
+        <button type="submit" className="btn btn-primary text-sm">
           {entry ? "Save" : "Add to knowledge"}
         </button>
         {entry ? (
@@ -340,7 +340,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
                 className={`${adminField} font-mono text-[13px] leading-relaxed`}
               />
               <div className="flex items-center gap-3">
-                <button type="submit" className="btn btn-primary !py-2 text-sm">
+                <button type="submit" className="btn btn-primary text-sm">
                   Save instructions
                 </button>
                 <span className="text-xs text-ink-soft">Takes effect within 30 seconds. Try it in the test chat.</span>

@@ -1,8 +1,14 @@
 import Link from "next/link";
 import { readOr } from "@/lib/db";
 import { caseFileOf } from "@/lib/case-options";
+import { flowOf } from "@/lib/flow-rules";
 import { toCheck } from "@/lib/case-reader-rules";
 import { CaseFileDesk } from "./CaseFileDesk";
+import { DraftHelp } from "./DraftHelp";
+import { PlanForm } from "./PlanForm";
+import { ContactLog, indiaClock } from "@/components/queue/ContactLog";
+import { deskPlanAction, releaseAction } from "@/lib/queue-actions";
+import { reachedAt } from "@/lib/queue-rules";
 import type { DeskActor } from "@/lib/desk";
 import { careContext, coordinators, listProviders, type JourneyCase } from "@/lib/journey";
 import {
@@ -18,6 +24,9 @@ import {
   todoList,
   type Provider,
 } from "@/lib/journey-rules";
+import { CIcon } from "@/components/console/CIcon";
+import { OpenTarget } from "@/components/console/nav-client";
+import { STATUS_LABEL } from "@/lib/console";
 import { COUNTRY_BY_NAME } from "@/lib/countries";
 import type { Doctor, Hospital, HospitalDoctorLink } from "@/lib/catalogue";
 import {
@@ -46,8 +55,8 @@ import {
  */
 
 const field =
-  "w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint";
-const label = "mb-1 block text-xs font-bold uppercase tracking-wider text-ink-soft";
+  "w-full min-w-0 rounded-lg border border-line bg-white px-2.5 py-1.5 pointer-coarse:min-h-11 text-[13px] text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint";
+const label = "mb-1 block text-xs font-bold text-ink-soft";
 const pill = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold";
 const TONE: Record<string, string> = {
   pending: "bg-saffron-tint text-saffron",
@@ -81,19 +90,29 @@ const OPEN_LABEL: Record<string, string> = {
   "missing-report": "Report missing",
   visa: "Visa",
 };
-/** The visa question still open with the patient, in words (the item itself holds a key). */
-const VISA_OPEN: Record<string, string> = { confirm: "patient to confirm their nationality's rule", choose: "patient to choose who applies" };
+/** The visa line's title is a code: what the patient still has to say. */
+const VISA_TITLE: Record<string, string> = { confirm: "patient to confirm none is needed", choose: "patient to choose how to get one" };
+/** The card where each kind of open item is dealt with. */
+const ITEM_CARD: Record<string, string> = { task: "tasks", document: "documents", "family-passport": "family", ride: "rides", call: "calls", "doctor-change": "care", balance: "billing", "missing-report": "messages", visa: "messages" };
 const Pill = ({ value }: { value: string }) => <span className={`${pill} ${TONE[value] ?? "bg-surface-muted text-ink-soft"}`}>{value}</span>;
 
-function Card({ id, title, count, children }: { id: string; title: string; count?: number; children: React.ReactNode }) {
+/** One part of the case. It is open when something in it waits, and folded to a line with its gist when not. */
+function Card({ id, icon, title, count, hint, open = Boolean(count), children }: { id: string; icon: string; title: string; count?: number; hint?: string | null; open?: boolean; children: React.ReactNode }) {
   return (
-    <section id={id} className="card scroll-mt-20 p-4 sm:p-5">
-      <h2 className="flex items-center gap-2 text-base font-extrabold text-ink">
-        {title}
+    <details id={id} open={open} className="group/card card !rounded-xl scroll-mt-40">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2 [&::-webkit-details-marker]:hidden">
+        <span className={count ? "text-saffron" : "text-ink-muted"}>
+          <CIcon name={icon} size={18} />
+        </span>
+        <h2 className="shrink-0 text-sm font-extrabold text-ink">{title}</h2>
         {count ? <span className={`${pill} bg-saffron-tint text-saffron`}>{count}</span> : null}
-      </h2>
-      <div className="mt-3">{children}</div>
-    </section>
+        <span className="min-w-0 flex-1 truncate text-right text-xs text-ink-muted group-open/card:invisible">{hint}</span>
+        <span className="text-ink-muted transition-transform group-open/card:rotate-90">
+          <CIcon name="chev-r" size={16} />
+        </span>
+      </summary>
+      <div className="px-3.5 pb-3.5">{children}</div>
+    </details>
   );
 }
 
@@ -137,8 +156,17 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
     </>
   );
 
-  const todo = todoList(record);
-  const deskTodo = todo.filter((item) => item.owner === "desk");
+  // The patient's app lists their own items first; here ours come first.
+  const all = todoList(record);
+  const todo = [...all.filter((item) => item.owner === "desk"), ...all.filter((item) => item.owner !== "desk")];
+  const desk = record.desk;
+  const plan = record.plan;
+  // Nothing to show the patient yet, and no planner at work on it.
+  const needsPlan = !plan && record.status !== "planning" && record.status !== "draft";
+  const unchecked = toCheck(caseFileOf(record));
+  const asked = flowOf(record).requests;
+  const fileHint = asked.length ? `${asked.filter((item) => item.reply).length} of ${asked.length} hospitals replied` : caseFileOf(record).checkedAt ? "Checked, no hospital asked" : "Not checked yet";
+  const phone = record.patient.phone.replace(/[^\d+]/g, "");
   const lastOut = [...ctx.messages].reverse().find((message) => message.direction === "outbound")?.createdAt ?? "";
   const unread = ctx.messages.filter((message) => message.direction === "inbound" && message.createdAt > lastOut).length;
   const channels = contactChannels(record.preferences, COUNTRY_BY_NAME.get(record.patient.country)?.code ?? null);
@@ -149,70 +177,92 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="space-y-4" id="top">
+    <div className="space-y-3" id="top">
+      <OpenTarget />
       {done ? (
         <p role="status" className="rounded-lg bg-leaf/10 px-3 py-2 text-sm font-semibold text-leaf">
           {done}
         </p>
       ) : null}
 
-      {/* Who */}
-      <section className="card p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-lg font-extrabold text-ink">{record.patient.name}</p>
-            <p className="text-sm text-ink-soft">
+      {/* Who, and how to reach them */}
+      <section className="card !rounded-xl px-3.5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 text-[13px] text-ink-soft">
+            <p className="flex flex-wrap items-center gap-2">
+              <span className={`${pill} ${TONE[record.status] ?? "bg-surface-muted text-ink"}`}>{STATUS_LABEL[record.status as keyof typeof STATUS_LABEL] ?? record.status}</span>
+              <strong className="text-ink">{record.statedNeed || "No stated need"}</strong>
+              {record.requested?.hospitalName ? <span>asked for {[record.requested.doctorName, record.requested.hospitalName].filter(Boolean).join(" at ")}</span> : null}
+            </p>
+            <p className="mt-1">
               {record.patient.country} · {record.patient.phone}
-              {record.patient.email ? ` · ${record.patient.email}` : ""}
-            </p>
-            <p className="mt-1 text-sm text-ink-soft">
-              Reach on: <strong>{channels.main}</strong>
-              {channels.channels.length > 1 ? ` (also ${channels.channels.filter((item) => item !== channels.main).join(", ")})` : ""}
-              {record.preferences?.homeContact ? ` · Home contact: ${record.preferences.homeContact.name} ${record.preferences.homeContact.phone}` : ""}
-            </p>
-            <p className="mt-1 text-sm text-ink-soft">
-              {record.statedNeed || "No stated need"}
-              {record.requested?.hospitalName ? ` · asked for ${[record.requested.doctorName, record.requested.hospitalName].filter(Boolean).join(" at ")}` : ""}
+              {record.patient.email ? ` · ${record.patient.email}` : ""} · prefers <strong>{channels.main}</strong>
+              {record.preferences?.homeContact ? ` · at home: ${record.preferences.homeContact.name} ${record.preferences.homeContact.phone}` : ""}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`${pill} bg-surface-muted text-ink`}>{record._id}</span>
-            <Pill value={record.status} />
-            <Link href={`/en/plan/${record._id}`} target="_blank" className="btn btn-secondary !py-1.5 text-sm">
+          <div className="flex items-center gap-1">
+            {phone ? (
+              <>
+                <a href={`tel:${phone}`} aria-label={`Call ${record.patient.name}`} title="Call" className="c-icon grid">
+                  <CIcon name="phone" size={18} />
+                </a>
+                <a href={`https://wa.me/${phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${record.patient.name}`} title="WhatsApp" className="c-icon grid">
+                  <CIcon name="wa" size={18} />
+                </a>
+              </>
+            ) : null}
+            {record.patient.email ? (
+              <a href={`mailto:${record.patient.email}`} aria-label={`Email ${record.patient.name}`} title="Email" className="c-icon grid">
+                <CIcon name="mail" size={18} />
+              </a>
+            ) : null}
+            <Link href={`/en/plan/${record._id}`} target="_blank" className="btn btn-secondary">
+              <CIcon name="file" size={15} />
               Plan
             </Link>
           </div>
         </div>
-        <nav className="mt-3 flex flex-wrap gap-1.5 text-sm font-semibold" aria-label="Sections">
-          {[
-            ["open", "Open items"],
-            ["messages", `Messages${unread ? ` (${unread})` : ""}`],
-            ["care", "Care team"],
-            ["case-file-card", "Case file"],
-            ["journey", "Journey"],
-            ["rides", "Cars"],
-            ["calls", "Calls & visits"],
-            ["tasks", "Tasks"],
-            ["documents", "Documents"],
-            ["billing", "Billing"],
-            ["family", "Family"],
-          ].map(([anchor, text]) => (
-            <a key={anchor} href={`#${anchor}`} className="rounded-full bg-surface-muted px-3 py-1 text-ink-soft hover:text-brand">
+        {/* Icons with their names, so each part is one press away without scrolling. */}
+        <nav className="-mx-1.5 mt-2 flex gap-0.5 overflow-x-auto border-t border-line pt-2" aria-label="Parts of this case">
+          {(
+            [
+              ["open", "list", "Open", todo.length],
+              ["messages", "msg", "Messages", unread],
+              ["contact", "phone", "Calls", 0],
+              ...(record.status === "draft" ? [] : [["plan", "pencil", "Plan", needsPlan ? 1 : 0] as const]),
+              ["care", "users", "Team", 0],
+              ["case-file-card", "file", "Case file", unchecked],
+              ["journey", "route", "Journey", 0],
+              ["rides", "car", "Cars", 0],
+              ["calls", "steth", "Visits", 0],
+              ["tasks", "check", "Tasks", 0],
+              ["documents", "camera", "Files", 0],
+              ["billing", "wallet", "Billing", 0],
+              ["family", "heart", "Family", 0],
+              ["calendar", "calendar", "Calendar", 0],
+            ] as const
+          ).map(([anchor, icon, text, waiting]) => (
+            <a key={anchor} href={`#${anchor}`} className="flex w-[62px] shrink-0 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold text-ink-soft hover:bg-brand-tint hover:text-brand">
+              <span className="relative">
+                <CIcon name={icon} size={18} />
+                {waiting ? <span className="c-dot">{waiting}</span> : null}
+              </span>
               {text}
             </a>
           ))}
         </nav>
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="space-y-4">
-          <Card id="open" title="Open items" count={todo.length}>
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <div className="space-y-3">
+          <Card id="open" icon="list" title="Open items" count={todo.length} hint="Nothing open">
             {todo.length === 0 ? (
               <p className="text-sm text-ink-soft">Nothing open.</p>
             ) : (
               <ul className="divide-y divide-line text-sm">
                 {todo.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+                  <li key={item.id}>
+                    <a href={`#${ITEM_CARD[item.kind] ?? "open"}`} className="flex items-center justify-between gap-3 py-1.5 hover:text-brand">
                     <span className="min-w-0">
                       <span className="font-semibold text-ink">
                         {OPEN_LABEL[item.kind]}
@@ -222,19 +272,19 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                             ? item.kind === "call"
                               ? ` (${item.title})`
                               : ""
-                            : `: ${item.kind === "visa" ? VISA_OPEN[item.title] ?? item.title : item.title}`}
+                            : `: ${item.kind === "visa" ? VISA_TITLE[item.title] ?? item.title : item.title}`}
                       </span>
                       {item.sub ? <span className="block text-xs text-ink-muted">{item.sub}</span> : null}
                     </span>
-                    <span className={`${pill} ${item.owner === "desk" ? "bg-saffron-tint text-saffron" : "bg-brand-tint text-brand"}`}>{item.owner === "desk" ? "desk" : "patient"}</span>
+                    <span className={`${pill} ${item.owner === "desk" ? "bg-saffron-tint text-saffron" : "bg-brand-tint text-brand"}`}>{item.owner === "desk" ? "us" : "patient"}</span>
+                    </a>
                   </li>
                 ))}
               </ul>
             )}
-            {deskTodo.length ? <p className="mt-2 text-xs text-ink-muted">{deskTodo.length} waiting on the desk.</p> : null}
           </Card>
 
-          <Card id="messages" title="Messages" count={unread}>
+          <Card id="messages" icon="msg" title="Messages" count={unread} open>
             <ol className="max-h-80 space-y-2 overflow-y-auto pr-1 text-sm">
               {ctx.messages.length === 0 ? <li className="text-ink-soft">No messages yet.</li> : null}
               {ctx.messages.map((message) => (
@@ -250,15 +300,67 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             <form action={deskReplyAction} className="mt-3 flex gap-2">
               {hidden("messages")}
               <textarea name="text" required rows={2} placeholder="Reply to the patient (they see it in their app)" className={field} />
-              <button className="btn btn-primary !px-4 text-sm">Send</button>
+              <button className="btn btn-primary text-sm">Send</button>
             </form>
           </Card>
 
-          <Card id="case-file-card" title="Case file & hospitals" count={toCheck(caseFileOf(record))}>
+          <Card id="contact" icon="phone" title="Calls with the patient" open={!reachedAt(desk)} hint={desk?.nextCallAt ? `Next call ${indiaClock(desk.nextCallAt)}` : desk?.contacts?.length ? `${desk.contacts.length} noted` : "None noted yet"}>
+            {record.status === "draft" ? <DraftHelp record={record} back={back} /> : null}
+            <ContactLog id={record._id} back={back} desk={desk} />
+            {actor.kind === "coordinator" ? (
+              <details className="mt-3 border-t border-line pt-2.5">
+                <summary className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-[13px] font-bold text-ink-soft hover:text-brand">
+                  <CIcon name="undo" size={16} />
+                  Give this case back
+                </summary>
+                <form action={releaseAction} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="id" value={record._id} />
+                  <input type="hidden" name="back" value={back} />
+                  <input name="why" required aria-label="Why, for whoever takes it next" placeholder="Why, for whoever takes it next" className={`${field} min-w-52 flex-1`} />
+                  <button className="btn btn-secondary text-sm">Give back</button>
+                </form>
+              </details>
+            ) : null}
+          </Card>
+
+          {record.status !== "draft" ? (
+            <Card id="plan" icon="pencil" title="Plan" count={needsPlan ? 1 : 0} hint={record.status === "planning" ? "Being written" : plan ? "Ready" : null}>
+              {plan ? (
+                <div className="mb-3 text-[13.5px] leading-relaxed">
+                  {plan.redFlag?.present ? <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-700">{plan.redFlag.message}</p> : null}
+                  <p>{plan.understanding}</p>
+                  {plan.missingReports.length ? <p className="mt-1.5 text-ink-soft">Still missing: {plan.missingReports.join(", ")}</p> : null}
+                </div>
+              ) : record.planError ? (
+                <p className="mb-3 text-[13px] text-ink-soft">{record.planError}</p>
+              ) : null}
+              {needsPlan ? (
+                <form action={deskPlanAction} className="mb-3">
+                  <input type="hidden" name="id" value={record._id} />
+                  <input type="hidden" name="back" value={back} />
+                  <button name="again" value="1" className="btn btn-secondary text-sm">
+                    <CIcon name="repeat" size={16} />
+                    Run the planner again
+                  </button>
+                </form>
+              ) : null}
+              {record.status === "planning" ? null : (
+                <details open={needsPlan}>
+                  <summary className="inline-flex min-h-8 cursor-pointer items-center text-[13px] font-bold text-brand">{plan ? "Correct the plan" : "Write the plan by hand"}</summary>
+                  <PlanForm plan={plan} locale={record.locale} action={deskPlanAction}>
+                    <input type="hidden" name="id" value={record._id} />
+                    <input type="hidden" name="back" value={back} />
+                  </PlanForm>
+                </details>
+              )}
+            </Card>
+          ) : null}
+
+          <Card id="case-file-card" icon="file" title="Case file & hospitals" count={unchecked} hint={fileHint}>
             <CaseFileDesk record={record} back={back} />
           </Card>
 
-          <Card id="care" title="Care team">
+          <Card id="care" icon="users" title="Care team" count={(record.requests ?? []).filter((request) => request.status === "open").length} hint={[hospitals.find((item) => item._id === ctx.care.hospitalId)?.name, ctx.doctor?.name].filter(Boolean).join(" · ") || "No hospital chosen"}>
             <form action={deskCareAction} className="grid gap-3 sm:grid-cols-2">
               {hidden("care")}
               {actor.kind === "admin" ? (
@@ -351,10 +453,10 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                           {hidden("care")}
                           <input type="hidden" name="id" value={request.id} />
                           <input name="reply" placeholder="Reply to the patient" className={field} />
-                          <button name="status" value="accepted" className="btn btn-primary !py-1.5 text-sm">
+                          <button name="status" value="accepted" className="btn btn-primary text-sm">
                             Accept
                           </button>
-                          <button name="status" value="declined" className="btn btn-secondary !py-1.5 text-sm">
+                          <button name="status" value="declined" className="btn btn-secondary text-sm">
                             Decline
                           </button>
                         </form>
@@ -366,7 +468,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             ) : null}
           </Card>
 
-          <Card id="journey" title="Journey" count={(record.journey ?? []).filter((item) => item.status === "pending").length}>
+          <Card id="journey" icon="route" title="Journey" hint={(record.journey ?? []).length ? `${(record.journey ?? []).length} booked or planned` : "Nothing booked"} count={(record.journey ?? []).filter((item) => item.status === "pending").length}>
             <p className="mb-3 text-xs text-ink-muted">Each item shows on the patient&rsquo;s calendar and plan status. The plan&rsquo;s itinerary fills any day not booked here.</p>
             <ul className="space-y-2">
               {[...(record.journey ?? [])]
@@ -400,8 +502,8 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
           </Card>
         </div>
 
-        <div className="space-y-4">
-          <Card id="rides" title="Cars" count={(record.rides ?? []).filter((ride) => ["requested", "assigned", "on-the-way", "arrived"].includes(ride.status)).length}>
+        <div className="space-y-3">
+          <Card id="rides" icon="car" title="Cars" hint="No car open" count={(record.rides ?? []).filter((ride) => ["requested", "assigned", "on-the-way", "arrived"].includes(ride.status)).length}>
             <ul className="space-y-2 text-sm">
               {(record.rides ?? []).length === 0 ? <li className="text-ink-soft">No cars called yet.</li> : null}
               {[...(record.rides ?? [])].reverse().map((ride) => (
@@ -426,7 +528,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                         ))}
                       </select>
                       <ProviderSelect name="driverId" value={ride.driverId ?? ctx.care.driverId} options={drivers} empty="Driver" />
-                      <button className="btn btn-primary !py-1.5 text-sm">Update</button>
+                      <button className="btn btn-primary text-sm">Update</button>
                       <input name="note" placeholder="Note for the patient (e.g. white Innova, gate 2)" defaultValue={ride.note ?? ""} className={`${field} sm:col-span-3`} />
                     </form>
                   ) : null}
@@ -449,12 +551,12 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                 <input name="time" type="time" className={field} />
                 <input name="passengers" type="number" min={1} max={8} defaultValue={1} className={field} />
                 <ProviderSelect name="driverId" value={ctx.care.driverId} options={drivers} empty="Assigned driver" />
-                <button className="btn btn-primary text-sm sm:col-span-2">Book</button>
+                <button className="btn btn-primary text-sm sm:col-span-2 sm:justify-self-start">Book</button>
               </form>
             </details>
           </Card>
 
-          <Card id="calls" title="Calls & visits" count={(record.appointments ?? []).filter((call) => call.status === "requested").length + ctx.doctorVisits.filter((visit) => visit.status === "requested").length}>
+          <Card id="calls" icon="phone" title="Calls & visits" hint="None asked for" count={(record.appointments ?? []).filter((call) => call.status === "requested").length + ctx.doctorVisits.filter((visit) => visit.status === "requested").length}>
             <ul className="space-y-2 text-sm">
               {(record.appointments ?? []).length + ctx.doctorVisits.length === 0 ? <li className="text-ink-soft">No calls or visits asked for.</li> : null}
               {(record.appointments ?? []).map((call) => (
@@ -473,10 +575,10 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                       {hidden("calls")}
                       <input type="hidden" name="id" value={call.id} />
                       <input name="slot" placeholder="Agreed time and link, in the patient's time" className={field} />
-                      <button name="status" value="confirmed" className="btn btn-primary !py-1.5 text-sm">
+                      <button name="status" value="confirmed" className="btn btn-primary text-sm">
                         Confirm
                       </button>
-                      <button name="status" value="declined" className="btn btn-secondary !py-1.5 text-sm">
+                      <button name="status" value="declined" className="btn btn-secondary text-sm">
                         Decline
                       </button>
                     </form>
@@ -498,15 +600,15 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                       {hidden("calls")}
                       <input type="hidden" name="id" value={visit.id} />
                       {visit.status === "requested" ? (
-                        <button name="status" value="confirmed" className="btn btn-primary !py-1.5 text-sm">
+                        <button name="status" value="confirmed" className="btn btn-primary text-sm">
                           Confirm with hospital
                         </button>
                       ) : (
-                        <button name="status" value="completed" className="btn btn-primary !py-1.5 text-sm">
+                        <button name="status" value="completed" className="btn btn-primary text-sm">
                           Completed
                         </button>
                       )}
-                      <button name="status" value="cancelled" className="btn btn-secondary !py-1.5 text-sm">
+                      <button name="status" value="cancelled" className="btn btn-secondary text-sm">
                         Cancel
                       </button>
                     </form>
@@ -516,7 +618,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             </ul>
           </Card>
 
-          <Card id="tasks" title="Tasks" count={(record.tasks ?? []).filter((task) => task.status === "open").length}>
+          <Card id="tasks" icon="check" title="Tasks" hint="None open" count={(record.tasks ?? []).filter((task) => task.status === "open").length}>
             <ul className="divide-y divide-line text-sm">
               {(record.tasks ?? []).map((task) => (
                 <li key={task.id} className="flex items-center justify-between gap-3 py-2">
@@ -555,11 +657,11 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                   </option>
                 ))}
               </select>
-              <button className="btn btn-primary text-sm sm:col-span-2">Add task</button>
+              <button className="btn btn-primary text-sm sm:col-span-2 sm:justify-self-start">Add task</button>
             </form>
           </Card>
 
-          <Card id="documents" title="Documents & files" count={documentList(record).filter((doc) => doc.status === "uploaded").length}>
+          <Card id="documents" icon="file" title="Documents & files" hint={`${documentList(record).filter((doc) => doc.status === "needed").length} still needed · ${files.length} file${files.length === 1 ? "" : "s"}`} count={documentList(record).filter((doc) => doc.status === "uploaded").length}>
             <ul className="divide-y divide-line text-sm">
               {documentList(record).map((doc) => (
                 <li key={doc.key} className="py-2">
@@ -575,7 +677,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                       ))}
                     </select>
                     <input name="note" defaultValue={doc.note ?? ""} placeholder="Note" className={field} />
-                    <button className="btn btn-secondary !py-1.5 text-xs">Save</button>
+                    <button className="btn btn-secondary text-xs">Save</button>
                     {doc.key !== "passport" ? (
                       <button name="remove" value="1" className="text-xs font-semibold text-red-600 hover:underline">
                         Remove
@@ -631,7 +733,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                 <option value="shifain">From Shifain</option>
               </select>
               <input name="files" type="file" multiple accept="application/pdf,image/*" required className="text-sm" />
-              <button className="btn btn-primary text-sm sm:col-span-2">Upload</button>
+              <button className="btn btn-primary text-sm sm:col-span-2 sm:justify-self-start">Upload</button>
             </form>
             {files.length ? (
               <ul className="mt-3 space-y-1 text-sm">
@@ -654,7 +756,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             ) : null}
           </Card>
 
-          <Card id="billing" title="Billing">
+          <Card id="billing" icon="wallet" title="Billing" hint={billing?.quote != null ? `${billing.currency} ${billing.quote.toLocaleString("en-US")}` : "No quote yet"}>
             <p className="text-sm text-ink-soft">
               {billing?.quote != null ? (
                 <>
@@ -686,7 +788,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                 <span className={label}>Breakdown · one per line: label | amount</span>
                 <textarea name="lines" rows={4} defaultValue={(billing?.lines ?? []).map((line) => `${line.label} | ${line.amount}`).join("\n")} className={field} />
               </label>
-              <button className="btn btn-primary text-sm sm:col-span-3">Save billing</button>
+              <button className="btn btn-primary text-sm sm:col-span-3 sm:justify-self-start">Save billing</button>
             </form>
             <ul className="mt-3 divide-y divide-line text-sm">
               {(billing?.payments ?? []).map((payment) => (
@@ -713,7 +815,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             </form>
           </Card>
 
-          <Card id="family" title="Family">
+          <Card id="family" icon="heart" title="Family" hint={(record.family ?? []).length ? `${(record.family ?? []).length} added` : "Nobody added"}>
             {(record.family ?? []).length === 0 ? (
               <p className="text-sm text-ink-soft">No family members added by the patient.</p>
             ) : (
@@ -737,7 +839,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                           </option>
                         ))}
                       </select>
-                      <button className="btn btn-secondary !py-1.5 text-xs">Save</button>
+                      <button className="btn btn-secondary text-xs">Save</button>
                     </form>
                   </li>
                 ))}
@@ -745,7 +847,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             )}
           </Card>
 
-          <Card id="calendar" title="Patient's calendar">
+          <Card id="calendar" icon="calendar" title="Patient's calendar" hint={`${events.length} item${events.length === 1 ? "" : "s"}`}>
             <ul className="space-y-1 text-sm">
               {events.slice(0, 30).map((event) => (
                 <li key={event.id} className="flex gap-2">
@@ -790,7 +892,7 @@ function JourneyForm({ hidden, item }: { hidden: React.ReactNode; item?: { id: s
       <input name="place" defaultValue={item?.place ?? ""} placeholder="Where" className={field} />
       <input name="detail" defaultValue={item?.detail ?? ""} placeholder="With whom / detail" className={field} />
       <input name="bring" defaultValue={item?.bring ?? ""} placeholder="What to bring" className={`${field} sm:col-span-2`} />
-      <button className="btn btn-primary text-sm sm:col-span-2">{item ? "Save" : "Add"}</button>
+      <button className="btn btn-primary text-sm sm:col-span-2 sm:justify-self-start">{item ? "Save" : "Add"}</button>
     </form>
   );
 }

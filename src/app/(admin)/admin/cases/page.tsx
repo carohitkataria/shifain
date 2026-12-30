@@ -10,11 +10,15 @@ import { isAuthenticated } from "@/lib/auth";
 import { isDatabaseConfigured } from "@/lib/db";
 import { BOARD, STATUSES, STATUS_LABEL, caseRows, consoleCoordinators, type CaseRow } from "@/lib/console";
 import { withDrawer } from "@/lib/console-url";
+import { notOwnerHref } from "@/lib/desk";
+import { isUnassigned } from "@/lib/notice-rules";
 import { bulkCasesAction } from "../console-actions";
 
 export const dynamic = "force-dynamic";
 
-type Query = { view?: string; f?: string; q?: string; status?: string; country?: string; from?: string; to?: string; sort?: string; saved?: string };
+type Query = { view?: string; f?: string; q?: string; status?: string; country?: string; from?: string; to?: string; sort?: string; saved?: string; ref?: string };
+
+const unowned = (row: CaseRow) => isUnassigned({ status: row.status, care: { coordinatorId: row.coordinatorId } });
 
 const SOURCES = ["Website", "Web chat", "Telegram", "Partner", "Desk"];
 
@@ -29,8 +33,8 @@ const ago = (iso: string) => {
 
 /** Every case: a board by stage, or a list to filter, tick and act on together. */
 export default async function CasesPage({ searchParams }: { searchParams: Promise<Query> }) {
-  if (!(await isAuthenticated())) redirect("/admin/login");
   const sp = await searchParams;
+  if (!(await isAuthenticated())) redirect(await notOwnerHref(sp.ref));
   const [url, rows, coords] = await Promise.all([consoleUrl(), caseRows(), consoleCoordinators()]);
   const view = sp.view === "list" || (sp.q && sp.view !== "board") ? "list" : "board";
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -41,7 +45,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   const to = (sp.to ?? "").trim();
 
   let list = rows.filter((row) => {
-    if (f === "unassigned" && row.coordinatorId) return false;
+    if (f === "unassigned" && !unowned(row)) return false;
     if (SOURCES.includes(f) && row.source !== f) return false;
     if (q && !`${row.name} ${row.id} ${row.treatment} ${row.hospital ?? ""} ${row.country}`.toLowerCase().includes(q)) return false;
     if (status && row.status !== status) return false;
@@ -66,7 +70,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   return (
     <ConsoleShell
       title="Cases"
-      sub={`${rows.filter((row) => row.status !== "closed").length} open · ${rows.filter((row) => !row.coordinatorId && row.status !== "closed").length} unassigned`}
+      sub={`${rows.filter((row) => row.status !== "closed").length} open · ${rows.filter(unowned).length} unassigned`}
       right={
         <>
           <Seg
@@ -76,42 +80,38 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
               { label: "List", href: link({ view: "list" }), on: view === "list", icon: "list" },
             ]}
           />
-          <Link href={withDrawer(url, { d: "new-case" })} scroll={false} className={btn.primary}>
-            <CIcon name="plus" size={16} />
-            New case
-          </Link>
         </>
       }
     >
       {!isDatabaseConfigured() && <NotConfigured />}
       {sp.saved === "deleted" ? <Saved what="case removed" /> : sp.saved ? <Saved /> : null}
 
-      <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
-        <form action="/admin/cases" className="flex h-[38px] min-w-[220px] items-center gap-2 rounded-[11px] border border-line bg-white px-3 text-ink-muted">
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <form action="/admin/cases" className="flex h-[32px] pointer-coarse:h-11 min-w-[220px] items-center gap-2 rounded-[9px] border border-line bg-white px-3 text-ink-muted">
           <input type="hidden" name="view" value="list" />
           <CIcon name="search" size={16} />
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Name, case no., treatment" aria-label="Search cases" className="w-full bg-transparent text-[13px] text-ink outline-none" />
         </form>
         <FChip label="All sources" href={link({ f: "all" })} on={f === "all"} count={rows.length} />
-        <FChip label="Unassigned" href={link({ f: "unassigned" })} on={f === "unassigned"} count={rows.filter((row) => !row.coordinatorId && row.status !== "closed").length} />
+        <FChip label="Unassigned" href={link({ f: "unassigned" })} on={f === "unassigned"} count={rows.filter(unowned).length} />
         {SOURCES.map((source) => (
           <FChip key={source} label={source} href={link({ f: source })} on={f === source} count={rows.filter((row) => row.source === source).length} />
         ))}
       </div>
 
       {view === "board" ? (
-        <div className="grid auto-cols-[minmax(250px,1fr)] grid-flow-col gap-3.5 overflow-x-auto pb-2">
+        <div className="grid auto-cols-[minmax(240px,1fr)] xl:auto-cols-[minmax(172px,1fr)] grid-flow-col gap-2 overflow-x-auto pb-2">
           {BOARD.map((column) => {
             const items = list.filter((row) => row.board === column.key);
             return (
-              <section key={column.key} aria-label={column.label} className="flex min-h-[300px] flex-col gap-2.5 rounded-2xl bg-[#efeff6] p-2.5">
+              <section key={column.key} aria-label={column.label} className="flex min-h-[240px] flex-col gap-1.5 rounded-xl bg-[#efeff6] p-1.5">
                 <div className="flex items-center gap-2 px-1 pb-1.5 pt-1 text-[13px] font-extrabold">
                   <i className="block h-2 w-2 rounded-full" style={{ background: column.color }} />
                   {column.label}
                   <span className="ml-auto text-[11.5px] font-bold text-ink-muted">{items.length}</span>
                 </div>
                 {items.map((row) => (
-                  <Link key={row.id} href={open(row)} scroll={false} className={`flex flex-col gap-2 rounded-xl border border-line bg-white p-3 text-left shadow-[0_1px_2px_rgba(30,32,50,.04)] transition hover:border-brand/30 hover:shadow-md ${row.flag ? "border-l-[3px] border-l-red-500" : ""}`}>
+                  <Link key={row.id} href={open(row)} scroll={false} className={`flex flex-col gap-1.5 rounded-[10px] border border-line bg-white p-2.5 text-left shadow-[0_1px_2px_rgba(30,32,50,.04)] transition hover:border-brand/30 hover:shadow-md ${row.flag ? "border-l-[3px] border-l-red-500" : ""}`}>
                     <div className="flex items-center gap-2">
                       <Av text={row.initials} size="sm" />
                       <b className="min-w-0 flex-1 truncate text-[13.5px]">{row.name}</b>

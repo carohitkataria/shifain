@@ -30,7 +30,8 @@ import { audit } from "../audit";
 import { getContent } from "../store";
 import { getSettings } from "../settings";
 import { notifyOps } from "../mailer";
-import { coordinatorRequestLines, siteBase } from "../ops-links";
+import { chatHandle, coordinatorRequestLines, siteBase } from "../ops-links";
+import { tellCoordinators } from "../team-alerts";
 import type { Locale } from "../i18n";
 import {
   markHumanRequested,
@@ -256,6 +257,7 @@ export async function runCommand(ctx: Ctx, command: ParsedCommand): Promise<Comm
         "A patient asked for a coordinator",
         coordinatorRequestLines(siteBase(), ctx.sessionId, ctx.intake.caseReference),
       ).catch(() => undefined);
+      if (!ctx.sessionId.startsWith("admin-test-")) await tellCoordinators(`💬 <b>Someone in the website chat asked for a person</b>\n<a href="${siteBase()}/coordinator/enquiry?key=web:${chatHandle(ctx.sessionId)}">Open the chat</a>`).catch(() => undefined);
       const links = await contactLinks(lang);
       return { reply: line(links.length ? "human" : "humanNoContact"), links };
     }

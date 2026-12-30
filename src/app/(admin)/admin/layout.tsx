@@ -3,7 +3,7 @@ import "../../globals.css";
 import { NavProgress } from "@/components/NavProgress";
 
 export const metadata: Metadata = {
-  title: "Shifain — Homepage control panel",
+  title: "Shifain console",
   robots: { index: false, follow: false },
 };
 

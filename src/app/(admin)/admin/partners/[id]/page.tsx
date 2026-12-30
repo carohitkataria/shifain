@@ -161,7 +161,7 @@ export default async function PartnerPage({
               {links.telegram ? <p className="break-all font-mono text-ink-soft">{links.telegram}</p> : null}
               <form action={regenerateReferralCodeAction}>
                 <input type="hidden" name="id" value={partner._id} />
-                <button type="submit" className="btn btn-secondary !py-2 text-sm">
+                <button type="submit" className="btn btn-secondary text-sm">
                   Issue a new code
                 </button>
               </form>
@@ -202,7 +202,7 @@ export default async function PartnerPage({
             </label>
           </div>
           <div className="mt-4 flex justify-end">
-            <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+            <button type="submit" className="btn btn-primary text-sm">
               Set credentials
             </button>
           </div>
@@ -215,7 +215,7 @@ export default async function PartnerPage({
           {owed > 0 ? (
             <form action={createPayoutAction}>
               <input type="hidden" name="partnerUserId" value={partner._id} />
-              <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+              <button type="submit" className="btn btn-primary text-sm">
                 Draw a statement for {money(owed, settings.defaultCurrency)}
               </button>
             </form>

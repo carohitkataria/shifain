@@ -72,14 +72,14 @@ import { logoutAction } from "@/app/(admin)/admin/actions";
 import { attributeCaseAction, deleteCaseAction, saveCaseAction } from "@/app/(admin)/admin/cases/actions";
 import { saveBroadcastAction, saveLeadAction } from "@/app/(admin)/admin/partners/actions";
 import { caseCoordinatorAction, caseNoteAction, caseStageAction, handBackAction, inboxReplyAction, newCaseAction, rerunPlannerAction, writePlanAction } from "@/app/(admin)/admin/console-actions";
-import { listCities, listDiseases, listTreatments } from "@/lib/catalogue";
-import { PLAN_PACKAGE_OPTIONS } from "@/lib/ai/plan-schema";
 import { deskCallAction, deskChangeAction, deskFamilyAction, deskNewRideAction, deskPaymentAction, deskRideAction, deskUploadAction } from "@/lib/desk-actions";
 import { CaseFileDesk } from "@/components/desk/CaseFileDesk";
+import { PlanForm } from "@/components/desk/PlanForm";
+import { noticesFor } from "@/lib/queue";
 import { CIcon } from "./CIcon";
 import { CountryChannel, DrawerKeys, QuickReply, ScrollToEnd } from "./client";
 import { SECTIONS } from "./sections";
-import { Av, Chip, Empty, Note, Pill, Row, TONE, area, btn, field, initialsOf, label, type Tone } from "./ui";
+import { Av, Chip, Empty, Note, NoticeRow, Pill, Row, TONE, area, btn, field, initialsOf, label, type Tone } from "./ui";
 
 type Counts = { waiting: Record<InboxChannel | "all", number>; notifications: number };
 
@@ -307,28 +307,13 @@ async function InboxDrawer({ url, close, channel, open, counts }: { url: string;
 
 // ---------------------------------------------------------------- notifications
 
-const resolve = (url: string, href: string) => {
-  if (!href.startsWith("?")) return href;
-  return withDrawer(url, Object.fromEntries(new URLSearchParams(href.slice(1))));
-};
-
 async function NoticesDrawer({ url, close }: { url: string; close: string }) {
-  const notices = await notifications();
+  const notices = await noticesFor({ kind: "admin", name: "" });
   return (
-    <Frame close={close} size="narrow" title="Notifications" sub={`${notices.length} need someone`} lead={<Chip icon="bell" tone="rose" />}>
+    <Frame close={close} size="narrow" title="Notifications" sub={notices.length ? `${notices.length} waiting, most urgent first` : undefined} lead={<Chip icon="bell" tone="rose" />}>
       {notices.length === 0 ? <Empty>Nothing needs you right now.</Empty> : null}
-      {notices.map((notice, index) => (
-        <Row
-          key={`${notice.title}-${index}`}
-          lead={<Chip icon={notice.icon} tone={notice.tone} small />}
-          title={notice.title}
-          sub={notice.sub}
-          right={
-            <Link href={resolve(url, notice.href)} scroll={false} className={`${btn.soft} ${btn.sm}`}>
-              Open
-            </Link>
-          }
-        />
+      {notices.map((notice) => (
+        <NoticeRow key={notice.key} notice={notice} url={url} />
       ))}
     </Frame>
   );
@@ -407,10 +392,10 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
               <input type="hidden" name="back" value={here} />
               <input type="hidden" name="id" value={request.id} />
               <input name="reply" placeholder="Reply to the patient" className={`${field} min-w-48 flex-1`} />
-              <button name="status" value="accepted" className={`${btn.ok} ${btn.sm} !h-10`}>
+              <button name="status" value="accepted" className={`${btn.ok} ${btn.sm} !h-[34px]`}>
                 Accept
               </button>
-              <button name="status" value="declined" className={`${btn.danger} ${btn.sm} !h-10`}>
+              <button name="status" value="declined" className={`${btn.danger} ${btn.sm} !h-[34px]`}>
                 Decline
               </button>
             </form>
@@ -428,10 +413,10 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
               <input type="hidden" name="back" value={here} />
               <input type="hidden" name="id" value={call.id} />
               <input name="slot" placeholder="Agreed time & link, e.g. 26 Oct 10:30 Zoom" className={`${field} min-w-48 flex-1`} />
-              <button name="status" value="confirmed" className={`${btn.ok} ${btn.sm} !h-10`}>
+              <button name="status" value="confirmed" className={`${btn.ok} ${btn.sm} !h-[34px]`}>
                 Confirm
               </button>
-              <button name="status" value="declined" className={`${btn.ghost} ${btn.sm} !h-10`}>
+              <button name="status" value="declined" className={`${btn.ghost} ${btn.sm} !h-[34px]`}>
                 Decline
               </button>
             </form>
@@ -508,7 +493,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                     </option>
                   ))}
               </select>
-              <button className={`${btn.ghost} !h-10`}>Credit</button>
+              <button className={`${btn.ghost} !h-[34px]`}>Credit</button>
             </form>
           </Panel>
         ) : null}
@@ -564,7 +549,6 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
   if (tab === "file") body = <CaseFileDesk record={record} back={here} />;
   if (tab === "plan") {
     const plan = record.plan;
-    const [diseases, treatments, cities] = await Promise.all([listDiseases().catch(() => []), listTreatments().catch(() => []), listCities().catch(() => [])]);
     // The patient's own trip choices (portal "Plan your trip"), as they last saved them.
     const tripDraft = (record as { trip?: TripChoices }).trip ?? null;
     const tripHospital = tripDraft?.hospitalId ? await readOr(null, (db) => db.collection<{ _id: string; name: string }>("hospitals").findOne({ _id: tripDraft.hospitalId! }, { projection: { name: 1 } })) : null;
@@ -588,86 +572,10 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
         ) : null}
         <details open={!plan} className="rounded-2xl border border-line bg-white p-4">
           <summary className="cursor-pointer text-[13.5px] font-bold">{plan ? "Edit the plan by hand" : "Write the plan by hand"}</summary>
-          <form action={writePlanAction} className="mt-3">
+          <PlanForm plan={plan} locale={record.locale} action={writePlanAction}>
             <input type="hidden" name="id" value={record._id} />
             <input type="hidden" name="back" value={here} />
-            <label className={label}>
-              What we understood — the patient reads this, in their language ({record.locale})
-              <textarea name="understanding" required defaultValue={plan?.understanding ?? ""} className={area} />
-            </label>
-            <div className="grid gap-x-3 sm:grid-cols-3">
-              <label className={label}>
-                Condition
-                <select name="diseaseCode" defaultValue={plan?.diseaseCode ?? ""} className={field}>
-                  <option value="">Not sure yet</option>
-                  {diseases.map((item) => (
-                    <option key={item._id} value={item._id}>
-                      {item.name.en}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={label}>
-                Treatment
-                <select name="treatmentCode" defaultValue={plan?.recommendedTreatmentCode ?? ""} className={field}>
-                  <option value="">Not decided yet</option>
-                  {treatments.map((item) => (
-                    <option key={item._id} value={item._id}>
-                      {item.name.en}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={label}>
-                City
-                <select name="city" defaultValue={plan?.destinationCity ?? ""} className={field}>
-                  <option value="">Not decided yet</option>
-                  {cities.map((item) => (
-                    <option key={item._id} value={item.name}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={label}>
-                Nights in hospital
-                <input name="inpatientNights" type="number" min={0} defaultValue={plan?.stay.inpatientNights ?? ""} placeholder="From the catalogue" className={field} />
-              </label>
-              <label className={label}>
-                Days in the country
-                <input name="daysInCountry" type="number" min={0} defaultValue={plan?.stay.daysInCountry ?? ""} placeholder="From the catalogue" className={field} />
-              </label>
-            </div>
-            <fieldset className={label}>
-              Package
-              <div className="mt-1.5 flex flex-wrap gap-3 text-[13px] font-medium text-ink">
-                {PLAN_PACKAGE_OPTIONS.map((item) => (
-                  <label key={item} className="flex items-center gap-1.5">
-                    <input type="checkbox" name="packages" value={item} defaultChecked={plan ? plan.suggestedPackage.includes(item) : ["visa-support", "airport-transfers", "accommodation", "interpreter"].includes(item)} />
-                    {item}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="grid gap-x-3 sm:grid-cols-2">
-              <label className={label}>
-                Questions for the patient (one per line)
-                <textarea name="questions" defaultValue={plan?.questionsForPatient.join("\n") ?? ""} className={area} />
-              </label>
-              <label className={label}>
-                Reports still needed (one per line)
-                <textarea name="missing" defaultValue={plan?.missingReports.join("\n") ?? ""} className={area} />
-              </label>
-            </div>
-            <label className={label}>
-              Urgent warning for the patient (only if they should see a doctor now)
-              <input name="redFlag" defaultValue={plan?.redFlag?.present ? plan.redFlag.message : ""} className={field} />
-            </label>
-            <button className={btn.primary}>
-              <CIcon name="check" size={16} />
-              Save the plan and tell the patient
-            </button>
-          </form>
+          </PlanForm>
         </details>
         {plan ? (
           <Panel>
@@ -935,7 +843,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                         {hiddenVisa}
                         <input type="hidden" name="step" value={step} />
                         <input name="note" placeholder="What needs fixing (sent to the patient)" className={`${field} min-w-48 flex-1`} />
-                        <button name="decision" value="reject" className={`${btn.danger} ${btn.sm} !h-10`}>
+                        <button name="decision" value="reject" className={`${btn.danger} ${btn.sm} !h-[34px]`}>
                           Send back
                         </button>
                       </form>
@@ -975,7 +883,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                         {hiddenVisa}
                         <input type="hidden" name="step" value="filed" />
                         <input name="applicationId" placeholder="e-Visa application number" className={`${field} min-w-48 flex-1`} />
-                        <button className={`${btn.ok} ${btn.sm} !h-10`}>Record as filed</button>
+                        <button className={`${btn.ok} ${btn.sm} !h-[34px]`}>Record as filed</button>
                       </form>
                     ) : null}
                   </div>
@@ -996,7 +904,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
 
   if (tab === "messages") {
     const threads = (await conversations()).filter((item) => item.caseRef === record._id);
-    const portal: Conversation = threads.find((item) => item.channel === "portal") ?? { key: `portal:${record._id}`, channel: "portal", name: record.patient.name, caseRef: record._id, last: "", at: record.createdAt, waiting: 0, telegramChatId: null, botRole: null };
+    const portal: Conversation = threads.find((item) => item.channel === "portal") ?? { key: `portal:${record._id}`, channel: "portal", name: record.patient.name, caseRef: record._id, last: "", at: record.createdAt, waiting: 0, waitingSince: null, telegramChatId: null, botRole: null };
     const others = threads.filter((item) => item.key !== portal.key);
     body = (
       <div className="space-y-3">

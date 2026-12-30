@@ -51,6 +51,8 @@ export async function purgeCases(target: { references: string[] } | { all: true 
     db.collection<{ _id: string }>("case_codes").deleteMany({ _id: inIds }),
     drop.length ? referrals.deleteMany({ _id: { $in: drop } }) : Promise.resolve({ deletedCount: 0 }),
     db.collection("leads").updateMany({ caseReference: inIds }, { $set: { caseReference: null } }),
+    // The calls noted before an enquiry became this case; the enquiry itself stays closed.
+    db.collection("desk_enquiries").updateMany({ caseReference: inIds }, { $set: { caseReference: null, desk: null } } as never),
   ]);
 
   const count: PurgeCount = {

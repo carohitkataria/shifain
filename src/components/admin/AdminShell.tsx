@@ -41,7 +41,7 @@ export function Notice({ children }: { children: React.ReactNode }) {
  */
 export function SaveButton({ form, children }: { form: string; children: React.ReactNode }) {
   return (
-    <button type="submit" form={form} className="btn btn-primary !rounded-full !px-7 shadow-lg shadow-brand/25">
+    <button type="submit" form={form} className="btn btn-primary">
       {children}
     </button>
   );

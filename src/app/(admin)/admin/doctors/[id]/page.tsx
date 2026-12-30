@@ -75,7 +75,7 @@ export default async function DoctorPage({
   );
   const save = (label = "Save") => (
     <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex justify-end gap-2 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
-      <button type="submit" className="btn btn-primary min-h-11 !py-2.5 text-sm">
+      <button type="submit" className="btn btn-primary text-sm">
         {label}
       </button>
     </div>
@@ -333,7 +333,7 @@ export default async function DoctorPage({
           <p className="text-sm text-ink-soft">Deleting removes the doctor, their hospital mappings and their schedule. Cases are untouched.</p>
           <form action={deleteDoctorAction}>
             <input type="hidden" name="id" value={doctor._id} />
-            <button type="submit" className="btn btn-secondary min-h-11 !py-2.5 text-sm !text-red-600">
+            <button type="submit" className="btn btn-secondary text-sm !text-red-600">
               Delete doctor
             </button>
           </form>

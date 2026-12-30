@@ -170,7 +170,7 @@ function OfferForm({ offer, defaultCurrency }: { offer?: ReferralOffer; defaultC
       </label>
 
       <div className="flex flex-wrap gap-3 sm:col-span-2">
-        <button type="submit" className="btn btn-primary !py-2.5 text-sm">
+        <button type="submit" className="btn btn-primary text-sm">
           {offer ? "Save offer" : "Create offer"}
         </button>
       </div>
@@ -240,7 +240,7 @@ export default async function OffersPage({
                     <OfferForm offer={offer} defaultCurrency={settings.defaultCurrency} />
                     <form action={deleteOfferAction} className="mt-3">
                       <input type="hidden" name="id" value={offer._id} />
-                      <button type="submit" className="btn btn-secondary !py-2.5 text-sm !text-red-600">
+                      <button type="submit" className="btn btn-secondary text-sm !text-red-600">
                         Delete this offer
                       </button>
                     </form>

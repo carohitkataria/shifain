@@ -1,11 +1,11 @@
 import { GROUPS } from "@/lib/admin-groups";
 
 /**
- * The console's nine sections and the pages each one holds. Every page the
+ * The console's ten sections and the pages each one holds. Every page the
  * console had before still lives somewhere here — as a section, or a tab in
  * one — so nothing it could do was lost when the menu got shorter.
  */
-export type SectionId = "home" | "cases" | "care" | "catalogue" | "partners" | "providers" | "website" | "reports" | "settings";
+export type SectionId = "home" | "queue" | "cases" | "care" | "catalogue" | "partners" | "providers" | "website" | "reports" | "settings";
 
 export type Section = {
   id: SectionId;
@@ -21,6 +21,7 @@ const groupPaths = GROUPS.map((group) => `/admin/${group.key}`);
 
 export const SECTIONS: Section[] = [
   { id: "home", label: "Home", icon: "home", href: "/admin", match: (path) => path === "/admin" },
+  { id: "queue", label: "Queue", icon: "list", href: "/admin/queue", match: starts("/admin/queue") },
   {
     id: "cases",
     label: "Cases",

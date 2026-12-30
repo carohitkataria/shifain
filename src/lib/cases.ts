@@ -5,6 +5,7 @@ import { caseNumber, countryCodeFor, MIN_PHONE_DIGITS, phonesMatch } from "./acc
 import type { Plan } from "./ai/plan-schema";
 import type { CaseField, CaseFile, FileReading } from "./case-reader-rules";
 import type { CaseFlow } from "./flow-rules";
+import type { DeskLog } from "./queue-rules";
 
 /**
  * "draft": kept but not opened yet. The request used a phone or email that
@@ -71,6 +72,8 @@ export type PatientCase = {
   caseFile?: CaseFile | null;
   /** Hospital choice, hospital replies, acceptance and recovery (flow-rules.ts). */
   flow?: CaseFlow | null;
+  /** Calls with the patient, the next one agreed, and reminders sent (queue-rules.ts). */
+  desk?: DeskLog | null;
   /** When the files of an unfinished request without consent were removed. */
   reportsRemovedAt?: string | null;
 };

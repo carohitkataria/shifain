@@ -27,6 +27,7 @@ const PATHS: Record<string, React.ReactNode> = {
   "help": <><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></>,
   "search": <><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></>,
   "external": <><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></>,
+  "menu": <><path d="M4 6h16M4 12h16M4 18h16"/></>,
   "x": <><path d="M18 6 6 18M6 6l12 12"/></>,
   "check": <><path d="M20 6 9 17l-5-5"/></>,
   "chev-r": <><path d="m9 18 6-6-6-6"/></>,

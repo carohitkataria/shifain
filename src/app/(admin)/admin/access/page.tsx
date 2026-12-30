@@ -75,7 +75,7 @@ export default async function AccessPage({
             is the one and only time it is shown. To change it, save the login again.
           </p>
           <form action={dismissPasswordAction} className="mt-3">
-            <button type="submit" className="btn btn-secondary !py-2 text-sm">
+            <button type="submit" className="btn btn-secondary text-sm">
               Done — hide this
             </button>
           </form>

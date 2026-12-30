@@ -122,11 +122,11 @@ export function StepActions({ form, back, last }: { form: string; back: string |
         <span />
       )}
       <div className="flex gap-2">
-        <button type="submit" form={form} className="btn btn-secondary min-h-11 !px-4 !py-2.5 text-sm">
+        <button type="submit" form={form} className="btn btn-secondary text-sm">
           Save draft
         </button>
         {last ? null : (
-          <button type="submit" form={form} formAction={saveStepAndContinueAction} className="btn btn-primary min-h-11 !px-4 !py-2.5 text-sm">
+          <button type="submit" form={form} formAction={saveStepAndContinueAction} className="btn btn-primary text-sm">
             Save and continue
           </button>
         )}

@@ -3,12 +3,15 @@ import { redirect } from "next/navigation";
 import { ConsoleShell, consoleUrl } from "@/components/console/ConsoleShell";
 import { CIcon } from "@/components/console/CIcon";
 import { ChannelIcon } from "@/components/console/drawers";
-import { Bars, Box, Chip, Empty, Kpi, MoreLink, Pill, Row, Seg, StatePill, TONE, CARE_KIND } from "@/components/console/ui";
+import { Bars, Box, Chip, Empty, Kpi, MoreLink, Row, Seg, StatePill, TONE, CARE_KIND } from "@/components/console/ui";
 import { NotConfigured } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { isDatabaseConfigured } from "@/lib/db";
-import { BOARD, INBOX_CHANNELS, careEvents, caseRows, conversations, homeNumbers, notifications, waitingBy, addDays } from "@/lib/console";
+import { BOARD, INBOX_CHANNELS, careEvents, caseRows, conversations, consoleCoordinators, homeNumbers, waitingBy, addDays } from "@/lib/console";
 import { withDrawer } from "@/lib/console-url";
+import { QueueLine } from "@/components/queue/Queue";
+import { queueFor, queueNow } from "@/lib/queue";
+import { inQueueView } from "@/lib/queue-rules";
 import { currentActor } from "@/lib/onboarding";
 import { indiaToday } from "@/lib/patient-app";
 
@@ -25,7 +28,10 @@ const greeting = () => {
 export default async function ConsoleHome({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   if (!(await isAuthenticated())) redirect("/admin/login");
   const { range = "today" } = await searchParams;
-  const [url, numbers, notices, rows, waiting, convs, actor] = await Promise.all([consoleUrl(), homeNumbers(), notifications(), caseRows(), waitingBy(), conversations(), currentActor()]);
+  const owner = { kind: "admin" as const, name: "" };
+  const [url, numbers, queue, team, rows, waiting, convs, actor] = await Promise.all([consoleUrl(), homeNumbers(), queueFor(owner), consoleCoordinators(), caseRows(), waitingBy(), conversations(), currentActor()]);
+  const todo = queue.filter((row) => inQueueView(row, "now"));
+  const now = queueNow();
   const today = indiaToday();
   const days = range === "week" ? 7 : range === "month" ? 30 : 1;
   const events = (await Promise.all(Array.from({ length: Math.min(days, 7) }, (_, index) => careEvents(addDays(today, index))))).flat();
@@ -59,43 +65,30 @@ export default async function ConsoleHome({ searchParams }: { searchParams: Prom
               { label: "Month", href: "/admin?range=month", on: range === "month" },
             ]}
           />
-          <span className="inline-flex items-center gap-2 rounded-[11px] bg-leaf-tint px-3 py-2.5 text-xs font-bold text-leaf">
+          <span className="inline-flex items-center gap-2 rounded-[9px] bg-leaf-tint px-2.5 py-1.5 text-xs font-bold text-leaf">
             <span className="h-2 w-2 animate-pulse rounded-full bg-leaf" />
-            {numbers.here.length} patient{numbers.here.length === 1 ? "" : "s"} here now
+            {numbers.here.length} patient{numbers.here.length === 1 ? "" : "s"} in India now
           </span>
         </>
       }
     >
       {!isDatabaseConfigured() && <NotConfigured />}
-      <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-        <Kpi icon="user-plus" tone="brand" value={numbers.thisWeek} label="New enquiries this week" trend={numbers.trend == null ? null : { dir: numbers.trend > 0 ? "up" : numbers.trend < 0 ? "down" : "flat", text: `${numbers.trend > 0 ? "↑" : numbers.trend < 0 ? "↓" : ""} ${Math.abs(numbers.trend)}%` }} href="/admin/cases" />
+      <div className="mb-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+        <Kpi icon="user-plus" tone="brand" value={numbers.thisWeek} label="New this week" trend={numbers.trend == null ? null : { dir: numbers.trend > 0 ? "up" : numbers.trend < 0 ? "down" : "flat", text: `${numbers.trend > 0 ? "↑" : numbers.trend < 0 ? "↓" : ""} ${Math.abs(numbers.trend)}%` }} href="/admin/cases" />
         <Kpi icon="case" tone="teal" value={numbers.active} label="Active cases" href="/admin/cases" />
-        <Kpi icon="plane" tone="sky" value={numbers.here.length} label="Patients here now" href="/admin/care" />
-        <Kpi icon="calendar" tone="amber" value={numbers.arriving} label="Arrivals in the next 7 days" href="/admin/care?day=1" />
+        <Kpi icon="plane" tone="sky" value={numbers.here.length} label="In India now" href="/admin/care" />
+        <Kpi icon="calendar" tone="amber" value={numbers.arriving} label="Arriving in 7 days" href="/admin/care?day=1" />
         <Kpi icon="coins" tone="green" value={numbers.pipeline ? money(numbers.pipeline) : "—"} label={numbers.due ? `Quoted · ${money(numbers.due)} still due` : "Quoted in open cases"} href="/admin/reports" />
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <Box title="Needs you now" right={<Pill tone={notices.length ? "red" : "green"}>{notices.length}</Pill>}>
-          {notices.length === 0 ? <Empty>Nothing waiting on anyone.</Empty> : null}
-          {notices.slice(0, 7).map((notice, index) => (
-            <Row
-              key={`${notice.title}-${index}`}
-              lead={<Chip icon={notice.icon} tone={notice.tone} small />}
-              title={notice.title}
-              sub={notice.sub}
-              right={
-                <Link href={notice.href.startsWith("?") ? withDrawer(url, Object.fromEntries(new URLSearchParams(notice.href.slice(1)))) : notice.href} scroll={false} className="inline-flex h-8 items-center rounded-[9px] bg-brand-tint px-3 text-xs font-bold text-brand hover:bg-brand/15">
-                  Open
-                </Link>
-              }
-            />
-          ))}
-          {notices.length > 7 ? (
-            <Link href={withDrawer(url, { d: "notifs" })} scroll={false} className="mt-2 inline-block text-xs font-bold text-brand">
-              {notices.length - 7} more
-            </Link>
-          ) : null}
+      <div className="mb-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+        <Box title="Do now" right={<MoreLink href="/admin/queue">{todo.length ? `All ${todo.length}` : "Queue"}</MoreLink>}>
+          {todo.length === 0 ? <Empty>Nothing waiting on us.</Empty> : null}
+          <ul>
+            {todo.slice(0, 8).map((row) => (
+              <QueueLine key={row.key} row={row} actor={owner} team={team} back="/admin" now={now} />
+            ))}
+          </ul>
         </Box>
         <Box title={range === "today" ? "On the ground today" : `On the ground, next ${Math.min(days, 7)} days`} right={<MoreLink href="/admin/care">Care desk</MoreLink>}>
           {events.length === 0 ? <Empty>Nothing booked{range === "today" ? " today" : ""}.</Empty> : null}
@@ -117,7 +110,7 @@ export default async function ConsoleHome({ searchParams }: { searchParams: Prom
         </Box>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         <Box title="Pipeline" right={<MoreLink href="/admin/cases">Board</MoreLink>}>
           <Bars rows={pipeline} />
         </Box>
