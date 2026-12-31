@@ -45,6 +45,8 @@ export type FileReading = {
   age: Stated | null;
   sex: "female" | "male" | null;
   country: string;
+  /** The patient's own city; missing on files read before it was asked for. */
+  city?: string;
   contacts: ReportContact[];
   summary: Stated | null;
   diagnosis: Stated[];
@@ -77,7 +79,7 @@ const statedList = (description: string) => ({ type: "array", description, items
 export const READING_SCHEMA: Record<string, unknown> = {
   type: "object",
   additionalProperties: false,
-  required: ["readable", "title", "date", "name", "age", "sex", "country", "contacts", "summary", "diagnosis", "complications", "diabetes", "bloodPressure", "medicines", "allergies", "surgeries", "doctor", "hospital", "advised", "labs"],
+  required: ["readable", "title", "date", "name", "age", "sex", "country", "city", "contacts", "summary", "diagnosis", "complications", "diabetes", "bloodPressure", "medicines", "allergies", "surgeries", "doctor", "hospital", "advised", "labs"],
   properties: {
     readable: { type: "boolean", description: "Whether this is a medical document (or a patient's account of an illness) that could be read." },
     title: { type: "string", description: "What the document is, two to four words, in the patient's language: Blood test, MRI of the knee, Discharge summary." },
@@ -86,6 +88,7 @@ export const READING_SCHEMA: Record<string, unknown> = {
     age: statedSchema,
     sex: { type: "string", enum: ["female", "male", "unknown"] },
     country: { type: "string", description: "The patient's country in English when the document shows it (an address, a phone code, a national form); else empty." },
+    city: { type: "string", description: "The city or town the patient lives in, in English, only when the document prints the patient's own address; never the hospital's or laboratory's city. Else empty." },
     contacts: {
       type: "array",
       description: "Every person or place with a name or phone number on the document, each with whose it is.",
@@ -191,6 +194,7 @@ export function normaliseReading(raw: unknown, file: { fileId: string; filename:
     age: stated(row.age, 40),
     sex: row.sex === "female" || row.sex === "male" ? row.sex : null,
     country: str(row.country, 80),
+    city: str(row.city, 80),
     contacts: (Array.isArray(row.contacts) ? row.contacts : [])
       .slice(0, 20)
       .map((item) => {
@@ -236,7 +240,7 @@ export function normaliseReading(raw: unknown, file: { fileId: string; filename:
 // ---------------------------------------------------------------- the case file
 
 export const CASE_FIELDS = [
-  "name", "age", "sex", "country", "phone",
+  "name", "age", "sex", "country", "city", "phone",
   "summary", "diagnosis", "complications",
   "diabetes", "bloodPressure", "medicines", "allergies", "surgeries",
   "doctor", "hospital", "advised",
@@ -245,7 +249,7 @@ export type CaseField = (typeof CASE_FIELDS)[number];
 
 /** The four cards of "Is this right?". */
 export const CASE_CARDS: { key: "patient" | "condition" | "background" | "care"; fields: CaseField[] }[] = [
-  { key: "patient", fields: ["name", "age", "sex", "country", "phone"] },
+  { key: "patient", fields: ["name", "age", "sex", "country", "city", "phone"] },
   { key: "condition", fields: ["summary", "diagnosis", "complications"] },
   { key: "background", fields: ["diabetes", "bloodPressure", "medicines", "allergies", "surgeries"] },
   { key: "care", fields: ["doctor", "hospital", "advised"] },
@@ -255,7 +259,7 @@ export const LONG_FIELDS: readonly CaseField[] = ["summary", "diagnosis", "compl
 /** Without these a case cannot open. */
 export const REQUIRED_FIELDS: readonly CaseField[] = ["name", "country", "phone"];
 /** What says who the patient is: never in the file a hospital reads before the patient accepts. */
-export const IDENTITY_FIELDS: readonly CaseField[] = ["name", "phone"];
+export const IDENTITY_FIELDS: readonly CaseField[] = ["name", "city", "phone"];
 
 export const FIELD_LIMIT = (field: CaseField) => (field === "summary" ? 6000 : LONG_FIELDS.includes(field) ? 2000 : 200);
 
@@ -429,6 +433,8 @@ export function buildCaseFile(readings: FileReading[], edits: Partial<Record<Cas
     const country = knownCountry(countries[0].name);
     put("country", country, country, null, countries.length > 1 ? { level: "amber", why: "differs" } : null);
   }
+  const city = newest.find((reading) => reading.city)?.city;
+  if (city) put("city", city, city, null, null);
   const phone = patientPhone(useful);
   put("phone", phone.phone, phone.phone, null, phone.mark);
   (["diabetes", "bloodPressure", "doctor", "hospital", "advised"] as const).forEach(single);
@@ -512,7 +518,7 @@ export const toCheck = (file: Pick<CaseFile, "marks" | "labs">): number =>
 // ---------------------------------------------------------------- words for the planner and the hospital
 
 const LABEL: Record<CaseField, string> = {
-  name: "Name", age: "Age", sex: "Sex", country: "Country", phone: "Phone",
+  name: "Name", age: "Age", sex: "Sex", country: "Country", city: "City", phone: "Phone",
   summary: "Summary", diagnosis: "Diagnosis stated", complications: "Complications stated",
   diabetes: "Diabetes", bloodPressure: "Blood pressure", medicines: "Medicines", allergies: "Allergies", surgeries: "Past operations",
   doctor: "Current doctor", hospital: "Current hospital", advised: "Advised by their doctor",

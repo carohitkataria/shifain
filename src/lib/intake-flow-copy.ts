@@ -91,6 +91,7 @@ export const INTAKE = {
     age: l("Age", "Возраст", "Yoshi"),
     sex: l("Sex", "Пол", "Jinsi"),
     country: l("Country", "Страна", "Mamlakat"),
+    city: l("City", "Город", "Shahar"),
     phone: l("Mobile number, with country code", "Мобильный с кодом страны", "Mobil raqam, mamlakat kodi bilan"),
     summary: l("The problem", "Проблема", "Muammo"),
     diagnosis: l("Diagnosis stated in the reports", "Диагноз по документам", "Hujjatlardagi tashxis"),

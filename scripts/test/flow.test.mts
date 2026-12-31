@@ -1,6 +1,6 @@
 /** The seven steps: where a case is, whose turn it is, what the app opens, and which hospital comes first. No database. */
 import assert from "node:assert/strict";
-import { emptyFlow, partOpen, patientItems, priceLabel, readReply, replyProblem, stepOf, suggestHospitals, type CaseFlow, type HospitalRequest } from "../../src/lib/flow-rules.ts";
+import { emptyFlow, fitOf, partOpen, patientItems, priceLabel, readReply, replyProblem, stepOf, suggestHospitals, type CaseFlow, type HospitalRequest } from "../../src/lib/flow-rules.ts";
 
 const TODAY = "2026-12-30";
 const at = "2026-12-29T10:00:00.000Z";
@@ -40,6 +40,23 @@ assert.equal(order([rate("c", true)], [["d", 90]]), "cabd", "commission alone mo
 assert.equal(order([rate("b", true), rate("d", true)], [["b", 5], ["d", 12]])[0], "d");
 assert.equal(order([rate("b", true), rate("d", true)], []).slice(0, 2), "bd", "no commission on record: the order they came in");
 assert.equal(order([], [["d", 90]]), "abcd");
+
+// Specialised first, then nearer; a hospital that only offers the specialty still follows; one with nothing for it is last.
+const excellence: Record<string, string[]> = { b: ["cardiology"], d: ["cardiac-surgery"] };
+const offers: Record<string, string[]> = { a: ["cardiology"], b: ["cardiology"], c: ["cardiology"], d: ["cardiology", "cardiac-surgery"], e: ["cardiac-surgery"], f: ["ent"], g: ["cardiology"] };
+const km: Record<string, number | null> = { a: 900, b: 2000, c: 100, d: 50, e: 1, f: 1, g: null };
+const fit = (id: string, priced = false) => fitOf({ offers: offers[id], excellence: new Set(excellence[id]), specialty: "cardiology", field: ["cardiology", "cardiac-surgery"], priced });
+assert.deepEqual(["a", "b", "d", "e", "f"].map((id) => fit(id)), ["treats", "specialised", "related", "field", "none"]);
+assert.equal(fit("f", true), "treats", "its own price for the disease means it treats it");
+const many = "abcdefg".split("").map((id) => ({ _id: id, name: id, city: "" }));
+const ranked = (rates: ReturnType<typeof rate>[], pays: [string, number][] = [], places = km) =>
+  suggestHospitals(many, rates as never, new Map(pays), { fit: (item) => fit(item._id), km: (item) => places[item._id] }).map((item) => item._id).join("");
+assert.equal(ranked([]), "bdcagef");
+assert.equal(ranked([], [["a", 90]]), "bdcagef", "commission alone still moves nobody");
+assert.equal(ranked([rate("a", true)]), "abdcgef", "the team's star comes before all");
+assert.equal(ranked([rate("a", true), rate("b", true)], [["a", 90], ["b", 1]])[0], "b", "between stars, specialised beats the higher commission");
+assert.equal(ranked([rate("a", true), rate("c", true)], [["a", 90], ["c", 1]])[0], "a", "equally suited stars: the higher commission");
+assert.equal(ranked([], [], { ...km, b: 1, e: 9000 })[0], "b");
 
 // Two price labels only.
 assert.equal(priceLabel(null), "estimate");

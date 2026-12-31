@@ -2440,6 +2440,10 @@ textarea.a-input {
   font-size: 12px;
   color: var(--ink-soft);
 }
+.a-opt-t .a-opt-x {
+  color: var(--primary);
+  font-weight: 700;
+}
 .a-opt-p {
   text-align: right;
   max-width: 45%;
