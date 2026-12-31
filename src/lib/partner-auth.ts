@@ -16,6 +16,8 @@ export type PartnerUser = {
   role: PartnerRole;
   doctorId: string | null;
   hospitalId: string | null;
+  /** A hospital login for a whole group (hospital_groups) sees every branch in it. */
+  groupId?: string | null;
   /** Where they practise, and what they earn on a referral. */
   country?: string | null;
   city?: string | null;

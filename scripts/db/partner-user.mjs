@@ -5,8 +5,10 @@
  *
  *   MONGODB_URI="mongodb+srv://..." node scripts/db/partner-user.mjs \
  *     --email dr.rao@example.com --name "Dr A Rao" --role doctor \
- *     [--doctor-id d-dr-naresh-trehan] [--hospital-id h-...] [--password '...'] \
+ *     [--doctor-id d-dr-naresh-trehan] [--hospital-id h-...] [--group-id g-...] [--password '...'] \
  *     [--suspend]
+ *
+ * A hospital login with --group-id sees every hospital in that group (hospital_groups).
  *
  * With no --password, one is generated and printed once. It is never stored in
  * readable form and cannot be recovered — re-run with a new one to reset it.
@@ -57,6 +59,7 @@ async function main() {
     role,
     doctorId: arg("doctor-id") ?? existing?.doctorId ?? null,
     hospitalId: arg("hospital-id") ?? existing?.hospitalId ?? null,
+    groupId: arg("group-id") ?? existing?.groupId ?? null,
     passwordHash: hashPassword(password),
     status: suspend ? "suspended" : "active",
     createdAt: existing?.createdAt ?? new Date().toISOString(),
