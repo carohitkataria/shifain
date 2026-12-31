@@ -6,13 +6,13 @@ import { getDb } from "./db";
 import { createCase, type PatientCase } from "./cases";
 import { replanCase } from "./case-flow";
 import { deskActor, deskCase, type DeskActor } from "./desk";
-import { assignEnquiry, closeEnquiry, findEnquiry, logEnquiryContact, takeEnquiry, type Enquiry } from "./enquiries";
+import { assignEnquiry, closeEnquiry, findEnquiry, logEnquiryContact, type Enquiry } from "./enquiries";
 import { openForPatient, sendReminder } from "./intake-flow";
 import { addCaseFiles, sendPortalMessage, setCare, type JourneyCase } from "./journey";
 import { writePlanByHand } from "./manual-plan";
 import type { Lead } from "./partners";
 import type { PartnerUser } from "./partner-auth";
-import { logCaseContact, releaseCase, takeCase } from "./queue";
+import { logCaseContact, releaseCase, takeCase, takeLine } from "./queue";
 import { CONTACT_WAYS, missedTries, nextTry, reachedAt, type Contact } from "./queue-rules";
 import { attributeCase } from "./referrals";
 import { tellAssigned } from "./team-alerts";
@@ -66,10 +66,10 @@ export async function takeAction(form: FormData) {
   const me = { id: actor.user._id, name: actor.name };
   if (isEnquiry(id)) {
     const item = await findEnquiry(id);
-    const free = item && !item.caseReference && (await takeEnquiry(id, me.id));
+    const taken = item && (await takeLine(item, me));
     // The page they pressed on may be this same address, showing what it showed before.
     revalidatePath("/coordinator", "layout");
-    return free ? redirect(enquiryPage(actor, id)) : go("/coordinator", "Someone else took it first");
+    return taken ? redirect(enquiryPage(actor, id)) : go("/coordinator", "Someone else took it first");
   }
   const reference = id.toUpperCase();
   const taken = await takeCase(reference, me);
@@ -85,10 +85,16 @@ export async function assignAction(form: FormData) {
   const actor = await actorOr();
   const back = backOf(form, actor);
   if (actor.kind !== "admin") return go(back, "Only the owner assigns cases");
-  const id = String(form.get("id") ?? "");
+  let id = String(form.get("id") ?? "");
   const wanted = text(form, "coordinatorId", 120);
   const member = wanted ? await (await getDb()).collection<PartnerUser>("partner_users").findOne({ _id: wanted, role: "coordinator", status: "active" }) : null;
   if (wanted && !member) return go(back, "That coordinator is not active");
+  if (isEnquiry(id)) {
+    // A message that belongs to an open case goes with the case.
+    const item = await findEnquiry(id);
+    const open = item?.caseReference && !item.hold?.coordinatorId ? await deskCase(item.caseReference) : null;
+    if (open && open.record.status !== "closed") id = open.record._id;
+  }
   if (isEnquiry(id)) await assignEnquiry(id, wanted);
   else if ((await setCare(id, { coordinatorId: wanted }, "coordinator")) && wanted) await tellAssigned(wanted, [id]).catch(() => undefined);
   go(back, member ? `Given to ${member.name}` : "Back in the queue for everyone");

@@ -43,13 +43,17 @@ export type NoticeCase = {
   updatedAt?: string | null;
   statedNeed?: string | null;
   planError?: string | null;
-  patient: { name: string; country: string };
+  patient: { name: string; country: string; phone?: string | null; email?: string | null };
   care?: { coordinatorId?: string | null; coordinatorAssignedAt?: string | null } | null;
   requests?: Pick<DoctorChangeRequest, "id" | "status" | "reasons" | "createdAt">[];
   appointments?: { id: string; status: string; date: string; window: string; requestedAt?: string }[];
   rides?: Pick<Ride, "id" | "status" | "to" | "address" | "when" | "requestedAt">[];
   tasks?: Pick<CaseTask, "id" | "status" | "owner" | "title" | "due" | "createdAt">[];
 };
+
+/** A form left unfinished by someone we can reach. Without a number or an email there is nobody to call. */
+export const draftWaits = (record: Pick<NoticeCase, "status" | "createdAt" | "updatedAt" | "patient">, now: number) =>
+  record.status === "draft" && Boolean(record.patient.phone || record.patient.email) && abandoned(record.updatedAt ?? record.createdAt, now);
 
 /** A live case nobody owns. Every channel opens cases as "planning", so the status alone never says "new". */
 export const isUnassigned = (record: Pick<NoticeCase, "status" | "care">) => record.status !== "draft" && record.status !== "closed" && !record.care?.coordinatorId;
@@ -69,7 +73,7 @@ export function caseNotices(record: NoticeCase, opts: { audience: "owner" | "coo
   if (audience === "owner" && isUnassigned(record)) {
     out.push({ key: `unassigned:${record._id}`, icon: "user-plus", tone: "brand", title: `New case: ${name}`, sub: `${who(record)} · no coordinator yet`, href: link(record._id), at: record.createdAt, rank: 0 });
   }
-  if (audience === "owner" && record.status === "draft" && abandoned(record.createdAt, now)) {
+  if (audience === "owner" && draftWaits(record, now)) {
     out.push({ key: `draft:${record._id}`, icon: "clock", tone: "amber", title: `${name} stopped before finishing`, sub: `${who(record)} · call to help`, href: link(record._id), at: record.createdAt, rank: 0 });
   }
   if (audience === "coordinator" && record.care?.coordinatorAssignedAt && age(record.care.coordinatorAssignedAt, now) <= 3 * DAY) {

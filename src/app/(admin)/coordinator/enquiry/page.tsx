@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { EnquiryDesk } from "@/components/queue/EnquiryDesk";
-import { deskActor, deskCase } from "@/lib/desk";
+import { deskActor } from "@/lib/desk";
 import { findEnquiry } from "@/lib/enquiries";
+import { holderOf } from "@/lib/queue";
 import { shortName } from "@/lib/queue-rules";
 import { CoordinatorShell } from "../CoordinatorShell";
 
@@ -13,11 +14,10 @@ export default async function CoordinatorEnquiry({ searchParams }: { searchParam
   if (!actor) redirect("/admin/login");
   if (actor.kind === "admin") redirect(`/admin/queue/enquiry?key=${encodeURIComponent(key)}`);
   const item = await findEnquiry(key);
-  const holder = item?.hold?.coordinatorId ?? null;
-  // A chat that belongs to a case follows the case; anything else must be free or theirs.
-  const ofCase = item?.caseReference && !holder ? Boolean(await deskCase(item.caseReference)) : false;
-  const mine = holder === actor.user._id || ofCase;
-  const free = Boolean(item?.label && !holder && !item.caseReference);
+  const holder = item ? await holderOf(item) : null;
+  // A chat that belongs to a case follows the case. It must be theirs or free.
+  const mine = holder === actor.user._id;
+  const free = Boolean(item?.label && !holder);
   if (!item || (!mine && !free)) redirect(`/coordinator?done=${encodeURIComponent("Someone else holds that, or it is closed")}`);
   return (
     <CoordinatorShell title={mine ? item.name || item.phone || "A visitor" : item.name ? shortName(item.name) : "A visitor"} back="/coordinator" done={done}>

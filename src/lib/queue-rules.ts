@@ -1,7 +1,7 @@
 import type { CaseStatus } from "./cases";
 import { flowOf, stepOf, type CaseFlow } from "./flow-rules";
 import type { CaseView } from "./journey-rules";
-import { RECENT_DAYS, abandoned, type Notice, type NoticeTone } from "./notice-rules";
+import { RECENT_DAYS, draftWaits, type Notice, type NoticeTone } from "./notice-rules";
 
 /**
  * The desk's queue: one line per patient, with the one step that comes next,
@@ -273,8 +273,7 @@ export function takeStep(record: Pick<QueueCase, "status" | "createdAt" | "plan"
 }
 
 /** Whether an unfinished form belongs in the queue: it has stopped, and there is a way to reach them. */
-export const draftWaits = (record: Pick<QueueCase, "status" | "createdAt" | "updatedAt" | "patient">, now: number) =>
-  record.status === "draft" && Boolean(record.patient.phone || record.patient.email) && abandoned(record.updatedAt ?? record.createdAt, now);
+export { draftWaits };
 
 /** What a coordinator may read before taking a case: enough to decide, nothing that identifies. */
 export function shortName(name: string): string {

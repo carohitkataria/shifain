@@ -8,6 +8,7 @@ import { COUNTRIES } from "@/lib/countries";
 import type { DeskActor } from "@/lib/desk";
 import type { Enquiry } from "@/lib/enquiries";
 import { assignAction, enquiryCaseAction, enquiryCloseAction, enquiryReplyAction, releaseAction, takeAction } from "@/lib/queue-actions";
+import { holderOf } from "@/lib/queue";
 import { ContactLog, indiaClock } from "./ContactLog";
 
 const CAME: Record<Enquiry["kind"], string> = { web: "Website chat", telegram: "Telegram", lead: "Lead" };
@@ -28,13 +29,14 @@ export async function EnquiryDesk({ item, actor, back, preview = false }: { item
         <form action={takeAction} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="id" value={item.key} />
           <button className={btn.primary}>Take it</button>
-          <span className="text-xs text-ink-muted">The messages and the number open once it is yours.</span>
+          <span className="text-xs text-ink-muted">{item.caseReference ? "They already have a case. You take both." : "The messages and the number open once it is yours."}</span>
         </form>
       </Box>
     );
   }
 
   const [messages, cases, team] = await Promise.all([item.kind === "lead" ? Promise.resolve([]) : threadOf(`${item.kind}:${item.source}`), item.phone ? allCases() : Promise.resolve([]), actor.kind === "admin" ? consoleCoordinators() : Promise.resolve([])]);
+  const holder = actor.kind === "admin" ? await holderOf(item) : null;
   const known = item.hold?.caseReference ?? item.caseReference;
   // The same number on a case already: probably the same person, so not a second case.
   const same = known || !item.phone ? null : cases.find((record) => record.status !== "closed" && phonesMatch(record.patient.phone, item.phone));
@@ -174,7 +176,7 @@ export async function EnquiryDesk({ item, actor, back, preview = false }: { item
           <Box title="Who has it">
             <form action={assignAction} className="flex gap-2">
               {hidden}
-              <select name="coordinatorId" defaultValue={item.hold?.coordinatorId ?? ""} aria-label="Coordinator" className={field}>
+              <select name="coordinatorId" defaultValue={holder ?? ""} aria-label="Coordinator" className={field}>
                 <option value="">Nobody yet</option>
                 {team.map((member) => (
                   <option key={member._id} value={member._id}>

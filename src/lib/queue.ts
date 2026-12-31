@@ -4,7 +4,7 @@ import { allCases, consoleCoordinators, conversations, notifications } from "./c
 import { getDb } from "./db";
 import type { DeskActor } from "./desk";
 import { coordinatorDesk } from "./desk-notices";
-import { enquiries, type Enquiry } from "./enquiries";
+import { enquiries, takeEnquiry, type Enquiry } from "./enquiries";
 import type { JourneyCase } from "./journey";
 import { byUrgency, caseNotices, type Notice } from "./notice-rules";
 import { indiaToday } from "./patient-app";
@@ -133,6 +133,26 @@ export async function takeCase(reference: string, by: { id: string; name: string
     { $set: { "care.coordinatorId": by.id, "care.coordinatorAssignedAt": at, "care.updatedAt": at, updatedAt: at }, $push: { planEdits: { at, via: "coordinator", change: "Care team updated: coordinatorId" } } } as never,
   );
   return result.modifiedCount === 1;
+}
+
+/** Who holds an enquiry: its own holder, or the coordinator of the case it belongs to. */
+export async function holderOf(item: Enquiry): Promise<string | null> {
+  if (item.hold?.coordinatorId || !item.caseReference) return item.hold?.coordinatorId ?? null;
+  const record = await (await getDb()).collection<JourneyCase>("cases").findOne({ _id: item.caseReference } as never, { projection: { care: 1 } });
+  return record?.care?.coordinatorId ?? null;
+}
+
+/** Takes an enquiry. One that belongs to a case nobody holds brings the case with it, so the two never part. */
+export async function takeLine(item: Enquiry, by: { id: string; name: string }): Promise<boolean> {
+  const holder = await holderOf(item);
+  if (holder) return holder === by.id;
+  if (item.caseReference) {
+    if (await takeCase(item.caseReference, by)) return true;
+    // Somebody was quicker; otherwise the case is closed or gone, and the message is still to be answered.
+    const now = await holderOf(item);
+    if (now) return now === by.id;
+  }
+  return takeEnquiry(item.key, by.id);
 }
 
 /** Gives a case back to the queue, with a word for whoever takes it next. */

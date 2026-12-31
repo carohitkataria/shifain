@@ -10,7 +10,7 @@ const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 const today = new Date(now).toISOString().slice(0, 10);
 const link = (reference: string, part?: string) => `${reference}#${part ?? ""}`;
-const record = (patch: object = {}) => ({ _id: "KE1", status: "planning" as const, createdAt: ago(5), statedNeed: "Knee", patient: { name: "Amina Otieno", country: "Kenya" }, ...patch });
+const record = (patch: object = {}) => ({ _id: "KE1", status: "planning" as const, createdAt: ago(5), statedNeed: "Knee", patient: { name: "Amina Otieno", country: "Kenya", phone: "+254700000001" }, ...patch });
 const owner = (patch: object) => caseNotices(record(patch), { audience: "owner", today, now, link });
 const desk = (patch: object) => caseNotices(record(patch), { audience: "coordinator", today, now, link });
 const keys = (list: { key: string }[]) => list.map((item) => item.key.split(":")[0]);
@@ -25,6 +25,7 @@ assert.equal(isUnassigned({ status: "draft" }), false);
 assert.deepEqual(keys(owner({ status: "draft" })), []);
 assert.deepEqual(keys(owner({ status: "draft", createdAt: ago(25) })), ["draft"]);
 assert.deepEqual(keys(owner({ status: "draft", createdAt: ago(60 * 24 * 15) })), []);
+assert.deepEqual(keys(owner({ status: "draft", createdAt: ago(25), patient: { name: "A patient", country: "Kenya" } })), [], "nobody to call without a number or an email");
 
 // A coordinator is told about a patient just given to them, and never about unassigned ones.
 assert.deepEqual(keys(desk({})), []);
