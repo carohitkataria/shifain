@@ -6,20 +6,25 @@ const l = (en: string, ru: string, uz: string): L => ({ en, ru, uz });
 /** Everything the patient reads while they open a case (CaseIntake.tsx). */
 export const INTAKE = {
   title: l("Upload your reports. We fill in the rest.", "Загрузите документы. Остальное заполним мы.", "Hujjatlaringizni yuklang. Qolganini biz to'ldiramiz."),
-  lead: l(
-    "We read your reports, you check what we understood, and your plan follows in minutes. Free, no payment.",
-    "Мы прочитаем документы, вы проверите, верно ли мы поняли, и через несколько минут будет готов план. Бесплатно, без оплаты.",
-    "Hujjatlaringizni o'qiymiz, siz to'g'ri tushunganimizni tekshirasiz, reja bir necha daqiqada tayyor bo'ladi. Bepul, to'lovsiz.",
-  ),
+  pageTitle: l("Your case", "Ваш случай", "Sizning holatingiz"),
+  steps: [l("Upload", "Загрузка", "Yuklash"), l("Check details", "Проверка", "Tekshirish"), l("Confirm number", "Подтверждение", "Tasdiqlash")],
+  home: {
+    title: l("Upload your report", "Загрузите документы", "Hujjatingizni yuklang"),
+    body: l("We will do the rest. Your form opens next, already filled in.", "Остальное сделаем мы. Дальше откроется уже заполненная форма.", "Qolganini biz qilamiz. Keyin to'ldirilgan shakl ochiladi."),
+    opening: l("Opening your form…", "Открываем форму…", "Shakl ochilmoqda…"),
+  },
+  quote: {
+    title: l("Get a free quote", "Получите бесплатную смету", "Bepul narx hisobini oling"),
+    phone: l("Mobile number", "Мобильный телефон", "Mobil raqam"),
+    problem: l("Medical problem", "Медицинская проблема", "Tibbiy muammo"),
+    submit: l("Get my free quote", "Получить смету", "Narx hisobini olish"),
+  },
   upload: l("Upload my reports", "Загрузить документы", "Hujjatlarimni yuklash"),
   uploadHint: l("PDF or photos, several at once. Up to 10 files, 14 MB each, 25 MB in all.", "PDF или фото, можно сразу несколько. До 10 файлов, каждый до 14 МБ, всего до 25 МБ.", "PDF yoki rasm, bir nechtasini birdan. 10 tagacha fayl, har biri 14 MB, jami 25 MB gacha."),
   tell: l("I have no reports: tell you the problem", "У меня нет документов: рассказать о проблеме", "Hujjatlarim yo'q: muammoni aytib beraman"),
-  consent: l(
-    "I agree that Shifain keeps these health details, reads them with AI, shows my case without my name or number to the hospitals I choose (or my coordinator chooses for me), and contacts me about it, even if I stop halfway.",
-    "Я согласен(на), что Shifain хранит эти сведения о здоровье, читает их с помощью ИИ, показывает мой случай без имени и телефона клиникам, которые выберу я (или координатор за меня), и связывается со мной, даже если я не закончу заявку.",
-    "Shifain bu sog'liq ma'lumotlarini saqlashi, sun'iy intellekt yordamida o'qishi, ismim va raqamimsiz men tanlagan (yoki koordinator tanlagan) shifoxonalarga ko'rsatishi va yarmida to'xtasam ham men bilan bog'lanishiga roziman.",
-  ),
-  privacy: l("Privacy policy", "Политика конфиденциальности", "Maxfiylik siyosati"),
+  /** One line; the full text is the "reports" section of the terms (legal-copy.ts), which must cover all it stands for. */
+  consent: l("I agree to the", "Согласен(на) с", "Roziman:"),
+  fullTerms: l("health data terms", "условиями о данных здоровья", "sog'liq ma'lumotlari shartlari"),
   consentNeeded: l("Please tick the box first: we read health details only with your agreement.", "Сначала поставьте отметку: мы читаем сведения о здоровье только с вашего согласия.", "Avval belgini qo'ying: sog'liq ma'lumotlarini faqat roziligingiz bilan o'qiymiz."),
   chosen: l("Files chosen", "Выбранные файлы", "Tanlangan fayllar"),
   read: l("Read my reports", "Прочитать документы", "Hujjatlarimni o'qing"),
@@ -56,11 +61,9 @@ export const INTAKE = {
   },
 
   review: {
-    title: l("Is this right?", "Всё верно?", "Hammasi to'g'rimi?"),
-    lead: l("This is only what your reports say. Change anything that is wrong.", "Здесь только то, что написано в документах. Исправьте, если что-то неверно.", "Bu yerda faqat hujjatlaringizda yozilgani bor. Noto'g'ri bo'lsa, o'zgartiring."),
+    title: l("Check your details", "Проверьте данные", "Ma'lumotlarni tekshiring"),
+    lead: l("Filled in from your reports. Correct anything that is wrong.", "Заполнено по вашим документам. Исправьте, если что-то неверно.", "Hujjatlaringiz bo'yicha to'ldirildi. Noto'g'ri bo'lsa, tuzating."),
     leadWords: l("This is what we understood. Change anything that is wrong.", "Вот что мы поняли. Исправьте, если что-то неверно.", "Tushunganimiz shu. Noto'g'ri bo'lsa, o'zgartiring."),
-    legendRed: l("Red: missing, or could not be read. Please fill it in.", "Красный: нет данных или не удалось прочитать. Заполните, пожалуйста.", "Qizil: yo'q yoki o'qib bo'lmadi. Iltimos, to'ldiring."),
-    legendAmber: l("Amber: we are not sure. Please check it.", "Жёлтый: мы не уверены. Проверьте, пожалуйста.", "Sariq: ishonchimiz komil emas. Tekshirib ko'ring."),
     ok: l("It is right", "Верно", "To'g'ri"),
     openPage: l("See it in the report", "Посмотреть в документе", "Hujjatda ko'rish"),
     page: l("page", "стр.", "bet"),
@@ -70,7 +73,9 @@ export const INTAKE = {
     helperRelation: l("You are their (son, wife…)", "Кем вы приходитесь (сын, жена…)", "Kimi bo'lasiz (o'g'li, xotini…)"),
     otherNames: l("Your reports use these names:", "В документах встречаются имена:", "Hujjatlarda quyidagi ismlar bor:"),
     lines: l("One per line", "По одному в строке", "Har birini yangi qatordan"),
-    confirm: l("Yes, this is right", "Да, всё верно", "Ha, hammasi to'g'ri"),
+    files: l("Your reports", "Ваши документы", "Hujjatlaringiz"),
+    toCheck: l("Fields to check", "Проверьте полей", "Tekshiriladigan maydonlar"),
+    confirm: l("Confirm and continue", "Подтвердить и продолжить", "Tasdiqlash va davom etish"),
   },
   cards: {
     patient: l("Patient", "Пациент", "Bemor"),
@@ -176,3 +181,6 @@ export const INTAKE = {
   slow: l("Too many tries from this connection. Please wait an hour, or write to us in the chat.", "Слишком много попыток с этого подключения. Подождите час или напишите нам в чат.", "Bu ulanishdan juda ko'p urinish bo'ldi. Bir soat kuting yoki chatda yozing."),
   timeline: l("Your plan is ready in minutes. A coordinator replies within 48 hours, usually the same day.", "План готов через несколько минут. Координатор отвечает в течение 48 часов, обычно в тот же день.", "Reja bir necha daqiqada tayyor. Koordinator 48 soat ichida, odatda shu kuniyoq javob beradi."),
 };
+
+/** What the file pickers offer. The server decides by the bytes. */
+export const REPORT_TYPES = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*";

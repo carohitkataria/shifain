@@ -25,7 +25,7 @@ export async function LegalPage({ doc, locale, path }: { doc: LegalDoc; locale: 
         </section>
         <div className="ui-container flex max-w-3xl flex-col gap-10 py-12 sm:py-16">
           {doc.sections.map((section) => (
-            <section key={section.title.en} className="flex flex-col gap-3">
+            <section key={section.title.en} id={section.id} className="scroll-mt-28 flex flex-col gap-3">
               <h2 className="text-xl font-extrabold text-navy sm:text-2xl">{t(section.title, locale)}</h2>
               {section.paragraphs.map((paragraph) => (
                 <p key={paragraph.en} className="text-[17px] leading-relaxed text-[#2c3a5e]">

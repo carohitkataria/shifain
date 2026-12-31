@@ -1,5 +1,8 @@
 import Image from "next/image";
-import { CaseIntake } from "../CaseIntake";
+import Link from "next/link";
+import { OpenChatButton } from "../OpenChatButton";
+import { QuoteForm } from "../QuoteForm";
+import { UploadCard } from "../UploadCard";
 import { t } from "@/lib/localize";
 import type { SiteContent } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
@@ -27,6 +30,22 @@ const GlobeCheck = ({ className }: IconProps) =>
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M3.5 9h17M3.5 15h17M12 3c2.3 2.4 3.4 5.4 3.4 9s-1.1 6.6-3.4 9c-2.3-2.4-3.4-5.4-3.4-9S9.7 5.4 12 3z" />
+    </>,
+  );
+const Mic = ({ className }: IconProps) =>
+  svg(
+    className,
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </>,
+  );
+const User = ({ className }: IconProps) =>
+  svg(
+    className,
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20.5c1.2-3.8 4.2-5.8 7.5-5.8s6.3 2 7.5 5.8" />
     </>,
   );
 const ShieldCheck = ({ className }: IconProps) =>
@@ -127,6 +146,37 @@ export function Hero({ content, locale }: { content: SiteContent; locale: Locale
                 {t(hero.body, locale)}
               </p>
 
+              <div className="hero-rise mt-8 max-w-[43rem]" style={{ "--i": 3 } as React.CSSProperties}>
+                <UploadCard locale={locale} />
+
+                <div className="my-4 flex items-center gap-4 px-8 sm:px-16" aria-hidden="true">
+                  <span className="h-px flex-1 bg-[#d9dcec]" />
+                  <span className="text-lg font-medium text-navy">{t(hero.orLabel, locale)}</span>
+                  <span className="h-px flex-1 bg-[#d9dcec]" />
+                </div>
+
+                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center sm:gap-0">
+                  <OpenChatButton
+                    voice
+                    className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full border border-[#e3e1f1] bg-white/80 px-5 py-2 text-center text-[15px] leading-tight font-medium text-navy transition hover:border-violet/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex-1 sm:text-base"
+                  >
+                    <Mic className="h-5 w-5 text-violet" />
+                    {t(hero.voiceCta, locale)}
+                    <span className="rounded-full bg-violet-soft px-2.5 py-0.5 text-sm font-semibold text-violet">
+                      {t(hero.voiceBadge, locale)}
+                    </span>
+                  </OpenChatButton>
+                  <span className="mx-5 hidden h-9 w-px bg-[#d9dcec] sm:block" aria-hidden="true" />
+                  <Link
+                    href={`/${locale}/portal/patient`}
+                    className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full border border-[#e3e1f1] bg-white/80 px-5 py-2 text-center text-[15px] leading-tight font-medium text-navy transition hover:border-violet/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex-1 sm:text-base"
+                  >
+                    <User className="h-5 w-5 text-violet" />
+                    {t(hero.loginCta, locale)}
+                  </Link>
+                </div>
+              </div>
+
               <ul
                 className="hero-rise mt-9 hidden max-w-[43rem] grid-cols-3 sm:grid"
                 style={{ "--i": 4 } as React.CSSProperties}
@@ -146,13 +196,13 @@ export function Hero({ content, locale }: { content: SiteContent; locale: Locale
               </ul>
             </div>
 
-            {/* Opening a case: the page's one form, so every link to #quote-form lands here. */}
+            {/* The short quote form: every link to #quote-form lands here. */}
             <div
               id="quote-form"
               className="hero-rise relative z-10 mb-8 min-w-0 scroll-mt-24 rounded-[1.5rem] bg-white/95 p-5 shadow-[0_24px_60px_-28px_rgb(40_40_120/0.35)] ring-1 ring-[#e6e3f4] backdrop-blur sm:p-7 lg:my-8"
               style={{ "--i": 3 } as React.CSSProperties}
             >
-              <CaseIntake locale={locale} />
+              <QuoteForm locale={locale} />
             </div>
           </div>
 

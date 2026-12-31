@@ -2,7 +2,7 @@ import { Icon } from "../Icon";
 import { Eyebrow, SectionHeading } from "./Common";
 import { t } from "@/lib/localize";
 import { OpenChatButton } from "../OpenChatButton";
-import { CaseIntake } from "../CaseIntake";
+import { QuoteForm } from "../QuoteForm";
 import type { SiteContent } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
 
@@ -27,7 +27,7 @@ export function Upload({ content, locale }: { content: SiteContent; locale: Loca
         </div>
 
         <a
-          href="#quote-form"
+          href={`/${locale}/case`}
           className="flex flex-col items-center justify-center rounded-xl2 border-2 border-dashed border-white/30 px-6 py-12 text-center transition hover:border-white/60 hover:bg-white/5"
         >
           <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -137,7 +137,7 @@ export function Closing({ content, locale }: { content: SiteContent; locale: Loc
       {formInHero ? null : (
         <div id="quote-form" className="ui-container mt-8 scroll-mt-24">
           <div className="min-w-0 rounded-[1.25rem] bg-white p-5 ring-1 ring-[#e6e3f4] sm:p-8 lg:ml-auto lg:max-w-3xl">
-            <CaseIntake locale={locale} />
+            <QuoteForm locale={locale} />
           </div>
         </div>
       )}

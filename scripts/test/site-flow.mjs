@@ -35,20 +35,52 @@ for (const width of [390, 1280]) {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && !/favicon|DevTools/.test(m.text()) && errors.push(m.text()));
   await page.goto(`${BASE}/en`, { waitUntil: "networkidle" });
-  const form = page.locator("#quote-form");
 
-  // Two ways in, and nothing starts before the patient agrees.
+  // The homepage: upload a report, or ask for a quote. Neither starts before the patient agrees.
+  const uploadCard = page.locator("#upload-reports");
+  await uploadCard.getByRole("button", { name: "Upload your report" }).click();
+  check(await page.locator("#upload-consent-error").isVisible(), `${width}px  uploading without consent is refused, with a reason`);
+  check((await uploadCard.locator('a[href$="/terms#reports"]').count()) === 1, `${width}px  the upload links its terms`);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.check("#upload-consent")]);
+  check(chooser.isMultiple(), `${width}px  agreeing opens the file picker, for several files`);
+  const quote = page.locator("#quote-form");
+  for (const id of ["quote-name", "quote-country", "quote-phone", "quote-problem"]) check(await page.locator(`#${id}`).isVisible(), `${width}px  the quote form asks ${id}`);
+  await page.fill("#quote-name", "TEST Flow");
+  await page.selectOption("#quote-country", "Uzbekistan");
+  check((await quote.locator('input[name="dial"]').inputValue()) === "+998", `${width}px  the country fills in its dialling code`);
+  await page.fill("#quote-phone", "901234567");
+  await page.fill("#quote-problem", "Knee pain");
+  await quote.locator('button[type="submit"]').click();
+  check(page.url() === `${BASE}/en` && (await page.locator("#quote-consent:invalid").count()) === 1, `${width}px  no quote is sent before consent`);
+  const quoteTrap = await quote.locator('input[name="website"]').boundingBox();
+  check(Boolean(quoteTrap) && quoteTrap.x + quoteTrap.width < 0, `${width}px  the quote form's spam field is off screen`);
+  const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(homeOverflow <= 0, `${width}px  homepage has no horizontal overflow`, `${homeOverflow}px`);
+
+  // Files chosen on the homepage arrive on the case page, read there one by one.
+  const taken = [];
+  await page.route("**/api/intake", (route) => (route.request().method() === "POST" ? route.fulfill({ json: { draft: { reference: "T", words: null, helper: null, email: "", signedIn: false, questions: [], file: { values: {}, marks: {}, sources: {}, labs: [], files: [], names: [] } } } }) : route.fulfill({ json: { draft: null } })));
+  await page.route("**/api/intake/file", (route) => { taken.push(route.request().postData()?.match(/filename="([^"]+)"/)?.[1]); return route.fulfill({ json: { title: "Report", date: null, readable: true } }); });
+  await chooser.setFiles([1, 2].map((n) => ({ name: `r${n}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") })));
+  await page.waitForURL("**/en/case");
+  await page.waitForTimeout(1200);
+  check(taken.sort().join() === "r1.pdf,r2.pdf", `${width}px  both files travel to the case page`, taken.join());
+  await page.unroute("**/api/intake");
+  await page.unroute("**/api/intake/file");
+
+  // The case page on its own: two ways in, and nothing starts before the patient agrees.
+  await page.goto(`${BASE}/en/case`, { waitUntil: "networkidle" });
+  const form = page.locator("main");
   const upload = form.getByRole("button", { name: "Upload my reports" });
   const tell = form.getByRole("button", { name: /tell you the problem/ });
   check((await upload.isVisible()) && (await tell.isVisible()), `${width}px  both ways to start are offered`);
   await tell.click();
-  check(await page.locator("#consent-error").isVisible(), `${width}px  starting without consent is refused, with a reason`);
+  check(await page.locator("#intake-consent-error").isVisible(), `${width}px  starting without consent is refused, with a reason`);
   check((await form.getByRole("textbox", { name: /problem/i }).count()) === 0, `${width}px  nothing can be sent before consent`);
-  check((await form.locator('a[href$="/privacy"]').count()) === 1, `${width}px  the form links consent to the privacy policy`);
   const trap = await form.locator('input[name="website"]').boundingBox();
   check(Boolean(trap) && trap.x + trap.width < 0, `${width}px  the spam field is there and off screen`, JSON.stringify(trap));
   await page.check("#intake-consent");
-  check((await page.locator("#consent-error").count()) === 0, `${width}px  agreeing clears the message`);
+  check((await page.locator("#intake-consent-error").count()) === 0, `${width}px  agreeing clears the message`);
   await tell.click();
   const words = form.locator("textarea").first();
   check(await words.isVisible(), `${width}px  then the problem can be written`);
@@ -57,9 +89,9 @@ for (const width of [390, 1280]) {
   if (process.env.FULL) {
     await words.fill("My knee hurts on stairs; my doctor says I need a replacement.");
     await form.getByRole("button", { name: "Continue" }).click();
-    const confirm = form.getByRole("button", { name: /this is right|confirm/i }).last();
+    const confirm = form.getByRole("button", { name: /confirm and continue/i }).last();
     await confirm.waitFor();
-    check(await form.getByText("My knee hurts on stairs", { exact: false }).first().isVisible(), `${width}px  their words are shown back to them`);
+    check(await page.locator("#f-summary").inputValue().then((text) => text.includes("My knee hurts on stairs")), `${width}px  their words are shown back to them`);
     await confirm.click();
     await page.waitForTimeout(700);
     const wrong = await page.locator("#f-name").boundingBox();
@@ -80,7 +112,7 @@ for (const width of [390, 1280]) {
   }
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check(overflow <= 0, `${width}px  homepage has no horizontal overflow`, `${overflow}px`);
+  check(overflow <= 0, `${width}px  the case page has no horizontal overflow`, `${overflow}px`);
   check(errors.length === 0, `${width}px  no console errors`, errors[0] ?? "");
   await context.close();
 }
