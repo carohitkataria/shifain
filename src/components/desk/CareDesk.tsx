@@ -195,7 +195,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
               {record.requested?.hospitalName ? <span>asked for {[record.requested.doctorName, record.requested.hospitalName].filter(Boolean).join(" at ")}</span> : null}
             </p>
             <p className="mt-1">
-              {record.patient.country} · {record.patient.phone}
+              {[record.patient.city, record.patient.country].filter(Boolean).join(", ")} · {record.patient.phone}
               {record.patient.email ? ` · ${record.patient.email}` : ""} · prefers <strong>{channels.main}</strong>
               {record.preferences?.homeContact ? ` · at home: ${record.preferences.homeContact.name} ${record.preferences.homeContact.phone}` : ""}
             </p>

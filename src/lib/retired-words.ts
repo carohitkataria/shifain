@@ -7,6 +7,9 @@
  * Keys are the path in the content, with an item's id for its place in a list.
  */
 export const RETIRED: Readonly<Record<string, string>> = {
+  "hero.voiceCta.en": "Speak to Shifain",
+  "hero.voiceCta.ru": "Поговорить с Shifain",
+  "hero.voiceCta.uz": "Shifain bilan gaplashish",
   "usps.points.u1.body.en": "A full treatment plan and itemised cost in minutes — not in 48 hours.",
   "usps.points.u1.body.ru": "Полный план лечения и детальная смета за минуты, а не за 48 часов.",
   "usps.points.u1.body.uz": "To'liq davolash rejasi va batafsil hisob bir necha daqiqada, 48 soatda emas.",

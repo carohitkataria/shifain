@@ -473,9 +473,10 @@ export function FloatingTools({ whatsapp = null, telegram = null, phone = null }
     [apply, post, turnContext],
   );
 
-  const scrollTo = (id: string) => {
+  /** Opening a case has its own page. */
+  const openCaseForm = () => {
     close();
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    router.push(`/${window.location.pathname.split("/")[1] || "en"}/case`);
   };
 
   return (
@@ -525,7 +526,7 @@ export function FloatingTools({ whatsapp = null, telegram = null, phone = null }
           {/* Body */}
           {view === "menu" ? (
             <div className="help-body flex-1">
-              <button type="button" onClick={() => scrollTo("quote-form")} className="help-primary">
+              <button type="button" onClick={openCaseForm} className="help-primary">
                 <span className="help-primary-icon">
                   <IconPlan />
                 </span>

@@ -100,7 +100,7 @@ export const defaultContent: SiteContent = {
       "Davolash, shifoxonalar yoki safar rejangiz haqida so'rang",
     ),
     orLabel: l("or", "или", "yoki"),
-    voiceCta: l("Speak to Shifain", "Поговорить с Shifain", "Shifain bilan gaplashish"),
+    voiceCta: l("Speak to Shifain AI", "Поговорить с Shifain AI", "Shifain AI bilan gaplashish"),
     voiceBadge: l("New", "Новое", "Yangi"),
     loginCta: l("Login to get personalized plan", "Войдите, чтобы получить личный план", "Shaxsiy reja uchun kiring"),
     cardTitle: l("Plan · Travel · Treat", "План · Поездка · Лечение", "Reja · Safar · Davolash"),

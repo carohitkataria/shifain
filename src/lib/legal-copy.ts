@@ -11,11 +11,11 @@ import type { L } from "./content-types";
 
 const l = (en: string, ru: string, uz: string): L => ({ en, ru, uz });
 
-export type LegalSection = { title: L; paragraphs: L[] };
+export type LegalSection = { /** Anchor other pages link to. */ id?: string; title: L; paragraphs: L[] };
 export type LegalDoc = { title: L; lead: L; sections: LegalSection[] };
 
 /** The version date, shown in the reader's language. */
-export const LEGAL_UPDATED = "2026-12-30";
+export const LEGAL_UPDATED = "2026-12-31";
 
 export const LEGAL_COMMON = {
   updated: l("Last updated", "Последнее обновление", "Oxirgi yangilanish"),
@@ -41,9 +41,9 @@ export const PRIVACY: LegalDoc = {
       title: l("What we collect", "Что мы собираем", "Nimalarni yig'amiz"),
       paragraphs: [
         l(
-          "Contact details you give us: your name, phone or WhatsApp number, country and, if you give it, your email address.",
-          "Контактные данные, которые вы указываете: имя, телефон или WhatsApp, страну и, если вы её даёте, электронную почту.",
-          "Siz bergan aloqa ma'lumotlari: ismingiz, telefon yoki WhatsApp raqamingiz, mamlakatingiz va, agar bersangiz, elektron pochtangiz.",
+          "Contact details you give us: your name, phone or WhatsApp number, country and, if you give them, your city and email address.",
+          "Контактные данные, которые вы указываете: имя, телефон или WhatsApp, страну и, если вы их даёте, город и электронную почту.",
+          "Siz bergan aloqa ma'lumotlari: ismingiz, telefon yoki WhatsApp raqamingiz, mamlakatingiz va, agar bersangiz, shahringiz va elektron pochtangiz.",
         ),
         l(
           "Health information you choose to share: medical reports and scans you upload, what you write or say about your condition, and answers to our questions.",
@@ -170,6 +170,27 @@ export const TERMS: LegalDoc = {
           "Shifain is a medical travel facilitator. We help you choose a hospital in India, prepare an estimate and arrange the visa, travel, stay and interpreter. We are not a hospital and do not diagnose or treat anyone. Diagnosis, treatment decisions and medical care are the responsibility of the treating hospital and doctors.",
           "Shifain — посредник в медицинском туризме. Мы помогаем выбрать клинику в Индии, готовим смету и организуем визу, поездку, проживание и переводчика. Мы не клиника, не ставим диагнозов и не лечим. За диагноз, решения о лечении и медицинскую помощь отвечают клиника и лечащие врачи.",
           "Shifain — tibbiy sayohat vositachisi. Hindistonda shifoxona tanlash, narx hisobini tayyorlash, viza, safar, turar joy va tarjimonni tashkil qilishda yordam beramiz. Biz shifoxona emasmiz, tashxis qo'ymaymiz va davolamaymiz. Tashxis, davolash qarorlari va tibbiy yordam uchun davolovchi shifoxona va shifokorlar javobgar.",
+        ),
+      ],
+    },
+    {
+      id: "reports",
+      title: l("Your health details and reports", "Ваши данные о здоровье и документы", "Sog'liq ma'lumotlaringiz va hujjatlaringiz"),
+      paragraphs: [
+        l(
+          "When you tick the box and send a report or describe your problem, you agree that Shifain keeps these details, that our AI service reads them to fill in your case and prepare your plan, and that our care team works with them.",
+          "Когда вы ставите отметку и отправляете документ или описываете проблему, вы соглашаетесь, что Shifain хранит эти сведения, наш сервис ИИ читает их, чтобы заполнить вашу заявку и подготовить план, а наша команда с ними работает.",
+          "Belgini qo'yib, hujjat yuborganingizda yoki muammoni yozganingizda, Shifain bu ma'lumotlarni saqlashiga, sun'iy intellekt xizmatimiz arizangizni to'ldirish va reja tayyorlash uchun ularni o'qishiga hamda jamoamiz ular bilan ishlashiga rozi bo'lasiz.",
+        ),
+        l(
+          "We show your case, without your name or number, to the hospitals you choose, or that your coordinator chooses for you if you ask. A hospital receives your name and contact only after you accept its offer.",
+          "Мы показываем ваш случай без имени и телефона клиникам, которые выберете вы или, по вашей просьбе, координатор. Имя и контакты клиника получает только после того, как вы примете её предложение.",
+          "Holatingizni ismingiz va raqamingizsiz siz tanlagan yoki iltimosingizga ko'ra koordinator tanlagan shifoxonalarga ko'rsatamiz. Shifoxona ismingiz va aloqangizni faqat uning taklifini qabul qilganingizdan keyin oladi.",
+        ),
+        l(
+          "We may contact you about your case, also when you stop halfway. You can withdraw your agreement and ask us to delete your details at any time. The privacy policy says who sees them and how long we keep them.",
+          "Мы можем связаться с вами по поводу заявки, даже если вы не закончили её. Вы можете в любой момент отозвать согласие и попросить удалить ваши данные. Кто их видит и сколько мы их храним, сказано в политике конфиденциальности.",
+          "Arizangiz bo'yicha, yarmida to'xtasangiz ham, siz bilan bog'lanishimiz mumkin. Istalgan vaqtda roziligingizni qaytarib olib, ma'lumotlaringizni o'chirishni so'rashingiz mumkin. Ularni kim ko'rishi va qancha saqlashimiz maxfiylik siyosatida yozilgan.",
         ),
       ],
     },

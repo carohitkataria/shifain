@@ -433,7 +433,7 @@ async function CaseDrawer({ url, close, reference, tab }: { url: string; close: 
                 ["Stage", <Pill key="s" tone={record.status === "plan-failed" ? "red" : "brand"}>{STATUS_LABEL[record.status]}</Pill>],
                 ["Source", row?.source ?? null],
                 ["Partner", partnerName],
-                ["Country", record.patient.country],
+                ["Country", [record.patient.city, record.patient.country].filter(Boolean).join(", ")],
                 ["Address", addressLine(account)],
                 ["Phone", record.patient.phone],
                 ["Email", record.patient.email],

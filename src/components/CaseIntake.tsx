@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CASE_CARDS, LONG_FIELDS, REQUIRED_FIELDS, type CaseField, type CaseLab, type GapField } from "@/lib/case-reader-rules";
 import { countryOptions, OTHER_COUNTRY } from "@/lib/countries";
-import { INTAKE as C } from "@/lib/intake-flow-copy";
+import { INTAKE as C, REPORT_TYPES } from "@/lib/intake-flow-copy";
+import { takeHeldFiles } from "@/lib/pending-files";
 import { t } from "@/lib/localize";
 import type { L } from "@/lib/content-types";
 import { LOCALE_META, type Locale } from "@/lib/i18n";
 import type { DraftView } from "@/lib/intake-flow";
+import { ConsentLine } from "./ConsentLine";
 import { trackEvent } from "./SiteTracking";
 import { Icon } from "./Icon";
 
@@ -18,7 +20,6 @@ type Code = { status: "sent"; via: "sms" | "whatsapp" | "telegram" | null } | { 
 const MAX_FILES = 10;
 const MAX_FILE = 14 * 1024 * 1024;
 const MAX_TOTAL = 25 * 1024 * 1024;
-const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*";
 
 const input =
   "w-full min-w-0 min-h-12 rounded-xl border bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint sm:text-sm";
@@ -44,8 +45,10 @@ const recogniser = () => {
  * Opening a case, one screen at a time: send the reports (or tell us the
  * problem), check what was read, answer up to three questions, confirm the
  * mobile number. The case and the account open together at the end.
+ * On its own page (`ownPage`) it shows the three steps and starts with the
+ * files chosen on the homepage; in the portal it sits inside a panel.
  */
-export function CaseIntake({ locale, requested }: { locale: Locale; requested?: { hospitalId?: string; doctorId?: string } }) {
+export function CaseIntake({ locale, requested, ownPage = false }: { locale: Locale; requested?: { hospitalId?: string; doctorId?: string }; ownPage?: boolean }) {
   const [stage, setStage] = useState<Stage>("start");
   const [waiting, setWaiting] = useState<DraftView | null>(null);
   const [draft, setDraft] = useState<DraftView | null>(null);
@@ -66,19 +69,6 @@ export function CaseIntake({ locale, requested }: { locale: Locale; requested?: 
   const top = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
-  useEffect(() => {
-    let gone = false;
-    fetch("/api/intake", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { draft?: DraftView | null } | null) => {
-        if (!gone && data?.draft && (data.draft.file.files.length || data.draft.words)) setWaiting(data.draft);
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, []);
-
   // Each new screen starts at its heading, for the eye and for a screen reader.
   useEffect(() => {
     if (!moved.current) {
@@ -97,12 +87,36 @@ export function CaseIntake({ locale, requested }: { locale: Locale; requested?: 
     setHelper({ on: Boolean(next.helper), name: next.helper?.name ?? "", relation: next.helper?.relation ?? "" });
   }, []);
 
+  useEffect(() => {
+    // The homepage's files come first: the visitor agreed and chose them there.
+    const files = ownPage ? takeHeldFiles() : [];
+    if (files.length) {
+      setConsent(true);
+      void readFiles(files, true);
+      return;
+    }
+    // A "finish later" link has already opened the draft in this browser: go straight to it.
+    const straight = ownPage && new URLSearchParams(window.location.search).has("continue");
+    fetch("/api/intake", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { draft?: DraftView | null } | null) => {
+        if (!data?.draft || !(data.draft.file.files.length || data.draft.words)) return;
+        if (!straight) return setWaiting(data.draft);
+        take(data.draft);
+        setConsent(true);
+        setStage("review");
+      })
+      .catch(() => undefined);
+    // Once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const fail = (why?: string) => setError(why === "slow" ? C.slow : why === "consent" ? C.consentNeeded : C.error);
 
   /** The draft exists from the moment there is something to keep, never before the patient agreed. */
-  const ensureDraft = async (): Promise<boolean> => {
+  const ensureDraft = async (agreed = consent): Promise<boolean> => {
     if (draft) return true;
-    const answer = await post({ action: "start", locale, consent, website, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...requested });
+    const answer = await post({ action: "start", locale, consent: agreed, website, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...requested });
     if (!answer.ok || !answer.draft) {
       fail(answer.error);
       return false;
@@ -123,8 +137,7 @@ export function CaseIntake({ locale, requested }: { locale: Locale; requested?: 
     document.getElementById("intake-consent")?.focus();
   };
 
-  const readFiles = async (list: FileList | null) => {
-    const files = Array.from(list ?? []);
+  const readFiles = async (files: File[], agreed = consent) => {
     if (picker.current) picker.current.value = "";
     if (!files.length) return;
     setError(null);
@@ -137,7 +150,7 @@ export function CaseIntake({ locale, requested }: { locale: Locale; requested?: 
     });
     setItems(queue.map((entry) => entry.item));
     setStage("reading");
-    if (!(await ensureDraft().catch(() => false))) {
+    if (!(await ensureDraft(agreed).catch(() => false))) {
       setStage("start");
       return;
     }
@@ -237,152 +250,153 @@ export function CaseIntake({ locale, requested }: { locale: Locale; requested?: 
     </h2>
   );
 
+  const wide = stage === "review";
+  const step = stage === "review" || stage === "questions" ? 1 : stage === "verify" || stage === "opening" ? 2 : 0;
+
   return (
-    <div className="flex flex-col gap-4">
-      <input type="text" name="website" value={website} onChange={(event) => setWebsite(event.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[10000px] h-px w-px" />
-      <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => void readFiles(event.target.files)} data-testid="report-picker" />
-      {error ? (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium leading-relaxed text-red-700">
-          {t(error, locale)}
-        </p>
-      ) : null}
-
-      {stage === "start" ? (
-        <>
-          {waiting && !draft ? (
-            <div className="rounded-xl border border-brand/30 bg-brand-tint p-4">
-              <p className="text-sm font-bold text-ink">{t(C.later.resume, locale)}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary !py-2.5 text-sm" onClick={() => { take(waiting); setConsent(true); setStage("review"); }}>
-                  {t(C.later.continue, locale)}
-                </button>
-                <button type="button" className={quiet} onClick={() => { setWaiting(null); void post({ action: "forget" }); }}>
-                  {t(C.later.fresh, locale)}
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {heading(t(C.title, locale))}
-          <p className="-mt-2 text-sm leading-relaxed text-ink-soft">{t(C.lead, locale)}</p>
-          <div>
-            <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-[13px] leading-relaxed text-ink-soft ${needConsent && !consent ? "border-red-500 bg-red-50" : "border-line bg-white"}`}>
-              <input id="intake-consent" type="checkbox" checked={consent} onChange={(event) => { setConsent(event.target.checked); setNeedConsent(false); }} aria-describedby={needConsent && !consent ? "consent-error" : undefined} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand)]" />
-              <span>
-                {t(C.consent, locale)}{" "}
-                <a href={`/${locale}/privacy`} target="_blank" rel="noopener" className="font-semibold text-brand underline underline-offset-2">
-                  {t(C.privacy, locale)}
-                </a>
+    <div className="flex flex-col gap-6">
+      {ownPage ? (
+        <ol className="mx-auto grid w-full max-w-xl grid-cols-3 gap-2">
+          {C.steps.map((name, index) => (
+            <li key={name.en} aria-current={index === step ? "step" : undefined}>
+              <span aria-hidden="true" className={`block h-1.5 rounded-full ${index <= step ? "bg-brand" : "bg-line"}`} />
+              <span className={`mt-1.5 block text-[13px] font-semibold leading-tight ${index === step ? "text-brand-deep" : "text-ink-muted"}`}>
+                {index + 1}. {t(name, locale)}
               </span>
-            </label>
-            {needConsent && !consent ? (
-              <p id="consent-error" role="alert" className="mt-1.5 text-sm font-medium text-red-600">
-                {t(C.consentNeeded, locale)}
-              </p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <div className={`flex flex-col gap-4 ${wide ? "" : ownPage ? "mx-auto w-full max-w-xl rounded-2xl border border-line bg-white p-5 sm:p-7" : "w-full max-w-xl"}`}>
+        <input type="text" name="website" value={website} onChange={(event) => setWebsite(event.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[10000px] h-px w-px" />
+        <input ref={picker} type="file" multiple accept={REPORT_TYPES} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => void readFiles(Array.from(event.target.files ?? []))} data-testid="report-picker" />
+        {error ? (
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium leading-relaxed text-red-700">
+            {t(error, locale)}
+          </p>
+        ) : null}
+
+        {stage === "start" ? (
+          <>
+            {waiting && !draft ? (
+              <div className="rounded-xl border border-brand/30 bg-brand-tint p-4">
+                <p className="text-sm font-bold text-ink">{t(C.later.resume, locale)}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-primary !py-2.5 text-sm" onClick={() => { take(waiting); setConsent(true); setStage("review"); }}>
+                    {t(C.later.continue, locale)}
+                  </button>
+                  <button type="button" className={quiet} onClick={() => { setWaiting(null); void post({ action: "forget" }); }}>
+                    {t(C.later.fresh, locale)}
+                  </button>
+                </div>
+              </div>
             ) : null}
-          </div>
-          <button type="button" className={`${main} !min-h-14 text-base`} onClick={() => askConsent(() => picker.current?.click())}>
-            <Icon name="upload" className="h-5 w-5" />
-            {t(C.upload, locale)}
-          </button>
-          <p className="-mt-2 text-center text-xs text-ink-muted">{t(C.uploadHint, locale)}</p>
-          <button type="button" className="btn btn-secondary min-h-12 w-full justify-center border border-line text-center text-sm" onClick={() => askConsent(() => setStage("words"))}>
-            {t(C.tell, locale)}
-          </button>
-          <p className="text-center text-xs leading-relaxed text-ink-muted">{t(C.timeline, locale)}</p>
-        </>
-      ) : null}
+            {heading(t(C.title, locale))}
+            <ConsentLine locale={locale} id="intake-consent" checked={consent} error={needConsent && !consent} onChange={(event) => { setConsent(event.target.checked); setNeedConsent(false); }} />
+            <button type="button" className={`${main} !min-h-14 text-base`} onClick={() => askConsent(() => picker.current?.click())}>
+              <Icon name="upload" className="h-5 w-5" />
+              {t(C.upload, locale)}
+            </button>
+            <p className="-mt-2 text-center text-xs text-ink-muted">{t(C.uploadHint, locale)}</p>
+            <button type="button" className="btn btn-secondary min-h-12 w-full justify-center border border-line text-center text-sm" onClick={() => askConsent(() => setStage("words"))}>
+              {t(C.tell, locale)}
+            </button>
+            <p className="text-center text-xs leading-relaxed text-ink-muted">{t(C.timeline, locale)}</p>
+          </>
+        ) : null}
 
-      {stage === "words" ? (
-        <>
-          {heading(t(C.words.title, locale))}
-          <p className="-mt-2 text-sm text-ink-soft">{t(C.words.lead, locale)}</p>
-          <Speech locale={locale} value={words} onChange={setWords} label={t(C.words.title, locale)} placeholder={t(C.words.placeholder, locale)} rows={5} />
-          <button type="button" className={main} disabled={busy} onClick={() => void sendWords()}>
-            {t(C.next, locale)}
-          </button>
-          <button type="button" className={quiet} onClick={() => setStage(draft ? "review" : "start")}>
-            {t(C.back, locale)}
-          </button>
-        </>
-      ) : null}
-
-      {stage === "reading" ? (
-        <>
-          {heading(t(C.reading.title, locale))}
-          <ul className="space-y-2" aria-live="polite">
-            {items.map((item) => (
-              <li key={item.key} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2.5 text-sm">
-                {item.state === "now" ? (
-                  <span aria-hidden="true" className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand-tint border-t-brand motion-reduce:animate-none" />
-                ) : (
-                  <Icon name={item.state === "done" ? "check" : item.state === "failed" ? "close" : "clipboard"} className={`h-5 w-5 shrink-0 ${item.state === "done" ? "text-leaf" : item.state === "failed" ? "text-red-600" : "text-ink-muted"}`} />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-ink">{item.label}</span>
-                  <span className="block text-xs text-ink-muted">
-                    {t(item.state === "failed" ? C.fileProblem[item.why ?? "store"] : item.state === "kept" ? C.reading.kept : item.state === "done" ? C.reading.done : item.state === "now" ? C.reading.now : C.reading.waiting, locale)}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-ink-muted">{t(C.reading.stay, locale)}</p>
-          {items.length > 0 && items.every((item) => item.state === "failed") ? (
-            <button type="button" className={main} onClick={() => setStage(draft?.file.files.length ? "review" : "start")}>
+        {stage === "words" ? (
+          <>
+            {heading(t(C.words.title, locale))}
+            <p className="-mt-2 text-sm text-ink-soft">{t(C.words.lead, locale)}</p>
+            <Speech locale={locale} value={words} onChange={setWords} label={t(C.words.title, locale)} placeholder={t(C.words.placeholder, locale)} rows={5} />
+            <button type="button" className={main} disabled={busy} onClick={() => void sendWords()}>
+              {t(C.next, locale)}
+            </button>
+            <button type="button" className={quiet} onClick={() => setStage(draft ? "review" : "start")}>
               {t(C.back, locale)}
             </button>
-          ) : null}
-        </>
-      ) : null}
+          </>
+        ) : null}
 
-      {stage === "review" && draft ? (
-        <Review
-          draft={draft}
-          locale={locale}
-          values={values}
-          setValue={(field, value) => { setValues((current) => ({ ...current, [field]: value })); setMissing((current) => current.filter((item) => item !== field)); }}
-          labs={labs}
-          setLab={(id, value) => setLabs((current) => ({ ...current, [id]: value }))}
-          helper={helper}
-          setHelper={setHelper}
-          missing={missing}
-          refused={items.filter((item) => item.state === "failed")}
-          busy={busy}
-          heading={heading(t(C.review.title, locale))}
-          onConfirm={() => void confirmReview()}
-          onAdd={() => picker.current?.click()}
-          onRemove={async (fileId) => {
-            await save().catch(() => undefined);
-            const answer = await post({ action: "remove-file", fileId }).catch(() => null);
-            if (answer?.draft) take(answer.draft);
-          }}
-        />
-      ) : null}
+        {stage === "reading" ? (
+          <>
+            {heading(t(C.reading.title, locale))}
+            <ul className="space-y-2" aria-live="polite">
+              {items.map((item) => (
+                <li key={item.key} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2.5 text-sm">
+                  {item.state === "now" ? (
+                    <span aria-hidden="true" className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand-tint border-t-brand motion-reduce:animate-none" />
+                  ) : (
+                    <Icon name={item.state === "done" ? "check" : item.state === "failed" ? "close" : "clipboard"} className={`h-5 w-5 shrink-0 ${item.state === "done" ? "text-leaf" : item.state === "failed" ? "text-red-600" : "text-ink-muted"}`} />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-ink">{item.label}</span>
+                    <span className="block text-xs text-ink-muted">
+                      {t(item.state === "failed" ? C.fileProblem[item.why ?? "store"] : item.state === "kept" ? C.reading.kept : item.state === "done" ? C.reading.done : item.state === "now" ? C.reading.now : C.reading.waiting, locale)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-ink-muted">{t(C.reading.stay, locale)}</p>
+            {items.length > 0 && items.every((item) => item.state === "failed") ? (
+              <button type="button" className={main} onClick={() => setStage(draft?.file.files.length ? "review" : "start")}>
+                {t(C.back, locale)}
+              </button>
+            ) : null}
+          </>
+        ) : null}
 
-      {stage === "questions" ? (
-        <Question key={questions[question]} field={questions[question]} index={question} total={questions.length} locale={locale} heading={heading} onAnswer={(text) => void answerQuestion(text)} />
-      ) : null}
+        {stage === "review" && draft ? (
+          <Review
+            draft={draft}
+            locale={locale}
+            values={values}
+            setValue={(field, value) => { setValues((current) => ({ ...current, [field]: value })); setMissing((current) => current.filter((item) => item !== field)); }}
+            labs={labs}
+            setLab={(id, value) => setLabs((current) => ({ ...current, [id]: value }))}
+            helper={helper}
+            setHelper={setHelper}
+            missing={missing}
+            refused={items.filter((item) => item.state === "failed")}
+            busy={busy}
+            heading={heading(t(C.review.title, locale))}
+            onConfirm={() => void confirmReview()}
+            onAdd={() => picker.current?.click()}
+            onRemove={async (fileId) => {
+              await save().catch(() => undefined);
+              const answer = await post({ action: "remove-file", fileId }).catch(() => null);
+              if (answer?.draft) take(answer.draft);
+            }}
+          />
+        ) : null}
 
-      {stage === "verify" && draft ? (
-        <Verify
-          locale={locale}
-          phone={values.phone ?? ""}
-          email={draft.email}
-          signedIn={draft.signedIn}
-          heading={heading(t(C.verify.title, locale))}
-          onChangePhone={() => setStage("review")}
-          onOpen={(next) => {
-            // A plan request is the site's main conversion. Sent only if the visitor accepted analytics.
-            trackEvent("generate_lead", { route: draft.file.files.length ? "reports" : "description" });
-            setStage("opening");
-            window.location.assign(next);
-          }}
-        />
-      ) : null}
+        {stage === "questions" ? (
+          <Question key={questions[question]} field={questions[question]} index={question} total={questions.length} locale={locale} heading={heading} onAnswer={(text) => void answerQuestion(text)} />
+        ) : null}
 
-      {stage === "opening" ? heading(t(C.opened, locale)) : null}
+        {stage === "verify" && draft ? (
+          <Verify
+            locale={locale}
+            phone={values.phone ?? ""}
+            email={draft.email}
+            signedIn={draft.signedIn}
+            heading={heading(t(C.verify.title, locale))}
+            onChangePhone={() => setStage("review")}
+            onOpen={(next) => {
+              // A plan request is the site's main conversion. Sent only if the visitor accepted analytics.
+              trackEvent("generate_lead", { route: draft.file.files.length ? "reports" : "description" });
+              setStage("opening");
+              window.location.assign(next);
+            }}
+          />
+        ) : null}
 
-      {draft && (stage === "review" || stage === "questions" || stage === "verify") ? <Later locale={locale} email={draft.email} /> : null}
+        {stage === "opening" ? heading(t(C.opened, locale)) : null}
+
+        {draft && (stage === "review" || stage === "questions" || stage === "verify") ? <Later locale={locale} email={draft.email} /> : null}
+      </div>
     </div>
   );
 }
@@ -455,40 +469,32 @@ function Review(props: {
 }) {
   const { draft, locale, values, setValue, missing, helper, setHelper } = props;
   const { file } = draft;
-  const [editing, setEditing] = useState<string | null>(null);
   const [right, setRight] = useState<CaseField[]>([]);
-  const marked = CASE_CARDS.flatMap((card) => card.fields).some((field) => file.marks[field]) || file.labs.some((lab) => lab.mark);
+  const fromFiles = file.files.some((item) => item.filename);
   const pageLink = (fileId: string, page: number | null) => (/^[a-f0-9]{12}$/.test(fileId) ? `/api/intake/file?id=${fileId}${page ? `#page=${page}` : ""}` : null);
 
-  const fieldRow = (field: CaseField, open: boolean) => {
+  const markOf = (field: CaseField) => {
     const value = values[field] ?? "";
-    const untouched = value === file.values[field];
-    const isMissing = missing.includes(field) || (REQUIRED_FIELDS.includes(field) && !value.trim());
-    const mark = isMissing ? { level: "red" as const, why: "missing" as const } : untouched && !right.includes(field) ? file.marks[field] : undefined;
+    if (missing.includes(field) || (REQUIRED_FIELDS.includes(field) && !value.trim())) return { level: "red" as const, why: "missing" as const };
+    return value === file.values[field] && !right.includes(field) ? file.marks[field] : undefined;
+  };
+  const toCheck = CASE_CARDS.flatMap((card) => card.fields).filter(markOf).length + file.labs.filter((lab) => lab.mark && props.labs[lab.id] === undefined).length;
+
+  const fieldRow = (field: CaseField) => {
+    const value = values[field] ?? "";
+    const mark = markOf(field);
     const long = LONG_FIELDS.includes(field);
-    const tone = mark?.level === "red" ? "border-red-500 bg-red-50" : mark ? "border-amber-500 bg-amber-50" : "border-line bg-white";
+    const tone = mark?.level === "red" ? "border-red-500" : mark ? "border-amber-500 bg-amber-50" : "border-line";
     const source = file.sources[field];
     const link = source ? pageLink(source.fileId, source.page) : null;
     const id = `f-${field}`;
-    if (!open && !mark && !(REQUIRED_FIELDS.includes(field) && !untouched)) {
-      return (
-        <div key={field} className="grid gap-0.5 py-2 sm:grid-cols-[11rem_1fr] sm:gap-3">
-          <dt className="text-xs font-semibold text-ink-muted sm:pt-0.5">{t(C.fields[field], locale)}</dt>
-          <dd className={`whitespace-pre-line text-sm ${value ? "text-ink" : "text-ink-muted"}`}>
-            {field === "sex" && value ? t(C.sexes[value as "female" | "male"] ?? C.sexes.female, locale) : field === "country" && value ? countryOptions(locale).find((item) => item.value === value)?.label ?? value : value || t(C.review.notStated, locale)}
-          </dd>
-        </div>
-      );
-    }
-    const shared = { id, value, "aria-invalid": mark?.level === "red" || undefined, "aria-describedby": mark ? `${id}-why` : undefined, className: `${input} ${tone}` };
+    const blank = fromFiles ? t(C.review.notStated, locale) : undefined;
+    const shared = { id, value, "aria-invalid": mark?.level === "red" || undefined, "aria-describedby": mark ? `${id}-why` : undefined, className: `${input} ${tone} ${long ? "min-h-20 [field-sizing:content]" : ""}` };
     return (
-      <div key={field} className="py-2">
-        <dt>
-          <label htmlFor={id} className="mb-1 block text-sm font-semibold text-ink">
+      <div key={field} className={`min-w-0 ${SPAN[field]}`}>
+          <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">
             {t(C.fields[field], locale)}
           </label>
-        </dt>
-        <dd>
           {field === "country" ? (
             <select {...shared} onChange={(event) => setValue(field, event.target.value)}>
               <option value="">—</option>
@@ -506,9 +512,9 @@ function Review(props: {
               <option value="male">{t(C.sexes.male, locale)}</option>
             </select>
           ) : long ? (
-            <textarea {...shared} rows={Math.min(6, Math.max(2, value.split("\n").length + (value.length > 120 ? 1 : 0)))} onChange={(event) => setValue(field, event.target.value)} />
+            <textarea {...shared} placeholder={blank} rows={Math.min(8, Math.max(2, value.split("\n").length + Math.floor(value.length / 60)))} onChange={(event) => setValue(field, event.target.value)} />
           ) : (
-            <input {...shared} type={field === "phone" ? "tel" : "text"} autoComplete={field === "phone" ? "tel" : "off"} placeholder={field === "phone" ? "+998 90 123 45 67" : undefined} onChange={(event) => setValue(field, event.target.value)} />
+            <input {...shared} type={field === "phone" ? "tel" : "text"} autoComplete={field === "phone" ? "tel" : "off"} inputMode={field === "age" ? "numeric" : undefined} placeholder={field === "phone" ? "+998 90 123 45 67" : field === "name" ? undefined : blank} onChange={(event) => setValue(field, event.target.value)} />
           )}
           {mark ? (
             <div id={`${id}-why`} className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium ${mark.level === "red" ? "text-red-700" : "text-amber-800"}`}>
@@ -526,17 +532,16 @@ function Review(props: {
               ) : null}
             </div>
           ) : null}
-        </dd>
       </div>
     );
   };
 
   return (
-    <>
+    <div className="@container">
       {props.heading}
-      <p className="-mt-2 text-sm leading-relaxed text-ink-soft">{t(file.files.some((item) => item.filename) ? C.review.lead : C.review.leadWords, locale)}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t(fromFiles ? C.review.lead : C.review.leadWords, locale)}</p>
       {props.refused.length || file.files.some((item) => item.filename && !item.readable) ? (
-        <ul role="status" className="space-y-1 rounded-xl border border-amber-500 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-ink">
+        <ul role="status" className="mt-4 space-y-1 rounded-xl border border-amber-500 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-ink">
           {props.refused.map((item) => (
             <li key={item.key}><strong className="break-all">{item.name}</strong>: {t(C.fileProblem[item.why ?? "store"], locale)}</li>
           ))}
@@ -545,85 +550,98 @@ function Review(props: {
           ))}
         </ul>
       ) : null}
-      {marked ? (
-        <ul className="space-y-1 text-[13px] text-ink-soft">
-          <li className="flex items-start gap-2"><span aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 rounded-full bg-red-500" />{t(C.review.legendRed, locale)}</li>
-          <li className="flex items-start gap-2"><span aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 rounded-full bg-amber-500" />{t(C.review.legendAmber, locale)}</li>
-        </ul>
-      ) : null}
 
-      {CASE_CARDS.map((card) => (
-        <section key={card.key} aria-labelledby={`card-${card.key}`} className="rounded-2xl border border-line bg-white p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id={`card-${card.key}`} className="font-extrabold text-ink">{t(C.cards[card.key], locale)}</h3>
-            <button type="button" aria-expanded={editing === card.key} className={quiet} onClick={() => setEditing(editing === card.key ? null : card.key)}>
-              {t(editing === card.key ? DONE : EDIT, locale)}
-              <span className="sr-only"> {t(C.cards[card.key], locale)}</span>
-            </button>
-          </div>
-          <dl className="divide-y divide-line/70">{card.fields.map((field) => fieldRow(field, editing === card.key))}</dl>
-          {card.key === "patient" ? (
-            <div className="mt-2 border-t border-line/70 pt-3">
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink-soft">
-                <input type="checkbox" checked={helper.on} onChange={(event) => setHelper({ ...helper, on: event.target.checked })} className="h-5 w-5 accent-[var(--color-brand)]" />
-                {t(C.review.helper, locale)}
-              </label>
-              {helper.on ? (
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <input aria-label={t(C.review.helperName, locale)} placeholder={t(C.review.helperName, locale)} value={helper.name} maxLength={120} onChange={(event) => setHelper({ ...helper, name: event.target.value })} className={plain} />
-                  <input aria-label={t(C.review.helperRelation, locale)} placeholder={t(C.review.helperRelation, locale)} value={helper.relation} maxLength={60} onChange={(event) => setHelper({ ...helper, relation: event.target.value })} className={plain} />
-                </div>
+      <div className="mt-5 grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 divide-y divide-line rounded-2xl border border-line bg-white px-5 @2xl:px-7">
+          {CASE_CARDS.map((card) => (
+            <section key={card.key} aria-labelledby={`card-${card.key}`} className="py-6">
+              <h3 id={`card-${card.key}`} className="mb-4 text-base font-extrabold text-ink">{t(C.cards[card.key], locale)}</h3>
+              <div className="grid gap-x-4 gap-y-4 @2xl:grid-cols-6">{card.fields.map(fieldRow)}</div>
+              {card.key === "patient" ? (
+                <>
+                  <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink-soft">
+                    <input type="checkbox" checked={helper.on} onChange={(event) => setHelper({ ...helper, on: event.target.checked })} className="h-5 w-5 accent-[var(--color-brand)]" />
+                    {t(C.review.helper, locale)}
+                  </label>
+                  {helper.on ? (
+                    <div className="mt-2 grid gap-4 @2xl:grid-cols-2">
+                      <input aria-label={t(C.review.helperName, locale)} placeholder={t(C.review.helperName, locale)} value={helper.name} maxLength={120} onChange={(event) => setHelper({ ...helper, name: event.target.value })} className={plain} />
+                      <input aria-label={t(C.review.helperRelation, locale)} placeholder={t(C.review.helperRelation, locale)} value={helper.relation} maxLength={60} onChange={(event) => setHelper({ ...helper, relation: event.target.value })} className={plain} />
+                    </div>
+                  ) : null}
+                </>
               ) : null}
-            </div>
-          ) : null}
-        </section>
-      ))}
-
-      {file.labs.length ? <Labs labs={file.labs} edits={props.labs} setLab={props.setLab} locale={locale} pageLink={pageLink} /> : null}
-
-      <section className="rounded-2xl border border-line bg-white p-4">
-        <ul className="space-y-1">
-          {file.files.filter((item) => item.filename).map((item) => (
-            <li key={item.fileId} className="flex items-center gap-2 text-sm">
-              <a href={pageLink(item.fileId, null) ?? "#"} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate py-2 font-semibold text-brand underline-offset-2 hover:underline">
-                {item.title ? [item.title, item.date ? fmtDate(item.date, locale) : ""].filter(Boolean).join(", ") : item.filename}
-              </a>
-              <button type="button" className={quiet} onClick={() => props.onRemove(item.fileId)} aria-label={`${t(C.remove, locale)}: ${item.title || item.filename}`}>
-                {t(C.remove, locale)}
-              </button>
-            </li>
+            </section>
           ))}
-        </ul>
-        <button type="button" className={quiet} onClick={props.onAdd}>
-          + {t(C.addMore, locale)}
-        </button>
-      </section>
+          {file.labs.length ? <Labs labs={file.labs} edits={props.labs} setLab={props.setLab} locale={locale} pageLink={pageLink} /> : null}
+        </div>
 
-      <button type="button" className={main} disabled={props.busy} onClick={props.onConfirm}>
-        {t(C.review.confirm, locale)}
-      </button>
-    </>
+        <aside className="min-w-0 rounded-2xl border border-line bg-white p-5 @4xl:sticky @4xl:top-28">
+          <h3 className="text-base font-extrabold text-ink">{t(C.review.files, locale)}</h3>
+          <ul className="mt-1">
+            {file.files.filter((item) => item.filename).map((item) => (
+              <li key={item.fileId} className="flex items-center gap-1 text-sm">
+                <a href={pageLink(item.fileId, null) ?? "#"} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate py-2 font-semibold text-brand underline-offset-2 hover:underline">
+                  {item.title ? [item.title, item.date ? fmtDate(item.date, locale) : ""].filter(Boolean).join(", ") : item.filename}
+                </a>
+                <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-muted hover:bg-brand-tint hover:text-brand" onClick={() => props.onRemove(item.fileId)} aria-label={`${t(C.remove, locale)}: ${item.title || item.filename}`}>
+                  <Icon name="close" className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={`${quiet} -ml-3`} onClick={props.onAdd}>
+            + {t(C.addMore, locale)}
+          </button>
+          {toCheck ? (
+            <p className="mt-3 border-t border-line pt-4 text-sm font-semibold text-ink">
+              {t(C.review.toCheck, locale)}: {toCheck}
+            </p>
+          ) : null}
+          <button type="button" className={`${main} mt-3`} disabled={props.busy} onClick={props.onConfirm}>
+            {t(C.review.confirm, locale)}
+          </button>
+        </aside>
+      </div>
+    </div>
   );
 }
 
-const EDIT: L = { en: "Edit", ru: "Изменить", uz: "O'zgartirish" };
-const DONE: L = { en: "Done", ru: "Готово", uz: "Tayyor" };
+/** How wide each field stands in the six-column form: short answers side by side, longer ones across. */
+const SPAN: Record<CaseField, string> = {
+  name: "@2xl:col-span-3",
+  age: "@2xl:col-span-1",
+  sex: "@2xl:col-span-2",
+  country: "@2xl:col-span-3",
+  phone: "@2xl:col-span-3",
+  summary: "@2xl:col-span-6",
+  diagnosis: "@2xl:col-span-3",
+  complications: "@2xl:col-span-3",
+  diabetes: "@2xl:col-span-3",
+  bloodPressure: "@2xl:col-span-3",
+  medicines: "@2xl:col-span-6",
+  allergies: "@2xl:col-span-3",
+  surgeries: "@2xl:col-span-3",
+  doctor: "@2xl:col-span-3",
+  hospital: "@2xl:col-span-3",
+  advised: "@2xl:col-span-6",
+};
 
 function Labs({ labs, edits, setLab, locale, pageLink }: { labs: CaseLab[]; edits: Record<string, string>; setLab: (id: string, value: string) => void; locale: Locale; pageLink: (fileId: string, page: number | null) => string | null }) {
   const [all, setAll] = useState(false);
   const first = labs.filter((lab) => lab.mark || lab.status === "low" || lab.status === "high");
   const shown = all ? labs : (first.length ? first : labs).slice(0, 8);
   return (
-    <section aria-labelledby="card-labs" className="rounded-2xl border border-line bg-white p-4">
-      <h3 id="card-labs" className="font-extrabold text-ink">{t(C.cards.labs, locale)}</h3>
+    <section aria-labelledby="card-labs" className="py-6">
+      <h3 id="card-labs" className="text-base font-extrabold text-ink">{t(C.cards.labs, locale)}</h3>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{t(C.labs.note, locale)}</p>
-      <ul className="mt-2 divide-y divide-line/70">
+      <ul className="mt-2 grid gap-x-8 @2xl:grid-cols-2">
         {shown.map((lab) => {
           const value = edits[lab.id] ?? lab.value;
           const mark = edits[lab.id] === undefined ? lab.mark : null;
           const link = pageLink(lab.fileId, lab.page);
           return (
-            <li key={lab.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
+            <li key={lab.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line/70 py-2.5 text-sm">
               <span className="min-w-0 flex-1 basis-40">
                 <span className="block font-semibold text-ink">{lab.name}</span>
                 <span className="block text-xs text-ink-muted">
