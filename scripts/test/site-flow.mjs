@@ -29,7 +29,7 @@ const check = (ok, label, extra = "") => {
 };
 
 for (const width of [390, 1280]) {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const context = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: "Asia/Almaty" });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -44,7 +44,8 @@ for (const width of [390, 1280]) {
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.check("#upload-consent")]);
   check(chooser.isMultiple(), `${width}px  agreeing opens the file picker, for several files`);
   const quote = page.locator("#quote-form");
-  for (const id of ["quote-name", "quote-country", "quote-phone", "quote-problem"]) check(await page.locator(`#${id}`).isVisible(), `${width}px  the quote form asks ${id}`);
+  for (const id of ["quote-name", "quote-country", "quote-city", "quote-phone", "quote-problem"]) check(await page.locator(`#${id}`).isVisible(), `${width}px  the quote form asks ${id}`);
+  check((await page.inputValue("#quote-country")) === "Kazakhstan", `${width}px  the country is filled in from the time zone`);
   await page.fill("#quote-name", "TEST Flow");
   await page.selectOption("#quote-country", "Uzbekistan");
   check((await quote.locator('input[name="dial"]').inputValue()) === "+998", `${width}px  the country fills in its dialling code`);

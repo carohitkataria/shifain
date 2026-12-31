@@ -41,9 +41,9 @@ export const PRIVACY: LegalDoc = {
       title: l("What we collect", "Что мы собираем", "Nimalarni yig'amiz"),
       paragraphs: [
         l(
-          "Contact details you give us: your name, phone or WhatsApp number, country and, if you give it, your email address.",
-          "Контактные данные, которые вы указываете: имя, телефон или WhatsApp, страну и, если вы её даёте, электронную почту.",
-          "Siz bergan aloqa ma'lumotlari: ismingiz, telefon yoki WhatsApp raqamingiz, mamlakatingiz va, agar bersangiz, elektron pochtangiz.",
+          "Contact details you give us: your name, phone or WhatsApp number, country and, if you give them, your city and email address.",
+          "Контактные данные, которые вы указываете: имя, телефон или WhatsApp, страну и, если вы их даёте, город и электронную почту.",
+          "Siz bergan aloqa ma'lumotlari: ismingiz, telefon yoki WhatsApp raqamingiz, mamlakatingiz va, agar bersangiz, shahringiz va elektron pochtangiz.",
         ),
         l(
           "Health information you choose to share: medical reports and scans you upload, what you write or say about your condition, and answers to our questions.",

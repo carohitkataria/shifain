@@ -14,7 +14,9 @@ export const INTAKE = {
     opening: l("Opening your form…", "Открываем форму…", "Shakl ochilmoqda…"),
   },
   quote: {
-    title: l("Get a free quote", "Получите бесплатную смету", "Bepul narx hisobini oling"),
+    title: l("Don't have reports?", "Нет документов?", "Hujjatlaringiz yo'qmi?"),
+    lead: l("Let our medical expert connect with you.", "Наш медицинский эксперт свяжется с вами.", "Tibbiy mutaxassisimiz siz bilan bog'lanadi."),
+    city: l("City", "Город", "Shahar"),
     phone: l("Mobile number", "Мобильный телефон", "Mobil raqam"),
     problem: l("Medical problem", "Медицинская проблема", "Tibbiy muammo"),
     submit: l("Get my free quote", "Получить смету", "Narx hisobini olish"),

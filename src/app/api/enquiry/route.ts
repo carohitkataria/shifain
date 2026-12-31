@@ -119,7 +119,8 @@ export async function POST(request: NextRequest) {
     return back("slow");
   }
 
-  const patient = { name, phone, country, email };
+  const city = cap(form.get("city"), 80);
+  const patient = { name, phone, country, ...(city ? { city } : {}), email };
 
   if (!isDatabaseConfigured()) {
     const reference = newReference(patient);
