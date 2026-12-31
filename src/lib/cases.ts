@@ -40,7 +40,7 @@ export type PatientCase = {
   createdAt: string;
   updatedAt: string | null;
   locale: string;
-  patient: { name: string; phone: string; country: string; /** Asked for on the homepage form only. */ city?: string | null; email: string | null };
+  patient: { name: string; phone: string; country: string; /** Used to put nearer hospitals first. */ city?: string | null; email: string | null };
   statedNeed: string | null;
   intakeRoute: IntakeRoute;
   /** Set when the uploaded files could not be stored, so nobody tells the patient they were kept. */

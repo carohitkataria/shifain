@@ -4,12 +4,14 @@ import { getDb, readOr } from "./db";
 import { getCase, type PatientCase } from "./cases";
 import { syncReferralWithCase } from "./referrals";
 import { notifyCase } from "./telegram-notify";
-import { priceBandsFor, publishedDoctors, publishedHospitals, type Doctor, type Hospital, type HospitalDoctorLink } from "./catalogue";
+import type { L } from "./content-types";
+import { distanceTo } from "./place-rules";
+import { listSpecialties, priceBandsFor, publishedDoctors, publishedHospitals, type Disease, type Doctor, type Hospital, type HospitalDoctorLink } from "./catalogue";
 import { allDiseases, ratesForDiseases } from "./pricing";
-import { resolvePrice } from "./pricing-rules";
+import { resolvePrice, type HospitalRate } from "./pricing-rules";
 import { estimateFor } from "./ai/estimate";
 import { CASE_FIELDS, applyLabEdits, FIELD_LIMIT, IDENTITY_FIELDS, emptyValues, withoutIdentity, type CaseField, type CaseFile } from "./case-reader-rules";
-import { REPLY_HOURS, SHOWN_HOSPITALS, flowOf, hasAccepted, replyProblem, suggestHospitals, type CaseFlow, type CheckinKey, type Feeling, type HoldReason, type HospitalReply, type HospitalRequest, type ReplyInput } from "./flow-rules";
+import { MIN_SHOWN, REPLY_HOURS, SHOWN_HOSPITALS, fitOf, flowOf, hasAccepted, replyProblem, suggestHospitals, type CaseFlow, type CheckinKey, type Feeling, type Fit, type HoldReason, type HospitalReply, type HospitalRequest, type ReplyInput } from "./flow-rules";
 import { addTask, careContext, sendPortalMessage, setBilling, setCare, type JourneyCase } from "./journey";
 import { alertTeam } from "./team-alerts";
 import { getSettings } from "./settings";
@@ -47,6 +49,8 @@ export type HospitalOption = {
   accreditations: string[];
   /** Shown first and chosen by default. */
   suggested: boolean;
+  /** The specialty it is a centre of excellence in, when that suits this case. */
+  excels: L | null;
   estimate: { currency: string; min: number; max: number } | null;
   stayDays: number | null;
   doctors: { id: string; name: string; designation: string | null; experienceYears: number | null }[];
@@ -61,33 +65,59 @@ async function commissions(): Promise<Map<string, number>> {
   return out;
 }
 
+export type RankedHospital = { hospital: Hospital; fit: Fit; /** The specialty it is a centre of excellence in, when that suits the case. */ excels: L | null };
+
+/** Every published hospital, best suited to this case first: specialised, then nearer (flow-rules.ts has the order). */
+export async function rankedHospitals(record: PatientCase): Promise<{ ranked: RankedHospital[]; rates: HospitalRate[]; disease: Disease | null }> {
+  const code = record.plan?.diseaseCode ?? null;
+  const [hospitals, rates, pays, diseases, specialties, centres] = await Promise.all([
+    publishedHospitals({ limit: 200 }),
+    ratesForDiseases(code ? [code] : []),
+    commissions(),
+    code ? allDiseases() : Promise.resolve([]),
+    listSpecialties(),
+    readOr<{ hospitalId: string; specialtyCode: string }[]>([], (db) =>
+      db.collection<{ hospitalId: string; specialtyCode: string }>("hospital_specialty_map").find({ isCentreOfExcellence: true } as never, { projection: { hospitalId: 1, specialtyCode: 1 } }).toArray(),
+    ),
+  ]);
+  const disease = diseases.find((item) => item._id === code) ?? null;
+  const specialty = record.plan?.specialtyCode ?? disease?.primarySpecialtyCode ?? null;
+  const category = specialties.find((item) => item._id === specialty)?.categoryCode;
+  const field = category ? specialties.filter((item) => item.categoryCode === category).map((item) => item._id) : specialty ? [specialty] : [];
+  const excellence = new Map<string, Set<string>>();
+  for (const row of centres) excellence.set(row.hospitalId, (excellence.get(row.hospitalId) ?? new Set()).add(row.specialtyCode));
+  const priced = new Set(rates.filter((rate) => rate.active).map((rate) => rate.hospitalId));
+
+  const fits = new Map(
+    hospitals.map((hospital) => [hospital._id, fitOf({ offers: hospital.specialtyCodes ?? [], excellence: excellence.get(hospital._id) ?? new Set(), specialty, field, priced: priced.has(hospital._id) })]),
+  );
+  const ranked = suggestHospitals(hospitals, rates, pays, { fit: (hospital) => fits.get(hospital._id)!, km: (hospital) => distanceTo(hospital, record.patient) }).map((hospital) => {
+    const fit = fits.get(hospital._id)!;
+    const own = excellence.get(hospital._id);
+    const excels = fit === "specialised" ? specialty : fit === "related" ? field.find((item) => own?.has(item)) : null;
+    return { hospital, fit, excels: specialties.find((item) => item._id === excels)?.name ?? null };
+  });
+  // A hospital the patient came for stays first: they already chose it.
+  const asked = ranked.findIndex((item) => item.hospital._id === record.requested?.hospitalId);
+  if (asked > 0) ranked.unshift(...ranked.splice(asked, 1));
+  return { ranked, rates, disease };
+}
+
 /** The hospitals for this case: the first few suggested, the rest for "see all". */
 export async function optionsFor(record: PatientCase): Promise<{ shown: HospitalOption[]; more: HospitalOption[] }> {
   const plan = record.plan;
   const code = plan?.diseaseCode ?? null;
-  const [matching, all, rates, pays, diseases, bands, doctors, links] = await Promise.all([
-    plan?.specialtyCode ? publishedHospitals({ specialtyCode: plan.specialtyCode, limit: 40 }) : Promise.resolve([] as Hospital[]),
-    publishedHospitals({ limit: 60 }),
-    ratesForDiseases(code ? [code] : []),
-    commissions(),
-    code ? allDiseases() : Promise.resolve([]),
+  const [{ ranked, rates, disease }, bands, doctors, links] = await Promise.all([
+    rankedHospitals(record),
     priceBandsFor(plan?.recommendedTreatmentCode ? [plan.recommendedTreatmentCode] : []),
     publishedDoctors(400),
     readOr<HospitalDoctorLink[]>([], (db) => db.collection<HospitalDoctorLink>("hospital_doctor_map").find({ current: { $ne: false } }).toArray()),
   ]);
-  const disease = diseases.find((item) => item._id === code) ?? null;
   const band = estimateFor(plan?.recommendedTreatmentCode ?? null, bands);
   const byId = new Map(doctors.map((doctor) => [doctor._id, doctor]));
+  const suitable = ranked.filter((item) => item.fit !== "none").length;
 
-  // A hospital the patient came for stays first: they already chose it.
-  const asked = record.requested?.hospitalId ?? null;
-  const fits = new Set(matching.map((hospital) => hospital._id));
-  const ordered = suggestHospitals(matching.length ? matching : all, rates, pays);
-  const first = ordered.findIndex((hospital) => hospital._id === asked);
-  if (first > 0) ordered.unshift(...ordered.splice(first, 1));
-  const rest = all.filter((hospital) => !ordered.some((item) => item._id === hospital._id));
-
-  const option = (hospital: Hospital, index: number): HospitalOption => {
+  const option = ({ hospital, fit, excels }: RankedHospital, index: number): HospitalOption => {
     const price = code ? resolvePrice(code, disease, rates, { hospitalId: hospital._id }) : null;
     const estimate =
       price && price.min !== null && price.max !== null && price.currency
@@ -102,7 +132,8 @@ export async function optionsFor(record: PatientCase): Promise<{ shown: Hospital
       name: hospital.name,
       city: hospital.city,
       accreditations: (hospital.accreditations ?? []).map((item) => (typeof item === "string" ? item : item.name ?? item.body)).filter(Boolean).slice(0, 3),
-      suggested: index === 0 && (fits.has(hospital._id) || !matching.length),
+      suggested: index === 0 && (fit !== "none" || !suitable),
+      excels,
       estimate,
       stayDays: price?.stayDays ?? null,
       doctors: specialty
@@ -112,8 +143,10 @@ export async function optionsFor(record: PatientCase): Promise<{ shown: Hospital
         .map((doctor) => ({ id: doctor._id, name: doctor.name, designation: doctor.designation ?? null, experienceYears: doctor.experienceYears })),
     };
   };
-  const list = [...ordered, ...rest].map(option);
-  return { shown: list.slice(0, SHOWN_HOSPITALS), more: list.slice(SHOWN_HOSPITALS) };
+  const list = ranked.map(option);
+  // Hospitals with nothing on record for this condition wait under "see all", unless there would be nothing to compare.
+  const shown = suitable ? Math.min(SHOWN_HOSPITALS, Math.max(MIN_SHOWN, ...ranked.map((item, index) => (item.fit !== "none" ? index + 1 : 0)))) : SHOWN_HOSPITALS;
+  return { shown: list.slice(0, shown), more: list.slice(shown) };
 }
 
 /** The patient's choice: a hospital and doctor, or "let my coordinator choose". */

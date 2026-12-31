@@ -43,6 +43,7 @@ export function OptionPicker({ locale, shown, more, initial, action, hidden }: {
                   {item.suggested ? <span className="a-pill t-sch">{t(OPTIONS.suggested, locale)}</span> : null}
                 </b>
                 <small>{[item.city, ...item.accreditations].filter(Boolean).join(" · ")}</small>
+                {item.excels ? <small className="a-opt-x">{t(OPTIONS.excels, locale)}: {t(item.excels, locale)}</small> : null}
                 {item.stayDays ? <small>{t(OPTIONS.days(item.stayDays), locale)}</small> : null}
               </span>
               <span className="a-opt-p">
