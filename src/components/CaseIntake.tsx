@@ -10,6 +10,7 @@ import type { L } from "@/lib/content-types";
 import { LOCALE_META, type Locale } from "@/lib/i18n";
 import type { DraftView } from "@/lib/intake-flow";
 import { ConsentLine } from "./ConsentLine";
+import { WhatsAppConsentBox } from "./WhatsAppConsentBox";
 import { trackEvent } from "./SiteTracking";
 import { Icon } from "./Icon";
 
@@ -53,6 +54,7 @@ export function CaseIntake({ locale, requested, ownPage = false }: { locale: Loc
   const [waiting, setWaiting] = useState<DraftView | null>(null);
   const [draft, setDraft] = useState<DraftView | null>(null);
   const [consent, setConsent] = useState(false);
+  const [whatsapp, setWhatsapp] = useState(false);
   const [needConsent, setNeedConsent] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [words, setWords] = useState("");
@@ -209,7 +211,7 @@ export function CaseIntake({ locale, requested, ownPage = false }: { locale: Loc
     }
   };
 
-  const save = async (more: Partial<Record<CaseField, string>> = {}) => post({ action: "save", values: { ...values, ...more }, labs, helper: helper.on ? { name: helper.name, relation: helper.relation } : null });
+  const save = async (more: Partial<Record<CaseField, string>> = {}) => post({ action: "save", values: { ...values, ...more }, labs, helper: helper.on ? { name: helper.name, relation: helper.relation } : null, whatsapp });
 
   const confirmReview = async () => {
     setBusy(true);
@@ -358,6 +360,8 @@ export function CaseIntake({ locale, requested, ownPage = false }: { locale: Loc
             setLab={(id, value) => setLabs((current) => ({ ...current, [id]: value }))}
             helper={helper}
             setHelper={setHelper}
+            whatsapp={whatsapp}
+            setWhatsapp={setWhatsapp}
             missing={missing}
             refused={items.filter((item) => item.state === "failed")}
             busy={busy}
@@ -458,6 +462,8 @@ function Review(props: {
   setLab: (id: string, value: string) => void;
   helper: { on: boolean; name: string; relation: string };
   setHelper: (helper: { on: boolean; name: string; relation: string }) => void;
+  whatsapp: boolean;
+  setWhatsapp: (agreed: boolean) => void;
   missing: CaseField[];
   /** Files of the last upload that could not be kept, so none disappears unnoticed. */
   refused: Item[];
@@ -598,6 +604,7 @@ function Review(props: {
               {t(C.review.toCheck, locale)}: {toCheck}
             </p>
           ) : null}
+          <WhatsAppConsentBox locale={locale} id="intake-whatsapp" className="mt-4" checked={props.whatsapp} onChange={(event) => props.setWhatsapp(event.target.checked)} />
           <button type="button" className={`${main} mt-3`} disabled={props.busy} onClick={props.onConfirm}>
             {t(C.review.confirm, locale)}
           </button>

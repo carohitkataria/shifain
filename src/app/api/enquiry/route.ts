@@ -17,6 +17,7 @@ import { openCase } from "@/lib/case-flow";
 import { attributeFromCookie } from "@/lib/referrals";
 import { alertTeamPlain } from "@/lib/team-alerts";
 import { draftCookie, mayOpenCaseNow } from "@/lib/contact-gate";
+import { recordWhatsAppConsent, tickedWhatsApp } from "@/lib/whatsapp-consent";
 
 const ENQUIRY_LOG =
   process.env.SHIFAIN_ENQUIRY_LOG || path.join(process.cwd(), ".data", "enquiries.jsonl");
@@ -109,6 +110,10 @@ export async function POST(request: NextRequest) {
   // Health details are kept only with the patient's explicit agreement, recorded with its time.
   if (form.get("consent") !== "yes") return back("consent");
   const consentAt = new Date().toISOString();
+  // The separate, optional WhatsApp box: kept with its date, wording and version (whatsapp-consent.ts).
+  if (tickedWhatsApp(form.get("whatsappConsent"))) {
+    await recordWhatsAppConsent(phone, onPage ? "booking-form" : "quote-form", locale).catch((error) => console.error("[shifain] could not record WhatsApp consent", error));
+  }
 
   const intake = await readIntake(form);
   if (intake.tooLarge) return back("files");

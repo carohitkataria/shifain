@@ -9,6 +9,7 @@ import type { DeskActor } from "@/lib/desk";
 import type { Enquiry } from "@/lib/enquiries";
 import { assignAction, enquiryCaseAction, enquiryCloseAction, enquiryReplyAction, releaseAction, takeAction } from "@/lib/queue-actions";
 import { ContactLog, indiaClock } from "./ContactLog";
+import { WhatsAppLink } from "@/components/console/WhatsAppLink";
 
 const CAME: Record<Enquiry["kind"], string> = { web: "Website chat", telegram: "Telegram", lead: "Lead" };
 
@@ -51,9 +52,7 @@ export async function EnquiryDesk({ item, actor, back, preview = false }: { item
                 <a href={`tel:${digits}`} aria-label="Call" title="Call" className="c-icon grid">
                   <CIcon name="phone" size={18} />
                 </a>
-                <a href={`https://wa.me/${digits.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" className="c-icon grid">
-                  <CIcon name="wa" size={18} />
-                </a>
+                <WhatsAppLink phone={digits} />
               </span>
             ) : null
           }

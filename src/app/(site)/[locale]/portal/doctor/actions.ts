@@ -12,6 +12,7 @@ import { attributeCase } from "@/lib/referrals";
 import { getSettings } from "@/lib/settings";
 import { getDb } from "@/lib/db";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
+import { recordWhatsAppConsent, tickedWhatsApp } from "@/lib/whatsapp-consent";
 
 const WINDOW = 15 * 60_000;
 
@@ -124,6 +125,9 @@ export async function applyToPartnerAction(formData: FormData) {
   const existing = await applications.findOne({ email });
   if (existing && existing.status !== "declined") redirect(`${apply}?sent=1`);
 
+  if (text("phone") && tickedWhatsApp(formData.get("whatsappConsent"))) {
+    await recordWhatsAppConsent(String(text("phone")), "doctor-application", locale).catch((error) => console.error("[shifain] could not record WhatsApp consent", error));
+  }
   await applications.insertOne({
     _id: `app-${crypto.randomUUID().slice(0, 12)}`,
     name,

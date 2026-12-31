@@ -4,6 +4,7 @@ import type { L } from "./content-types";
 import { t } from "./localize";
 import { SEO } from "./seo-copy";
 import { toUzCyrillic } from "./uz-cyrillic";
+import { COMPANY } from "./company";
 
 /**
  * What search engines are told about each public page: its own title and
@@ -84,38 +85,33 @@ export function pageMetadata({ locale, path, title, description, image }: { loca
 
 type Json = Record<string, unknown>;
 
-/** The company behind the site, as registered. */
-export const COMPANY = {
-  legalName: "Piephi Technologies (OPC) Private Limited",
-  city: "Gurugram",
-  region: "Haryana",
-  postalCode: "122413",
-  founder: "CA Rohit Kataria",
-} as const;
+export { COMPANY };
 
 const organizationId = () => `${siteUrl()}/#organization`;
 
-export function organizationJsonLd(contact: { phone?: string; email?: string; whatsapp?: string }): Json {
+export function organizationJsonLd(): Json {
   const root = siteUrl();
-  const telephone = contact.phone || contact.whatsapp || null;
+  const a = COMPANY.address;
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "Organization",
         "@id": organizationId(),
-        name: BRAND,
+        name: COMPANY.brand,
         legalName: COMPANY.legalName,
         url: root,
         logo: `${root}/brand/icon-512.png`,
         description: "Medical travel facilitator for patients from abroad who are treated in India. Not a hospital.",
-        address: { "@type": "PostalAddress", addressLocality: COMPANY.city, addressRegion: COMPANY.region, postalCode: COMPANY.postalCode, addressCountry: "IN" },
+        address: { "@type": "PostalAddress", streetAddress: a.street, addressLocality: a.city, addressRegion: a.region, postalCode: a.postalCode, addressCountry: a.countryCode },
+        telephone: COMPANY.phone,
+        email: COMPANY.email,
         founder: { "@type": "Person", name: COMPANY.founder },
-        ...(telephone || contact.email
-          ? { contactPoint: { "@type": "ContactPoint", contactType: "customer service", ...(telephone ? { telephone } : {}), ...(contact.email ? { email: contact.email } : {}) } }
-          : {}),
+        identifier: { "@type": "PropertyValue", propertyID: "CIN", value: COMPANY.cin },
+        contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: COMPANY.phone, email: COMPANY.email },
+        sameAs: [COMPANY.social.linkedin, COMPANY.social.instagram],
       },
-      { "@type": "WebSite", "@id": `${root}/#website`, url: root, name: BRAND, publisher: { "@id": organizationId() } },
+      { "@type": "WebSite", "@id": `${root}/#website`, url: root, name: COMPANY.brand, publisher: { "@id": organizationId() } },
     ],
   };
 }
@@ -224,5 +220,3 @@ export function conditionJsonLd(locale: Locale, disease: { _id: string; name: L;
 export const hospitalTitle = (hospital: { name: string; city: string }) =>
   hospital.name.toLowerCase().includes(hospital.city.toLowerCase()) ? hospital.name : `${hospital.name}, ${hospital.city}`;
 
-export const operatorLine = (locale: Locale) =>
-  `${t(SEO.operator, locale)} ${COMPANY.legalName}, ${COMPANY.city}, ${COMPANY.region} ${COMPANY.postalCode}, India. ${t(SEO.founder, locale)}: ${COMPANY.founder}.`;

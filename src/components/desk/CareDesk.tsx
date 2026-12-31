@@ -29,6 +29,7 @@ import { OpenTarget } from "@/components/console/nav-client";
 import { STATUS_LABEL } from "@/lib/console";
 import { COUNTRY_BY_NAME } from "@/lib/countries";
 import type { Doctor, Hospital, HospitalDoctorLink } from "@/lib/catalogue";
+import { WhatsAppLink } from "@/components/console/WhatsAppLink";
 import {
   deskBillingAction,
   deskCallAction,
@@ -206,9 +207,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                 <a href={`tel:${phone}`} aria-label={`Call ${record.patient.name}`} title="Call" className="c-icon grid">
                   <CIcon name="phone" size={18} />
                 </a>
-                <a href={`https://wa.me/${phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${record.patient.name}`} title="WhatsApp" className="c-icon grid">
-                  <CIcon name="wa" size={18} />
-                </a>
+                <WhatsAppLink phone={phone} name={record.patient.name} />
               </>
             ) : null}
             {record.patient.email ? (

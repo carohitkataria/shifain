@@ -4,7 +4,8 @@ import { Card, NotConfigured, Warn } from "@/components/admin/Panel";
 import { isAuthenticated } from "@/lib/auth";
 import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { DELETE_ALL_PHRASE } from "@/lib/case-purge";
-import { deleteAllCasesAction } from "./actions";
+import { COMPANY } from "@/lib/company";
+import { deleteAllCasesAction, deletePersonAction, stopWhatsAppAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -112,9 +113,9 @@ async function survey(): Promise<{ rows: Map<string, Row>; extra: string[]; erro
   }
 }
 
-export default async function DatabasePage({ searchParams }: { searchParams: Promise<{ purge?: string }> }) {
+export default async function DatabasePage({ searchParams }: { searchParams: Promise<{ purge?: string; person?: string }> }) {
   if (!(await isAuthenticated())) redirect("/admin/login");
-  const { purge } = await searchParams;
+  const { purge, person } = await searchParams;
 
   const configured = isDatabaseConfigured();
   const { rows, extra, error } = configured
@@ -178,6 +179,36 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
               A <code>.json.gz</code> file with every collection; dates, images and uploaded reports included. The smaller one leaves out stored images and report files. To restore into a database, a developer runs <code>npm run db:restore -- &lt;file&gt;</code>: it only fills empty collections unless told to replace.
             </p>
           </Card>
+
+          <section id="privacy" className="card scroll-mt-24 border border-red-200 p-5 sm:p-6 lg:col-span-2">
+            <h2 className="text-lg font-extrabold text-red-700">Delete a person&apos;s data</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              For a request under the data-deletion page (to {COMPANY.deletionEmail}, done within {COMPANY.deletionDays} days). Give the mobile number with its country code, the email, or both. Deleted: their cases with reports, messages and appointments; their patient account and sign-in codes; leads and desk notes; website chats; their Telegram contact and bot conversation; a doctor&apos;s partner application. Kept: a referral already on a payout, without the patient&apos;s name (fee and tax records), and one line in the actions log saying a deletion was done. WhatsApp is stopped for the number. Check who is asking first, take a fresh backup afterwards and delete older backup files.
+            </p>
+            {person ? <p className="mt-3 rounded-lg bg-surface-muted p-3 text-sm font-semibold text-ink" role="status">{person}</p> : null}
+            <form action={deletePersonAction} className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_10rem_auto] sm:items-end">
+              <label className="text-sm font-semibold text-ink">
+                Mobile number
+                <input name="phone" type="tel" autoComplete="off" placeholder="+91 98…" className="mt-1 block h-10 w-full rounded-xl border border-line px-3 text-sm" />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Email
+                <input name="email" type="email" autoComplete="off" className="mt-1 block h-10 w-full rounded-xl border border-line px-3 text-sm" />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Type <span className="font-mono">DELETE</span>
+                <input name="confirm" required autoComplete="off" pattern="DELETE" className="mt-1 block h-10 w-full rounded-xl border border-line px-3 font-mono text-sm" />
+              </label>
+              <button className="h-10 rounded-xl bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700">Delete this person&apos;s data</button>
+            </form>
+            <form action={stopWhatsAppAction} className="mt-5 flex flex-wrap items-end gap-2 border-t border-line pt-4">
+              <label className="min-w-0 flex-1 basis-56 text-sm font-semibold text-ink">
+                Stop WhatsApp for a number (someone replied STOP to a coordinator, or asked by email)
+                <input name="phone" type="tel" required autoComplete="off" placeholder="+998 90…" className="mt-1 block h-10 w-full rounded-xl border border-line px-3 text-sm" />
+              </label>
+              <button className="h-10 rounded-xl border border-line px-4 text-sm font-bold text-ink hover:border-brand/30 hover:text-brand">Stop WhatsApp</button>
+            </form>
+          </section>
 
           <section id="danger" className="card scroll-mt-24 border border-red-200 p-5 sm:p-6">
             <h2 className="text-lg font-extrabold text-red-700">Delete all cases</h2>

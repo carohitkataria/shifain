@@ -69,7 +69,17 @@ const doctor = doctorJsonLd("en", { _id: "d", name: "Dr. A" }, { specialties: []
 assert.equal(doctor.mainEntity.name, "Dr. A");
 const crumbs = breadcrumbJsonLd("en", [{ name: "FAQ", path: "/faq" }]) as { itemListElement: { position: number; item: string }[] };
 assert.deepEqual(crumbs.itemListElement.map((item) => [item.position, item.item]), [[1, "https://shifain.com/en"], [2, "https://shifain.com/en/faq"]]);
-assert.match(JSON.stringify(organizationJsonLd({ email: "care@shifain.com" })), /Piephi Technologies \(OPC\) Private Limited/);
+{
+  // The company behind the brand, as Meta and search engines read it.
+  const org = (organizationJsonLd()["@graph"] as Record<string, unknown>[])[0];
+  assert.equal(org.name, "Shifain");
+  assert.equal(org.legalName, "PIEPHI TECHNOLOGIES (OPC) PRIVATE LIMITED");
+  assert.equal(org.telephone, "+91 75030 70727");
+  assert.equal(org.email, "care@shifain.com");
+  assert.deepEqual(org.address, { "@type": "PostalAddress", streetAddress: "17/1 Fazalwas, Near IndusInd Bank, Pachgaon", addressLocality: "Gurgaon", addressRegion: "Haryana", postalCode: "122413", addressCountry: "IN" });
+  assert.deepEqual(org.sameAs, ["https://www.linkedin.com/company/shifain/", "https://www.instagram.com/shifain_dot_com/"]);
+  assert.match(String(org.logo), /^https:\/\/.+\/brand\/icon-512\.png$/);
+}
 
 // Arabic is written by the server from stored translations; without one, the English stays.
 storedText.set("ar", new Map([["Cardiac care", "رعاية القلب"]]));

@@ -44,7 +44,7 @@ assert.equal(all.referralsKept, 1);
 assert.equal(fakeCollection("cases").length, 0);
 assert.equal(fakeCollection("case_reports").length, 0);
 assert.deepEqual(fakeCollection("crm_messages").map((row) => row._id), ["m3"], "messages not tied to a case stay");
-assert.deepEqual(fakeCollection("referrals"), [{ _id: "ref-SHF-2", caseReference: null, status: "cancelled" }]);
+assert.deepEqual(fakeCollection("referrals"), [{ _id: "ref-SHF-2", caseReference: null, status: "cancelled", patientName: null }]);
 assert.equal(fakeCollection("payouts").length, 1, "payout statements are never touched");
 assert.equal((fakeCollection("audit_log").at(-1) as { reference: string }).reference, "ALL (3)");
 

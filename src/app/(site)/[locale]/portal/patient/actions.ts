@@ -32,6 +32,7 @@ import { suggestedMessenger } from "@/lib/journey-rules";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { clientIpFrom } from "@/lib/request-meta";
 import { clearPendingContact, setPendingContact } from "@/lib/pending-signin";
+import { recordWhatsAppConsent, tickedWhatsApp } from "@/lib/whatsapp-consent";
 
 /** One sign-in attempt, for the admin sign-in log. */
 const logSignIn = async (method: AuditMethod, ok: boolean, reference: string | null = null) =>
@@ -179,6 +180,9 @@ export async function signUpAction(formData: FormData) {
     redirect(`${page}?error=details`);
   }
 
+  if (tickedWhatsApp(formData.get("whatsappConsent"))) {
+    await recordWhatsAppConsent(`${details.dial}${details.phone}`, "sign-up", locale).catch((error) => console.error("[shifain] could not record WhatsApp consent", error));
+  }
   const result = await requestEmailCode(email, details, await hashPassword(password)).catch((error): CodeRequest => {
     console.error("[shifain] could not issue a sign-up code", error);
     return { status: "mail-failed" };

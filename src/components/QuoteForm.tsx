@@ -9,6 +9,7 @@ import { t } from "@/lib/localize";
 import { countryOf } from "@/lib/visitor-rules";
 import type { L } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
+import { WhatsAppConsentBox } from "./WhatsAppConsentBox";
 import { ConsentLine } from "./ConsentLine";
 import { EnquiryReturned } from "./EnquiryReturned";
 import { Honeypot } from "./Honeypot";
@@ -88,6 +89,7 @@ export function QuoteForm({ locale }: { locale: Locale }) {
         <textarea id="quote-problem" name="description" rows={3} required maxLength={6000} className={`${field} py-2.5`} />
       </div>
       <ConsentLine locale={locale} id="quote-consent" name="consent" value="yes" required />
+      <WhatsAppConsentBox locale={locale} id="quote-whatsapp" />
       <button type="submit" disabled={sending} aria-busy={sending} className="btn btn-primary min-h-12 w-full justify-center disabled:opacity-70">
         {t(sending ? B.sending : C.quote.submit, locale)}
       </button>

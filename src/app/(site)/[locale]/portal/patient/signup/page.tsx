@@ -14,6 +14,7 @@ import { t } from "@/lib/localize";
 import { signUpAction, verifySignUpAction } from "../actions";
 import { LEGAL_COMMON } from "@/lib/legal-copy";
 import { MIN_PASSWORD } from "@/lib/password-hash";
+import { WhatsAppConsentBox } from "@/components/WhatsAppConsentBox";
 
 export const dynamic = "force-dynamic";
 
@@ -164,6 +165,7 @@ export default async function PatientSignUpPage({ params, searchParams }: { para
               </a>
             </span>
           </label>
+          <WhatsAppConsentBox locale={locale} id="su-whatsapp" />
           <button className="pl-primary">
             {t(SIGNUP.submit, locale)}
             <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />

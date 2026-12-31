@@ -34,6 +34,7 @@ import { LOCALE_META, contentLocale, type Locale } from "./i18n";
 import { INTAKE } from "./intake-flow-copy";
 import { t } from "./localize";
 import { MAX_REMINDERS } from "./queue-rules";
+import { recordWhatsAppConsent, tickedWhatsApp } from "./whatsapp-consent";
 
 /**
  * Opening a case from the reports themselves. The patient agrees, their files
@@ -202,7 +203,7 @@ export async function addWords(record: PatientCase, words: string, locale: Local
   if (fresh?.intake) await noteContact(fresh);
 }
 
-export type Corrections = { values?: Record<string, unknown>; labs?: Record<string, unknown>; helper?: { name?: unknown; relation?: unknown } | null; email?: unknown };
+export type Corrections = { values?: Record<string, unknown>; labs?: Record<string, unknown>; helper?: { name?: unknown; relation?: unknown } | null; email?: unknown; /** The separate WhatsApp box, when ticked. */ whatsapp?: unknown };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -226,6 +227,10 @@ export async function saveCorrections(record: PatientCase, input: Corrections): 
   );
   const fresh = (await reload(record._id)) ?? record;
   await noteContact(fresh);
+  const phone = fileOf(fresh.intake!).values.phone;
+  if (tickedWhatsApp(input.whatsapp) && phone) {
+    await recordWhatsAppConsent(phone, "case-form", fresh.locale).catch((error) => console.error("[shifain] could not record WhatsApp consent", error));
+  }
   return (await reload(record._id)) ?? fresh;
 }
 

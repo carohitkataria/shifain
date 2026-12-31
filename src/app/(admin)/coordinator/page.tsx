@@ -9,6 +9,7 @@ import { QUEUE_VIEWS } from "@/lib/queue-rules";
 import { Queue } from "@/components/queue/Queue";
 import { STATUS_LABEL, isHere } from "@/lib/console";
 import { CoordinatorShell, VIEWS, inView, viewHref, type ViewId } from "./CoordinatorShell";
+import { WhatsAppLink } from "@/components/console/WhatsAppLink";
 
 export const dynamic = "force-dynamic";
 
@@ -48,9 +49,7 @@ function Patient({ row }: { row: DeskRow }) {
       </Link>
       {digits ? (
         <>
-          <a href={`https://wa.me/${digits.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${record.patient.name}`} title="WhatsApp" className={`${icon} hidden sm:grid`}>
-            <CIcon name="wa" size={18} />
-          </a>
+          <WhatsAppLink phone={digits} name={record.patient.name} className={`${icon} hidden sm:grid`} />
           <a href={`tel:${digits}`} aria-label={`Call ${record.patient.name}`} title={record.patient.phone} className={icon}>
             <CIcon name="phone" size={18} />
           </a>
