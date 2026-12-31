@@ -64,6 +64,13 @@ export const HOSPITAL_COPY = {
   mapProfile: l("View on Google Maps", "Открыть в Google Картах", "Google Xaritada ko'rish"),
   directions: l("Directions", "Как добраться", "Yo'nalish"),
   googleReviews: (count: string) => l(`${count} Google reviews`, `Отзывов в Google: ${count}`, `Google'da ${count} ta sharh`),
+  googleReviewsTitle: l("What patients say on Google", "Отзывы пациентов в Google", "Bemorlar Google'da nima deydi"),
+  googleSeeAll: l("All reviews on Google", "Все отзывы в Google", "Google'dagi barcha sharhlar"),
+  googleFrom: l(
+    "Reviews from Google, shown as Google ranks them. Shifain does not choose, edit or check them.",
+    "Отзывы из Google в порядке, который выбирает Google. Shifain их не отбирает, не редактирует и не проверяет.",
+    "Sharhlar Google'dan, Google tartibida. Shifain ularni tanlamaydi, tahrirlamaydi va tekshirmaydi.",
+  ),
   googleRatingLabel: (rating: string, count: string) =>
     l(`Rated ${rating} out of 5 from ${count} reviews on Google`, `Оценка ${rating} из 5 по ${count} отзывам в Google`, `Google'da ${count} ta sharh bo'yicha 5 dan ${rating} baho`),
   gallery: l("Gallery", "Галерея", "Galereya"),

@@ -102,8 +102,8 @@ export function BasicsStep({ hospital, masters, back }: { hospital: Hospital; ma
               placeholder="ChIJ…"
               hint={
                 hospital.googlePlaceId
-                  ? `Google listing: ${hospital.googlePlaceName || "found"}. The page shows its live Google rating. Clear this to stop showing it.`
-                  : "Leave empty and tick “Find on Google” to look it up by name and address. The page then shows the live Google rating and review count, linked to Google."
+                  ? `Google listing: ${hospital.googlePlaceName || "found"}. The page shows its live Google rating and top reviews. Clear this to stop showing them.`
+                  : "Leave empty and tick “Find on Google” to look it up by name and address. The page then shows the live Google rating and the top three Google reviews, linked to Google."
               }
             />
             <label className="flex min-w-0 items-center gap-2 self-end pb-3 text-sm text-ink-soft sm:col-span-2">
