@@ -514,7 +514,7 @@ function Review(props: {
           ) : long ? (
             <textarea {...shared} placeholder={blank} rows={Math.min(8, Math.max(2, value.split("\n").length + Math.floor(value.length / 60)))} onChange={(event) => setValue(field, event.target.value)} />
           ) : (
-            <input {...shared} type={field === "phone" ? "tel" : "text"} autoComplete={field === "phone" ? "tel" : "off"} inputMode={field === "age" ? "numeric" : undefined} placeholder={field === "phone" ? "+998 90 123 45 67" : field === "name" ? undefined : blank} onChange={(event) => setValue(field, event.target.value)} />
+            <input {...shared} type={field === "phone" ? "tel" : "text"} autoComplete={field === "phone" ? "tel" : "off"} inputMode={field === "age" ? "numeric" : undefined} placeholder={field === "phone" ? "+998 90 123 45 67" : field === "name" || field === "city" ? undefined : blank} onChange={(event) => setValue(field, event.target.value)} />
           )}
           {mark ? (
             <div id={`${id}-why`} className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium ${mark.level === "red" ? "text-red-700" : "text-amber-800"}`}>
@@ -613,6 +613,7 @@ const SPAN: Record<CaseField, string> = {
   age: "@2xl:col-span-1",
   sex: "@2xl:col-span-2",
   country: "@2xl:col-span-3",
+  city: "@2xl:col-span-3",
   phone: "@2xl:col-span-3",
   summary: "@2xl:col-span-6",
   diagnosis: "@2xl:col-span-3",

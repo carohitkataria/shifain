@@ -58,7 +58,8 @@ assert.equal(fakeCollection("partner_leads").length, 1);
 assert.equal(lead.seen, 2);
 assert.doesNotMatch(JSON.stringify(lead), new RegExp(`Karimova|${draft._id}|arthritis|998901234567`), "a partner contact says nothing about a patient");
 
-const saved = await intake.saveCorrections(caseNow(draft._id), { values: { sex: "female", country: "Uzbekistan" }, helper: { name: "Aziz", relation: "son" } });
+const saved = await intake.saveCorrections(caseNow(draft._id), { values: { sex: "female", country: "Uzbekistan", city: "Samarkand" }, helper: { name: "Aziz", relation: "son" } });
+assert.equal(saved.patient.city, "Samarkand");
 assert.equal(saved.patient.phone, "+998901234567", "the draft keeps the number, so the team can offer help");
 assert.deepEqual(intake.missingFor(saved), []);
 
@@ -128,5 +129,34 @@ assert.equal(await removeUnconsentedReports(new Date("2026-12-30T00:00:00Z")), 1
 assert.deepEqual(fakeCollection("case_reports").map((item) => item.reference), ["OLD2", "OLD3", "NEW1"], "only files without consent, after thirty days");
 assert.equal(fakeCollection("cases").length, 4, "nothing else is deleted");
 assert.equal((fakeCollection("cases")[0] as Any).patient.name, "Kept");
+
+// ---- which hospitals are suggested: the branch specialised in the condition, then the ones that also treat it, nearer first
+const branch = (_id: string, city: string, specialtyCodes: string[]) => ({ _id, name: _id, city, specialtyCodes, publication: { state: "published" } });
+resetFakeDb({
+  specialties: [
+    { _id: "cardiology", name: { en: "Cardiology", ru: "Кардиология", uz: "Kardiologiya" }, categoryCode: "cardiac-care", order: 0 },
+    { _id: "cardiac-surgery", name: { en: "Cardiac surgery", ru: "Кардиохирургия", uz: "Yurak jarrohligi" }, categoryCode: "cardiac-care", order: 1 },
+    { _id: "ent", name: { en: "ENT", ru: "ЛОР", uz: "LOR" }, categoryCode: "ent", order: 2 },
+  ],
+  diseases: [{ _id: "cad", primarySpecialtyCode: "cardiology", specialtyCodes: ["cardiology"], categoryCode: "cardiac-care" }],
+  hospitals: [branch("south", "Chennai", ["cardiology"]), branch("ent", "Delhi", ["ent"]), branch("north", "Delhi", ["cardiology"]), branch("heart", "Chennai", ["cardiology"]), branch("draft", "Delhi", ["cardiology"])].map((item) =>
+    item._id === "draft" ? { ...item, publication: { state: "research" } } : item,
+  ),
+  hospital_specialty_map: [
+    { _id: "1", hospitalId: "heart", specialtyCode: "cardiology", isCentreOfExcellence: true },
+    { _id: "2", hospitalId: "north", specialtyCode: "cardiology", isCentreOfExcellence: false },
+    { _id: "3", hospitalId: "ent", specialtyCode: "ent", isCentreOfExcellence: true },
+  ],
+});
+const suggestedFor = async (country: string, extra: Any = {}) => options.optionsFor({ patient: { country }, plan: { diseaseCode: "cad", specialtyCode: "cardiology" }, ...extra } as Any);
+const fromTashkent = await suggestedFor("Uzbekistan");
+assert.deepEqual(fromTashkent.shown.map((item) => item.id), ["heart", "north", "south"]);
+assert.deepEqual(fromTashkent.more.map((item) => item.id), ["ent"], "one with nothing for the condition waits under see all");
+assert.equal(fromTashkent.shown[0].suggested, true);
+assert.equal(fromTashkent.shown[0].excels?.en, "Cardiology");
+assert.equal(fromTashkent.shown[1].excels, null);
+assert.deepEqual((await suggestedFor("Sri Lanka")).shown.map((item) => item.id), ["heart", "south", "north"], "the nearer of two equals depends on where they come from");
+assert.equal((await suggestedFor("Uzbekistan", { requested: { hospitalId: "south" } })).shown[0].id, "south", "a hospital they came for stays first");
+assert.equal((await options.optionsFor({ patient: { country: "Uzbekistan" }, plan: null } as Any)).shown.length, 4, "no condition known yet: all are offered");
 
 console.log("intake: draft, code, case file, hospital view, reply, acceptance and consent clean-up pass");

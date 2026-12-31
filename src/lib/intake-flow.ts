@@ -127,7 +127,7 @@ async function noteContact(record: PatientCase): Promise<void> {
   const { values } = fileOf(record.intake!);
   await (await getDb()).collection<PatientCase>("cases").updateOne(
     { _id: record._id, status: "draft" },
-    { $set: { "patient.name": values.name, "patient.phone": values.phone, "patient.country": values.country || record.patient.country, updatedAt: new Date().toISOString() } },
+    { $set: { "patient.name": values.name, "patient.phone": values.phone, "patient.country": values.country || record.patient.country, "patient.city": values.city || null, updatedAt: new Date().toISOString() } },
   );
 }
 
@@ -243,7 +243,7 @@ export function missingFor(record: PatientCase): CaseField[] {
 
 const patientOf = (record: PatientCase) => {
   const { values } = fileOf(record.intake!);
-  return { name: values.name, phone: values.phone.startsWith("+") ? values.phone : `+${normalisePhone(values.phone)}`, country: values.country, email: record.patient.email };
+  return { name: values.name, phone: values.phone.startsWith("+") ? values.phone : `+${normalisePhone(values.phone)}`, country: values.country, city: values.city || null, email: record.patient.email };
 };
 
 export type CodeAnswer = { status: "sent"; via: string | null } | { status: "dev"; code: string } | { status: "failed" } | { status: "invalid" } | { status: "none" };

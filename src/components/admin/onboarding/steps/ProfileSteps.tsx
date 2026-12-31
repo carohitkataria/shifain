@@ -256,7 +256,7 @@ export function SpecialtiesStep({
   return (
     <>
       <StepForm hospital={hospital} step="specialties" back={back}>
-        <FieldGroup title="Specialties and departments" hint="Tick what the hospital offers. A centre of excellence is a department it is known for; it lifts the hospital in matching.">
+        <FieldGroup title="Specialties and departments" hint="Tick what the hospital offers. Tick centre of excellence for what this branch specialises in: patients with such a condition are suggested this branch before the ones that only offer the specialty.">
           <div className="relative overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[520px] text-sm">
               <thead className="bg-surface-muted text-left">

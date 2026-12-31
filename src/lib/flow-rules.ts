@@ -200,20 +200,59 @@ export const patientItems = (items: TodoItem[], travelling: boolean): TodoItem[]
 
 export type Suggestable = { _id: string; name: string; city: string };
 export const SHOWN_HOSPITALS = 4;
+/** With fewer hospitals than this for the condition, others are shown too, so there is something to compare. */
+export const MIN_SHOWN = 2;
 
 /**
- * The hospitals for a disease in the order Shifain suggests them: the starred
- * one first; among several starred, the one with the higher commission; with
- * no commission on record, the order they came in. The rest follow, the ones
- * with their own price for this disease ahead. Commission is used here, on the
- * server, and never leaves it.
+ * How well a hospital suits a condition:
+ *   specialised — a centre of excellence in the very specialty
+ *   related     — treats it, and is a centre of excellence in the same field (heart surgery, for a cardiology case)
+ *   treats      — offers the specialty, or has its own price for the disease
+ *   field       — offers only another specialty of the same field
+ *   none        — nothing on record for it
  */
-export function suggestHospitals<T extends Suggestable>(hospitals: T[], rates: Pick<HospitalRate, "hospitalId" | "active" | "starred">[], commission: Map<string, number>): T[] {
+export const FITS = ["none", "field", "treats", "related", "specialised"] as const;
+export type Fit = (typeof FITS)[number];
+
+export function fitOf(input: {
+  offers: string[];
+  excellence: ReadonlySet<string>;
+  /** The specialty the condition needs; null when it is not known yet. */
+  specialty: string | null;
+  /** Every specialty of the same category, the needed one included. */
+  field: string[];
+  /** The hospital has its own active price for this disease. */
+  priced: boolean;
+}): Fit {
+  const { specialty } = input;
+  const treats = input.priced || (specialty !== null && input.offers.includes(specialty));
+  if (specialty && input.excellence.has(specialty)) return "specialised";
+  if (treats) return input.field.some((code) => input.excellence.has(code)) ? "related" : "treats";
+  return input.field.some((code) => input.offers.includes(code)) ? "field" : "none";
+}
+
+/**
+ * The hospitals for a disease in the order Shifain suggests them. A hospital
+ * the team starred for the disease comes first. Then the ones specialised in
+ * it, then the ones that also treat it; within each, the nearer first. Among
+ * several starred, specialisation decides, then the higher commission.
+ * Hospitals with nothing on record for it come last. Commission is used here,
+ * on the server, only between starred hospitals, and never leaves it.
+ */
+export function suggestHospitals<T extends Suggestable>(
+  hospitals: T[],
+  rates: Pick<HospitalRate, "hospitalId" | "active" | "starred">[],
+  commission: Map<string, number>,
+  suits: { fit: (hospital: T) => Fit; km: (hospital: T) => number | null } = { fit: () => "none", km: () => null },
+): T[] {
   const starred = new Set(rates.filter((rate) => rate.active && rate.starred).map((rate) => rate.hospitalId));
   const priced = new Set(rates.filter((rate) => rate.active).map((rate) => rate.hospitalId));
   return hospitals
-    .map((hospital, index) => ({ hospital, index, star: starred.has(hospital._id), priced: priced.has(hospital._id), pays: starred.has(hospital._id) ? commission.get(hospital._id) ?? -1 : 0 }))
-    .sort((a, b) => Number(b.star) - Number(a.star) || b.pays - a.pays || Number(b.priced) - Number(a.priced) || a.index - b.index)
+    .map((hospital, index) => {
+      const star = starred.has(hospital._id);
+      return { hospital, index, star, fit: FITS.indexOf(suits.fit(hospital)), pays: star ? commission.get(hospital._id) ?? -1 : 0, km: suits.km(hospital) ?? Number.MAX_SAFE_INTEGER, priced: priced.has(hospital._id) };
+    })
+    .sort((a, b) => Number(b.star) - Number(a.star) || b.fit - a.fit || b.pays - a.pays || a.km - b.km || Number(b.priced) - Number(a.priced) || a.index - b.index)
     .map((item) => item.hospital);
 }
 

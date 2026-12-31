@@ -1,7 +1,6 @@
 import { CASE_FIELDS, IDENTITY_FIELDS, LONG_FIELDS, fieldLabel, statusWords, toCheck, type CaseField } from "@/lib/case-reader-rules";
-import { caseFileOf, hospitalView } from "@/lib/case-options";
+import { caseFileOf, hospitalView, rankedHospitals } from "@/lib/case-options";
 import { REPLY_CURRENCIES, REPLY_KINDS, flowOf, type ReplyKind } from "@/lib/flow-rules";
-import { publishedHospitals } from "@/lib/catalogue";
 import type { JourneyCase } from "@/lib/journey";
 import { deskAddHospitalAction, deskCaseFileAction, deskHospitalReplyAction, deskSendHospitalAction } from "@/lib/desk-actions";
 
@@ -21,7 +20,9 @@ const REPLY_LABEL: Record<ReplyKind, string> = { "can-treat": "Can treat, price 
 export async function CaseFileDesk({ record, back }: { record: JourneyCase; back: string }) {
   const file = caseFileOf(record);
   const flow = flowOf(record);
-  const hospitals = await publishedHospitals({ limit: 60 });
+  const { ranked } = await rankedHospitals(record);
+  const hospitals = ranked.map((item) => item.hospital);
+  const note = new Map(ranked.map((item) => [item.hospital._id, item.excels ? ` · centre of excellence: ${item.excels.en}` : item.fit === "none" ? " · not listed for this condition" : ""]));
   const email = new Map(hospitals.map((item) => [item._id, item.internationalDesk?.email ?? null]));
   const free = hospitals.filter((item) => !flow.requests.some((request) => request.hospitalId === item._id));
   const waiting = toCheck(file);
@@ -232,6 +233,7 @@ export async function CaseFileDesk({ record, back }: { record: JourneyCase; back
               {free.map((item) => (
                 <option key={item._id} value={item._id}>
                   {item.name}
+                  {note.get(item._id)}
                   {item.internationalDesk?.email ? "" : " (no email)"}
                 </option>
               ))}
