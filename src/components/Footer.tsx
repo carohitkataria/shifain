@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { t } from "@/lib/localize";
 import { localeHref } from "@/lib/href";
-import { operatorLine } from "@/lib/seo";
+import { brandOwnershipLine, copyrightLine } from "@/lib/company";
 import type { SiteContent } from "@/lib/content-types";
 import type { Locale } from "@/lib/i18n";
 
@@ -12,6 +12,13 @@ const FAQ_LINK = { id: "faq", label: { en: "Visa & FAQ", ru: "Виза и воп
 /** The legal pages, whatever href the stored footer still has for them (it shipped with "#"). */
 const LEGAL: Record<string, string> = { fl11: "/privacy", fl12: "/terms" };
 
+/** The company pages every footer carries, whatever the editor has done to the columns. */
+const ABOUT_LINK = { id: "fl-about", label: { en: "About Shifain", ru: "О Shifain", uz: "Shifain haqida" }, href: "/about" };
+const COMPANY_LINKS = [
+  { id: "fl-contact", label: { en: "Contact", ru: "Контакты", uz: "Aloqa" }, href: "/contact" },
+  { id: "fl-deletion", label: { en: "Data deletion", ru: "Удаление данных", uz: "Ma'lumotlarni o'chirish" }, href: "/data-deletion" },
+];
+
 type FooterLink = SiteContent["footer"]["columns"][number]["links"][number];
 
 /** A footer link as it should be today: legal links go to their pages; the hospital portal is not open yet. */
@@ -19,6 +26,8 @@ function liveLink(link: FooterLink): FooterLink | null {
   if (/\/portal\/hospital/.test(link.href)) return null;
   // The partner section moved from the homepage to its own page.
   if (/#partners$/.test(link.href)) return { ...link, href: "/partners" };
+  // "About Shifain" used to scroll to the footer; it has its own page now.
+  if (link.id === "fl9" || /(^|\/)#about$/.test(link.href)) return { ...link, href: "/about" };
   const legal = LEGAL[link.id] ?? (/privacy/i.test(link.label.en ?? "") ? "/privacy" : /terms/i.test(link.label.en ?? "") ? "/terms" : null);
   if (legal && (!link.href || link.href === "#")) return { ...link, href: legal };
   return link;
@@ -31,6 +40,15 @@ export function Footer({ content, locale }: { content: SiteContent; locale: Loca
       index === 0 && !content.footer.columns.some((one) => one.links.some((link) => link.href.includes("/faq"))) ? { ...column, links: [...column.links, FAQ_LINK] } : column,
     )
     .map((column) => ({ ...column, links: column.links.map(liveLink).filter((link): link is FooterLink => Boolean(link)) }));
+  // About, contact and data deletion sit with the legal pages (or in the last column).
+  const withPrivacy = columns.findIndex((column) => column.links.some((link) => link.href === "/privacy"));
+  const legalColumn = withPrivacy >= 0 ? withPrivacy : columns.length - 1;
+  if (legalColumn >= 0) {
+    const column = columns[legalColumn];
+    const has = (href: string) => columns.some((one) => one.links.some((link) => link.href === href));
+    const extra = [...(has("/about") ? [] : [ABOUT_LINK]), ...COMPANY_LINKS.filter((link) => !has(link.href))];
+    columns[legalColumn] = { ...column, links: [...column.links, ...extra] };
+  }
   return (
     <footer id="about" className="scroll-mt-24">
       <div className="tricolour-rule" />
@@ -86,8 +104,9 @@ export function Footer({ content, locale }: { content: SiteContent; locale: Loca
             </p>
           </div>
 
-          <p translate="no" className="mt-6 text-xs text-white/60">{operatorLine(locale)}</p>
-          <p className="mt-2 text-xs font-semibold text-white/50">{t(content.footer.copyright, locale)}</p>
+          {/* Exactly as registered, in English in every language, so it can be checked against the company records. */}
+          <p translate="no" lang="en" className="mt-6 max-w-4xl text-xs leading-relaxed text-white/60">{brandOwnershipLine()}</p>
+          <p translate="no" lang="en" className="mt-2 text-xs font-semibold text-white/50">{copyrightLine()}</p>
         </div>
       </div>
     </footer>

@@ -41,7 +41,8 @@ export async function purgeCases(target: { references: string[] } | { all: true 
   );
   const keep = linked.filter((row) => onPayout.has(row._id)).map((row) => row._id);
   const drop = linked.filter((row) => !onPayout.has(row._id)).map((row) => row._id);
-  if (keep.length) await referrals.updateMany({ _id: { $in: keep } }, { $set: { status: "cancelled", caseReference: null } });
+  // The payout record stays (fees, tax), without the patient's name.
+  if (keep.length) await referrals.updateMany({ _id: { $in: keep } }, { $set: { status: "cancelled", caseReference: null, patientName: null } });
 
   const [removed, reports, messages, appointments, codes, referralsDeleted, leads] = await Promise.all([
     cases.deleteMany({ _id: inIds }),

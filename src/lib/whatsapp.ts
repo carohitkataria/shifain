@@ -1,5 +1,6 @@
 import "server-only";
 import { isTwilioConfigured, twilioAccountSid, twilioPost } from "./twilio";
+import { whatsAppStopped } from "./whatsapp-consent";
 
 /**
  * Sign-in codes on WhatsApp, through either of two senders. Both need an
@@ -90,6 +91,8 @@ async function viaMeta(digits: string, code: string): Promise<boolean> {
 
 /** Sends the code to an international number (digits only). True once a sender accepted it. */
 export async function sendWhatsAppCode(digits: string, code: string): Promise<boolean> {
+  // A number that replied STOP gets nothing on WhatsApp; the code goes by the next channel (SMS, Telegram).
+  if (await whatsAppStopped(digits)) return false;
   if (isTwilioWhatsAppConfigured() && (await viaTwilio(digits, code))) return true;
   if (isMetaWhatsAppConfigured()) return viaMeta(digits, code);
   return false;

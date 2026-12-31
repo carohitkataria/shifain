@@ -9,6 +9,7 @@ import { getSettings } from "@/lib/settings";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
 import { applyToPartnerAction } from "../actions";
+import { WhatsAppConsentBox } from "@/components/WhatsAppConsentBox";
 
 export const dynamic = "force-dynamic";
 
@@ -145,6 +146,8 @@ export default async function PartnerApplyPage({
               <p className="text-sm leading-relaxed text-ink-soft sm:col-span-2">
                 {t(copy.privacy, locale)}
               </p>
+
+              <WhatsAppConsentBox locale={locale} id="apply-whatsapp" className="sm:col-span-2" />
 
               <div className="sm:col-span-2">
                 <button type="submit" className="btn btn-primary">

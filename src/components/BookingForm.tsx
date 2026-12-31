@@ -9,6 +9,7 @@ import type { Locale } from "@/lib/i18n";
 import { EnquiryReturned } from "./EnquiryReturned";
 import { ReachChoice } from "./ReachChoice";
 import { Honeypot } from "@/components/Honeypot";
+import { WhatsAppConsentBox } from "./WhatsAppConsentBox";
 
 const field =
   "w-full min-w-0 min-h-11 rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-tint sm:text-sm";
@@ -170,6 +171,7 @@ export function BookingForm({
           </a>
         </span>
       </label>
+      <WhatsAppConsentBox locale={locale} id="booking-whatsapp" />
 
       <button type="submit" disabled={sending} className="btn btn-primary w-full disabled:opacity-70">
         {sending ? t(B.sending, locale) : t(B.submit, locale)}

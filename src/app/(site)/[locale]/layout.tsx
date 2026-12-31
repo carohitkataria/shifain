@@ -89,7 +89,7 @@ export default async function SiteLayout({
       <body>
         <NavProgress />
         {children}
-        <JsonLd data={organizationJsonLd(contact)} />
+        <JsonLd data={organizationJsonLd()} />
         <FloatingTools whatsapp={contact.whatsapp || null} telegram={telegram} phone={contact.phone || null} />
         <VisitTracker />
         <CloudflareAnalytics token={process.env.CF_WEB_ANALYTICS_TOKEN?.trim() || null} />

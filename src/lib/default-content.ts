@@ -852,7 +852,7 @@ export const defaultContent: SiteContent = {
         id: "fc3",
         title: l("Company", "Компания", "Kompaniya"),
         links: [
-          { id: "fl9", label: l("About Shifain", "О Shifain", "Shifain haqida"), href: "#about" },
+          { id: "fl9", label: l("About Shifain", "О Shifain", "Shifain haqida"), href: "/about" },
           { id: "fl10", label: l("Questions & answers", "Вопросы и ответы", "Savol-javoblar"), href: "#faq" },
           { id: "fl11", label: l("Privacy policy", "Политика конфиденциальности", "Maxfiylik siyosati"), href: "/privacy" },
           { id: "fl12", label: l("Terms of use", "Условия использования", "Foydalanish shartlari"), href: "/terms" },

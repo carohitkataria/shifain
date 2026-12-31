@@ -35,7 +35,7 @@ export function Header({
     { href: `${home}#journey`, label: t(content.nav.ourProcess, locale) },
     { href: `${home}#why-india`, label: t(content.nav.whyIndia, locale), wide: true },
     { href: `${home}#costs`, label: t(content.nav.costEstimate, locale) },
-    { href: `${home}#about`, label: t(content.nav.aboutUs, locale) },
+    { href: `/${locale}/about`, label: t(content.nav.aboutUs, locale) },
     { href: `${home}/faq`, label: t(FAQ_NAV, locale) },
   ];
   const login = { href: `${home}/portal/patient`, label: account ?? t(SIGN_IN, locale) };
