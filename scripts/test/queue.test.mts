@@ -72,7 +72,7 @@ assert.equal(shortName(""), "A patient");
 assert.equal(takeStep(base()).key, "take");
 
 // ---------------------------------------------------------------- who sees what, over a made-up database
-const { queueFor, takeCase, releaseCase, logCaseContact, freeCase, noticesFor } = await import("../../src/lib/queue.ts");
+const { queueFor, takeCase, releaseCase, logCaseContact, freeCase, noticesFor, takeLine } = await import("../../src/lib/queue.ts");
 const { enquiries, takeEnquiry, closeEnquiry, assignEnquiry } = await import("../../src/lib/enquiries.ts");
 const { chatHandle } = await import("../../src/lib/ops-links.ts");
 const real = Date.now();
@@ -142,6 +142,23 @@ const chatRow = async () => (await enquiries()).find((item: Any) => item.key ===
 assert.equal((await chatRow()).label, null);
 Object.assign(fakeCollection("web_intakes")[0], { updatedAt: new Date(Date.now() + 1000).toISOString() });
 assert.ok((await chatRow()).label, "they wrote again");
+
+// A message on Telegram from someone whose case nobody holds: taking it takes the case.
+const wrote = (chatId: number, caseReference: string) => ({ _id: `m${chatId}`, channel: "telegram", direction: "inbound", senderName: "Bek Aliyev", text: "Hello", status: "received", telegramChatId: chatId, caseReference, metadata: {}, createdAt: back(5) });
+const linked = () => resetFakeDb({ cases: [row("T1"), row("T2", { status: "closed" }), row("T3", { care: { coordinatorId: "c2" } })], crm_messages: [wrote(501, "T1"), wrote(502, "T2"), wrote(503, "T3")] });
+const message = async (chatId: number) => (await enquiries()).find((item: Any) => item.key === `telegram:${chatId}`)!;
+const c1 = { id: "c1", name: "Malika" };
+const c2 = { id: "c2", name: "Dilnoza" };
+linked();
+assert.ok((await queueFor(desk("c1"))).some((item: Any) => item.id === "telegram:501" && !item.ownerId), "offered in the queue");
+const race = await Promise.all([takeLine(await message(501), c1), takeLine(await message(501), c2)]);
+assert.equal(race.filter(Boolean).length, 1, "one has it");
+const winner = race[0] ? "c1" : "c2";
+assert.equal((fakeCollection("cases").find((item: Any) => item._id === "T1") as Any).care.coordinatorId, winner);
+assert.equal((await queueFor(desk(winner))).filter((item: Any) => ["T1", "telegram:501"].includes(item.id) && item.ownerId === winner).length, 2, "the case and the message are both theirs");
+assert.equal(await takeLine(await message(502), c1), true, "a closed case does not block the answer");
+assert.equal((await message(502)).hold!.coordinatorId, "c1");
+assert.equal(await takeLine(await message(503), c1), false, "someone else's case stays theirs");
 
 // ---------------------------------------------------------------- what it does by itself
 const { runQueueClock } = await import("../../src/lib/queue-clock.ts");
