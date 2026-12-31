@@ -18,6 +18,7 @@ import { getSettings } from "./settings";
 import { send } from "./mailer";
 import { opsEmailHtml, siteBase } from "./ops-links";
 import type { Tieup } from "./onboarding";
+import type { PartnerUser } from "./partner-auth";
 
 /**
  * From the plan to a hospital the patient said yes to: which hospitals and
@@ -250,7 +251,7 @@ const TOKENS = "hospital_case_tokens";
 const TOKEN_DAYS = 30;
 const hash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
-export type SendResult = "sent" | "unchecked" | "no-consent" | "no-email" | "mail-failed" | "gone";
+export type SendResult = "sent" | "portal" | "unchecked" | "no-consent" | "no-email" | "mail-failed" | "gone";
 
 /**
  * Emails a hospital the private link to the case file, at the address its
@@ -265,7 +266,14 @@ export async function sendToHospital(record: FlowCase, requestId: string): Promi
   if (!request) return { result: "gone" };
   const hospital = await (await getDb()).collection<Hospital>("hospitals").findOne({ _id: request.hospitalId });
   const to = hospital?.internationalDesk?.email?.trim();
-  if (!to) return { result: "no-email" };
+  // A hospital that signs in to its portal sees the case there, email or not.
+  const portal = hospital ? await hasPortalLogin(hospital) : false;
+  const onPortal = async (): Promise<{ result: SendResult }> => {
+    await setRequest(record._id, requestId, { sentAt: now() });
+    await change(record._id, {}, `Case file sent to ${request.hospitalName} (hospital portal)`, "coordinator");
+    return { result: "portal" };
+  };
+  if (!to) return portal ? onPortal() : { result: "no-email" };
 
   const token = crypto.randomBytes(24).toString("base64url");
   await (await getDb()).collection<{ _id: string; reference: string; requestId: string; createdAt: Date; expiresAt: Date }>(TOKENS).insertOne({ _id: hash(token), reference: record._id, requestId, createdAt: new Date(), expiresAt: new Date(Date.now() + TOKEN_DAYS * 86_400_000) });
@@ -278,10 +286,28 @@ export async function sendToHospital(record: FlowCase, requestId: string): Promi
     "",
     `Please reply within ${REPLY_HOURS} hours. The link works for ${TOKEN_DAYS} days and is for your hospital only.`,
   ];
-  if (!(await send(to, `Case for your opinion: ${request.id.toUpperCase()}`, lines.join("\n"), opsEmailHtml(lines)).catch(() => false))) return { result: "mail-failed" };
+  if (!(await send(to, `Case for your opinion: ${request.id.toUpperCase()}`, lines.join("\n"), opsEmailHtml(lines)).catch(() => false))) return portal ? onPortal() : { result: "mail-failed" };
   await setRequest(record._id, requestId, { sentAt: now() });
   await change(record._id, {}, `Case file sent to ${request.hospitalName}`, "coordinator");
   return { result: "sent", to };
+}
+
+/** The hospitals someone can see on the hospital portal: an active login for the hospital itself or for its group. */
+export async function portalHospitalIds(hospitals: Pick<Hospital, "_id" | "groupId">[]): Promise<Set<string>> {
+  if (!hospitals.length) return new Set();
+  const groups = [...new Set(hospitals.map((item) => item.groupId).filter((id): id is string => Boolean(id)))];
+  const users = await (await getDb())
+    .collection<PartnerUser>("partner_users")
+    .find({ role: "hospital", status: "active", $or: [{ hospitalId: { $in: hospitals.map((item) => item._id) } }, { groupId: { $in: groups } }] } as never, { projection: { hospitalId: 1, groupId: 1 } })
+    .toArray();
+  const ids = new Set(users.map((user) => user.hospitalId).filter((id): id is string => Boolean(id)));
+  const signedGroups = new Set(users.map((user) => user.groupId).filter(Boolean));
+  for (const item of hospitals) if (item.groupId && signedGroups.has(item.groupId)) ids.add(item._id);
+  return ids;
+}
+
+async function hasPortalLogin(hospital: Hospital): Promise<boolean> {
+  return (await portalHospitalIds([hospital])).has(hospital._id);
 }
 
 /** Changes one request on the case, leaving the others as another hospital may just have written them. */

@@ -1,5 +1,5 @@
 import { CASE_FIELDS, IDENTITY_FIELDS, LONG_FIELDS, fieldLabel, statusWords, toCheck, type CaseField } from "@/lib/case-reader-rules";
-import { caseFileOf, hospitalView, rankedHospitals } from "@/lib/case-options";
+import { caseFileOf, hospitalView, portalHospitalIds, rankedHospitals } from "@/lib/case-options";
 import { REPLY_CURRENCIES, REPLY_KINDS, flowOf, type ReplyKind } from "@/lib/flow-rules";
 import type { JourneyCase } from "@/lib/journey";
 import { deskAddHospitalAction, deskCaseFileAction, deskHospitalReplyAction, deskSendHospitalAction } from "@/lib/desk-actions";
@@ -24,6 +24,7 @@ export async function CaseFileDesk({ record, back }: { record: JourneyCase; back
   const hospitals = ranked.map((item) => item.hospital);
   const note = new Map(ranked.map((item) => [item.hospital._id, item.excels ? ` · centre of excellence: ${item.excels.en}` : item.fit === "none" ? " · not listed for this condition" : ""]));
   const email = new Map(hospitals.map((item) => [item._id, item.internationalDesk?.email ?? null]));
+  const portal = await portalHospitalIds([...hospitals, ...flow.requests.map((request) => ({ _id: request.hospitalId, groupId: hospitals.find((item) => item._id === request.hospitalId)?.groupId ?? null }))]);
   const free = hospitals.filter((item) => !flow.requests.some((request) => request.hospitalId === item._id));
   const waiting = toCheck(file);
   const view = hospitalView(record, flow.requests[0] ?? { id: "preview", hospitalId: "", hospitalName: "", city: null, doctorId: null, doctorName: null, createdAt: "", sentAt: null, reply: null });
@@ -142,6 +143,7 @@ export async function CaseFileDesk({ record, back }: { record: JourneyCase; back
         <ul className="mt-3 space-y-3">
           {flow.requests.map((request) => {
             const to = email.get(request.hospitalId);
+            const onPortal = portal.has(request.hospitalId);
             const accepted = flow.accepted?.requestId === request.id;
             return (
               <li key={request.id} className="rounded-xl border border-line bg-white p-4 text-sm">
@@ -149,7 +151,7 @@ export async function CaseFileDesk({ record, back }: { record: JourneyCase; back
                   <span className="min-w-0 flex-1">
                     <b>{request.hospitalName}</b>
                     <small className="block text-ink-muted">
-                      {[request.doctorName, request.sentAt ? `sent ${request.sentAt.slice(0, 10)}` : "not sent", to ?? "no email on the hospital's record"].filter(Boolean).join(" · ")}
+                      {[request.doctorName, request.sentAt ? `sent ${request.sentAt.slice(0, 10)}` : "not sent", to ?? (onPortal ? null : "no email on the hospital's record"), onPortal ? "on the hospital portal" : null].filter(Boolean).join(" · ")}
                     </small>
                   </span>
                   {accepted ? <b className="text-leaf">Accepted by the patient</b> : null}
@@ -157,7 +159,7 @@ export async function CaseFileDesk({ record, back }: { record: JourneyCase; back
                     <form action={deskSendHospitalAction}>
                       {hidden}
                       <input type="hidden" name="request" value={request.id} />
-                      <button className={request.sentAt ? plain : solid} disabled={!file.checkedAt || !to || !sharing}>
+                      <button className={request.sentAt ? plain : solid} disabled={!file.checkedAt || !(to || onPortal) || !sharing}>
                         {request.sentAt ? "Send again" : "Send the case file"}
                       </button>
                     </form>
@@ -234,7 +236,7 @@ export async function CaseFileDesk({ record, back }: { record: JourneyCase; back
                 <option key={item._id} value={item._id}>
                   {item.name}
                   {note.get(item._id)}
-                  {item.internationalDesk?.email ? "" : " (no email)"}
+                  {item.internationalDesk?.email ? "" : portal.has(item._id) ? " (portal only)" : " (no email)"}
                 </option>
               ))}
             </select>

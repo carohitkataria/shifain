@@ -300,6 +300,7 @@ export async function deskCaseFileAction(formData: FormData) {
 
 const SENT: Record<SendResult, string> = {
   sent: "case file sent",
+  portal: "case file sent to the hospital portal",
   unchecked: "check the case file first",
   "no-consent": "the patient has not agreed to share the file yet",
   "no-email": "this hospital has no email: add it under International patient desk",
