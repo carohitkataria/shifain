@@ -23,6 +23,12 @@ assert.equal(step({ choice, requests: [request({ sentAt: at, reply: { ...quote, 
 assert.deepEqual([step({ choice, requests: [request({ sentAt: at, reply: quote })] }).step, step({ choice, requests: [request({ sentAt: at, reply: quote })] }).key], [4, "decide"]);
 const accepted = { choice, requests: [request({ sentAt: at, reply: quote })], accepted: { requestId: "r1", at } };
 assert.equal(step(accepted, { status: "confirmed" }).step, 5);
+// The visa: the patient's turn until their part is in, then not theirs any more.
+const visaSteps = Object.fromEntries(["details", "passport", "photo", "reports"].map((key) => [key, { status: "done", fileId: null, note: null, at, by: "patient" }]));
+const onVisa = (steps: object) => step(accepted, { status: "confirmed", documents: [{ key: "passport", status: "uploaded", reportId: null, note: null, updatedAt: at }], visa: { route: "apply", needed: true, details: null, steps, applicationId: null, attendants: 0, updatedAt: at } });
+assert.deepEqual([onVisa({ ...visaSteps, photo: undefined }).key, onVisa({ ...visaSteps, photo: undefined }).turn], ["visa", "you"]);
+assert.deepEqual([onVisa(visaSteps).key, onVisa(visaSteps).turn], ["visa-waiting", "shifain"], "submitted: the home page no longer says it is their turn");
+assert.equal(onVisa({ ...visaSteps, photo: { ...visaSteps.photo, status: "rejected" } }).turn, "you", "a photo sent back is theirs again");
 assert.equal(step({ hold: { reason: "price" as never, note: null, at } }).key, "hold");
 
 // Travel stays shut until the patient has accepted; chat, reports and family are always open.

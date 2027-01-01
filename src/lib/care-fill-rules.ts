@@ -10,7 +10,10 @@ export type FillItem = Omit<JourneyItem, "id" | "updatedAt"> & { id: string | nu
 export type CareFill = { care: Partial<CareTeam>; items: FillItem[] };
 
 type FillCase = {
-  trip: TripChoices;
+  /** Null until the patient has saved their trip: the planner's defaults are not their choices. */
+  trip: TripChoices | null;
+  /** They said yes to a hospital's price. Before that their own flight stays pending: a booked flight reads as a yes (flow-rules.ts hasAccepted). */
+  accepted: boolean;
   hospitalId: string | null;
   hospitalName: string | null;
   care: Partial<CareTeam> | null | undefined;
@@ -22,9 +25,10 @@ type FillCase = {
  * own work and are left alone; a pending item of the same kind is brought up
  * to date; anything missing is added.
  */
-export function careFromChoices({ trip, hospitalId, hospitalName, care, journey }: FillCase): CareFill {
+export function careFromChoices({ trip, accepted, hospitalId, hospitalName, care, journey }: FillCase): CareFill {
   const patch: Partial<CareTeam> = {};
   if (hospitalId && !care?.hospitalId) patch.hospitalId = hospitalId;
+  if (!trip) return { care: patch, items: [] };
   if (trip.hotel === "shifain") {
     if (trip.arrivalDate && !care?.checkIn) patch.checkIn = trip.arrivalDate;
     if (trip.returnDate && !care?.checkOut) patch.checkOut = trip.returnDate;
@@ -37,7 +41,7 @@ export function careFromChoices({ trip, hospitalId, hospitalName, care, journey 
     wanted.push({
       kind: "flight-in",
       title: "Flight to India",
-      status: self && trip.arrivalDate && lands ? "booked" : "pending",
+      status: accepted && self && trip.arrivalDate && lands ? "booked" : "pending",
       date: trip.arrivalDate,
       time: lands,
       place: null,
@@ -55,7 +59,7 @@ export function careFromChoices({ trip, hospitalId, hospitalName, care, journey 
     wanted.push({
       kind: "flight-out",
       title: "Flight home",
-      status: self && trip.tickets?.out ? "booked" : "pending",
+      status: accepted && self && trip.tickets?.out ? "booked" : "pending",
       date: trip.returnDate,
       time: null,
       place: null,

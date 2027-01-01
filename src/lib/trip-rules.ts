@@ -21,6 +21,8 @@ export type TripChoices = {
   status: "draft" | "sent";
   /** A published partner hospital, or null: "let my coordinator recommend". */
   hospitalId: string | null;
+  /** They picked "let my coordinator recommend" themselves, so an earlier choice no longer stands. */
+  hospitalOpen?: boolean;
   arrivalDate: string | null;
   returnDate: string | null;
   flightBooking: FlightBooking;
@@ -95,6 +97,7 @@ export function parseTrip(input: Record<string, string | undefined>, today: stri
     trip: {
       ...base,
       hospitalId,
+      hospitalOpen: input.hospitalId === "",
       arrivalDate,
       returnDate,
       flightBooking,
@@ -232,14 +235,15 @@ export function returnFromPlan(arrivalDate: string | null, plan: { stay?: { days
 /**
  * The hospital the trip starts from: whichever was set last, the patient's
  * draft, their choice on My options, the price they accepted, or the one the
- * coordinator put on the case.
+ * coordinator put on the case. An `open` entry is a choice of no hospital:
+ * when it is the latest, there is none to start from.
  */
-export function latestHospital(candidates: readonly { id: string | null | undefined; at: string | null | undefined }[]): string | null {
-  let best: { id: string; at: string } | null = null;
+export function latestHospital(candidates: readonly { id: string | null | undefined; at: string | null | undefined; open?: boolean }[]): string | null {
+  let best: { id: string | null; at: string } | null = null;
   for (const item of candidates) {
-    if (!item.id) continue;
+    if (!item.id && !item.open) continue;
     const at = item.at ?? "";
-    if (!best || at > best.at) best = { id: item.id, at };
+    if (!best || at > best.at) best = { id: item.id ?? null, at };
   }
   return best?.id ?? null;
 }

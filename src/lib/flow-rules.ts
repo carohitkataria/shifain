@@ -6,6 +6,7 @@
  * Pure: no database, tested in scripts/test/flow.test.mts.
  */
 import { arrivalDate, documentList, visaPathOf, type CaseView, type TodoItem } from "./journey-rules";
+import { patientPartDone, visaFileOf } from "./visa-rules";
 import type { HospitalRate } from "./pricing-rules";
 
 // ---------------------------------------------------------------- what is kept on the case
@@ -159,7 +160,9 @@ export function stepOf(record: FlowCase | null, today: string): StepState {
     const visa = documentList(record).find((item) => item.key === "visa");
     if ((path === "apply" || path === "own") && visa?.status !== "issued" && visa?.status !== "verified") {
       // The visa page itself knows which of its nine steps is whose; this only leads there.
-      return visa?.status === "uploaded" ? at(5, "visa-waiting", "shifain") : at(5, "visa", "you");
+      // Their part sent in: the hospital and the desk have the next one, not the patient.
+      const waiting = visa?.status === "uploaded" || (path === "apply" && patientPartDone(visaFileOf(record as never)));
+      return waiting ? at(5, "visa-waiting", "shifain") : at(5, "visa", "you");
     }
     if (!arrival && record.trip?.status !== "sent") return at(5, "dates", "you");
     if (!booked(record, "flight-in") && !arrival) return at(5, "booking", "shifain");

@@ -834,6 +834,9 @@
   padding: 0 12px;
   font-size: 14px;
 }
+.a-input[type="file"] {
+  padding: 11px 12px;
+}
 textarea.a-input {
   padding: 10px 12px;
   min-height: 80px;

@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
+import { VisaUploadForm } from "@/components/patient-app/VisaUploadForm";
 import { loadApp, type AppProps } from "@/lib/patient-app";
 import { visaOf, visaPathOf } from "@/lib/visa";
 import { DATE_FIELDS, DETAIL_FIELDS, DETAIL_GROUPS, MARITAL_STATUSES, PATIENT_UPLOAD_STEPS, STEP_OWNER, VISA_FREE, detailProblems, patientPartDone, progress, routesFor, stateOf, stepsFor, whoseTurn, type VisaDetails, type VisaRoute, type VisaStep } from "@/lib/visa-rules";
@@ -209,7 +210,7 @@ export default async function VisaPage(props: AppProps) {
           <b>{t(VISA.steps[step], locale)}</b>
           <span className={`a-pill ${done ? "t-ok" : state.status === "rejected" ? "t-due" : ""}`}>{t(done ? VISA.uploadedFile : VISA.status[state.status], locale)}</span>
         </summary>
-        <form action={uploadVisaFileAction} encType="multipart/form-data" className="a-vsec-body">
+        <VisaUploadForm action={uploadVisaFileAction} className="a-vsec-body">
           {hidden}
           <input type="hidden" name="step" value={step} />
           <small className="a-tiny a-muted">{t(VISA.hints[step as keyof typeof VISA.hints], locale)}</small>
@@ -223,7 +224,7 @@ export default async function VisaPage(props: AppProps) {
               </span>
             </>
           ) : null}
-        </form>
+        </VisaUploadForm>
       </details>
     );
   };
