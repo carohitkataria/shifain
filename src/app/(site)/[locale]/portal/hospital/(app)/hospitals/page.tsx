@@ -1,16 +1,11 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
-import { getContent } from "@/lib/store";
-import { currentPartner } from "@/lib/partner-auth";
-import { isDatabaseConfigured } from "@/lib/db";
 import { loadHospitalPortal, type BranchSummary } from "@/lib/hospital-portal";
 import { HOSPITAL_COPY as C } from "@/lib/hospital-portal-copy";
 import { mediaUrl } from "@/lib/media";
 import { t } from "@/lib/localize";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
-import { hospitalLogoutAction } from "./actions";
+import { portalData } from "@/lib/hospital-portal-session";
+import { PageHead } from "@/components/hospital-portal/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -113,74 +108,35 @@ function Branch({ branch, locale }: { branch: BranchSummary; locale: Locale }) {
   );
 }
 
-export default async function HospitalPortalPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function HospitalBranchesPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = await params;
   const locale: Locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
-  if (!isDatabaseConfigured()) redirect(`/${locale}/portal/hospital/login`);
-
-  const user = await currentPartner().catch(() => null);
-  if (!user || user.role !== "hospital") redirect(`/${locale}/portal/hospital/login`);
-
-  const [content, portal] = await Promise.all([getContent(), loadHospitalPortal(user)]);
-  const { group, branches } = portal;
+  const { user } = await portalData(locale);
+  const { group, branches } = await loadHospitalPortal(user);
   const cities = new Set(branches.map((branch) => branch.city)).size;
   const doctors = branches.reduce((sum, branch) => sum + branch.doctors, 0);
-  const title = group?.name ?? branches[0]?.name ?? user.name;
 
   return (
     <>
-      <Header content={content} locale={locale} path="/portal/hospital" />
-
-      <main className="bg-surface-muted px-4 py-8 sm:py-12">
-        <div className="mx-auto w-full max-w-5xl space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">{t(C.eyebrow, locale)}</p>
-              <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h1>
-              <p className="mt-0.5 text-sm text-ink-soft">{user.name}</p>
-            </div>
-            <form action={hospitalLogoutAction}>
-              <input type="hidden" name="locale" value={locale} />
-              <button type="submit" className="btn btn-secondary min-h-11 !py-2 text-sm">
-                {t(C.signOut, locale)}
-              </button>
-            </form>
+      <PageHead title={branches.length > 1 ? "Your hospitals" : "Your hospital"} lead={t(C.branchesBody, locale)} />
+      {branches.length === 0 ? (
+        <p className="rounded-2xl bg-white p-6 text-sm text-ink-soft shadow-sm ring-1 ring-line">{t(C.noHospitals, locale)}</p>
+      ) : (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat value={branches.length} label={t(C.statBranches, locale)} />
+            <Stat value={branches.filter((branch) => branch.listed).length} label={t(C.statListed, locale)} />
+            <Stat value={cities} label={t(C.statCities, locale)} />
+            <Stat value={doctors} label={t(C.statDoctors, locale)} />
           </div>
-
-          {branches.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-sm text-ink-soft shadow-sm ring-1 ring-line">{t(C.noHospitals, locale)}</p>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Stat value={branches.length} label={t(C.statBranches, locale)} />
-                <Stat value={branches.filter((branch) => branch.listed).length} label={t(C.statListed, locale)} />
-                <Stat value={cities} label={t(C.statCities, locale)} />
-                <Stat value={doctors} label={t(C.statDoctors, locale)} />
-              </div>
-
-              <section aria-labelledby="enquiries" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-line sm:p-6">
-                <h2 id="enquiries" className="text-lg font-extrabold text-ink">{t(C.enquiriesTitle, locale)}</h2>
-                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft">{t(C.enquiriesEmpty, locale)}</p>
-              </section>
-
-              <section aria-labelledby="branches" className="space-y-4">
-                <div>
-                  <h2 id="branches" className="text-xl font-extrabold text-ink">{t(C.branchesTitle, locale)}</h2>
-                  <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-soft">{t(C.branchesBody, locale)}</p>
-                </div>
-                <ul className="grid gap-4 md:grid-cols-2">
-                  {branches.map((branch) => (
-                    <Branch key={branch.id} branch={branch} locale={locale} />
-                  ))}
-                </ul>
-                <p className="text-sm text-ink-soft">{t(C.partialList, locale)}</p>
-              </section>
-            </>
-          )}
+          <ul className="grid gap-4 md:grid-cols-2">
+            {branches.map((branch) => (
+              <Branch key={branch.id} branch={branch} locale={locale} />
+            ))}
+          </ul>
+          {group ? <p className="text-sm text-ink-soft">{t(C.partialList, locale)}</p> : null}
         </div>
-      </main>
-
-      <Footer content={content} locale={locale} />
+      )}
     </>
   );
 }
