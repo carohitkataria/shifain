@@ -194,7 +194,7 @@ const TRAVEL: TodoItem["kind"][] = ["document", "family-passport", "visa"];
 
 /** The open items the patient's app shows; `travelling` from the accepted price until they are home. The team's own notes to itself stay on the desk. */
 export const patientItems = (items: TodoItem[], travelling: boolean): TodoItem[] =>
-  items.filter((item) => !(item.kind === "task" && item.owner === "desk") && (travelling || !TRAVEL.includes(item.kind)));
+  items.filter((item) => !((item.kind === "task" || item.kind === "missing-report") && item.owner === "desk") && (travelling || !TRAVEL.includes(item.kind)));
 
 // ---------------------------------------------------------------- which hospital first
 

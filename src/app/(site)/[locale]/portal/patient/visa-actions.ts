@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { ownedCase } from "@/lib/patient-portal";
-import { chooseRoute, saveDetails, uploadForStep, uploadOwnVisa } from "@/lib/visa";
-import { DETAIL_FIELDS, detailProblems, ownVisaProblems, routesFor, type VisaDetails, type VisaRoute, type VisaStep } from "@/lib/visa-rules";
+import { chooseRoute, loadVisa, saveDetails, uploadForStep, uploadOwnVisa } from "@/lib/visa";
+import { DETAIL_FIELDS, detailProblems, ownVisaProblems, patientPartDone, PATIENT_UPLOAD_STEPS, routesFor, type VisaDetails, type VisaRoute, type VisaStep } from "@/lib/visa-rules";
 import { readPassport } from "@/lib/passport";
 import { passportNameOnCase } from "@/lib/case-options";
 import { allowHit } from "@/lib/rate-limit";
@@ -14,7 +14,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n";
  * Only the case's own patient (not a family viewer) may change it.
  */
 
-const PATIENT_UPLOADS: readonly VisaStep[] = ["passport", "photo", "reports", "attendants"];
+const PATIENT_UPLOADS = PATIENT_UPLOAD_STEPS;
 
 function localeOf(formData: FormData): Locale {
   const value = String(formData.get("locale") ?? "");
@@ -31,13 +31,20 @@ async function patientCase(formData: FormData) {
 }
 
 export async function saveVisaDetailsAction(formData: FormData) {
-  const { reference, back, country } = await patientCase(formData);
+  const { locale, reference, back, country } = await patientCase(formData);
   if (!routesFor(country).length) redirect(back("err=route"));
   const details = Object.fromEntries(DETAIL_FIELDS.map((field) => [field, String(formData.get(field) ?? "").trim().slice(0, field === "homeAddress" ? 300 : 120)])) as VisaDetails;
   details.passportNumber = details.passportNumber.toUpperCase().replace(/\s+/g, "");
   const problems = detailProblems(details, new Date().toISOString().slice(0, 10));
   await saveDetails(reference, details, Object.keys(problems).length === 0);
-  redirect(back(Object.keys(problems).length ? "check=1" : "ok=saved"));
+  if (Object.keys(problems).length) redirect(back("check=1"));
+  // "Submit": everything the patient owes is in, so on to the next step of the journey.
+  if (formData.get("submit") === "1") {
+    const loaded = await loadVisa(reference);
+    if (loaded && patientPartDone(loaded.visa)) redirect(`/${locale}/portal/patient?case=${encodeURIComponent(reference)}&done=visa`);
+    redirect(back("ok=saved&more=1"));
+  }
+  redirect(back("ok=saved"));
 }
 
 export async function uploadVisaFileAction(formData: FormData) {

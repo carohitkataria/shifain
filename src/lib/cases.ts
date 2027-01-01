@@ -49,6 +49,8 @@ export type PatientCase = {
   answers: Record<string, string> | null;
   reports: CaseReport[];
   plan: Plan | null;
+  /** When the plan was last written. */
+  planAt?: string | null;
   planError: string | null;
   /** Older cases predate this; see `sourceOf` in referrals. */
   source?: CaseSource;
@@ -251,7 +253,7 @@ export async function savePlan(reference: string, plan: Plan): Promise<void> {
   const db = await getDb();
   await db.collection<PatientCase>("cases").updateOne(
     { _id: reference },
-    { $set: { plan, planError: null, status: "planned", updatedAt: new Date().toISOString() } },
+    { $set: { plan, planAt: new Date().toISOString(), planError: null, status: "planned", updatedAt: new Date().toISOString() } },
   );
 }
 

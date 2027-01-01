@@ -57,6 +57,7 @@ const DONE: Record<string, L> = {
   "upload-failed": l("Nothing uploaded — PDF or photo, up to 14 MB", "Ничего не загружено — PDF или фото до 14 МБ", "Hech narsa yuklanmadi — PDF yoki rasm, 14 MB gacha"),
   pay: APP.payRequested,
   password: APP.password.saved,
+  visa: l("Visa details sent. Your coordinator checks them and the hospital sends its letter.", "Данные для визы отправлены. Координатор проверит их, а клиника пришлёт письмо.", "Viza ma'lumotlari yuborildi. Koordinator tekshiradi, shifoxona xatini yuboradi."),
   missing: l("A detail was missing — try again", "Не хватает данных — попробуйте ещё раз", "Ma'lumot yetishmadi — qayta urinib ko'ring"),
 };
 

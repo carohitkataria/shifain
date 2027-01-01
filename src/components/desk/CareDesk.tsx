@@ -2,6 +2,9 @@ import Link from "next/link";
 import { readOr } from "@/lib/db";
 import { caseFileOf } from "@/lib/case-options";
 import { flowOf } from "@/lib/flow-rules";
+import { hospitalChoices, startHospital, tripOf } from "@/lib/trip";
+import { tripNights } from "@/lib/trip-rules";
+import { careFromChoices } from "@/lib/care-fill-rules";
 import { toCheck } from "@/lib/case-reader-rules";
 import { CaseFileDesk } from "./CaseFileDesk";
 import { DraftHelp } from "./DraftHelp";
@@ -37,6 +40,7 @@ import {
   deskChangeAction,
   deskDocumentAction,
   deskFamilyAction,
+  deskFillFromChoicesAction,
   deskJourneyAction,
   deskNewRideAction,
   deskPaymentAction,
@@ -95,10 +99,16 @@ const OPEN_LABEL: Record<string, string> = {
 const VISA_TITLE: Record<string, string> = { confirm: "patient to confirm none is needed", choose: "patient to choose how to get one" };
 /** The card where each kind of open item is dealt with. */
 const ITEM_CARD: Record<string, string> = { task: "tasks", document: "documents", "family-passport": "family", ride: "rides", call: "calls", "doctor-change": "care", balance: "billing", "missing-report": "messages", visa: "messages" };
+/** A short explanation that shows on hover or focus, after a brief pause, instead of a line of text on the page. */
+const Help = ({ tip }: { tip: string }) => (
+  <span className="d-help" tabIndex={0} role="note" aria-label={tip} data-tip={tip}>
+    ?
+  </span>
+);
 const Pill = ({ value }: { value: string }) => <span className={`${pill} ${TONE[value] ?? "bg-surface-muted text-ink-soft"}`}>{value}</span>;
 
 /** One part of the case. It is open when something in it waits, and folded to a line with its gist when not. */
-function Card({ id, icon, title, count, hint, open = Boolean(count), children }: { id: string; icon: string; title: string; count?: number; hint?: string | null; open?: boolean; children: React.ReactNode }) {
+function Card({ id, icon, title, count, hint, help, open = Boolean(count), children }: { id: string; icon: string; title: string; count?: number; hint?: string | null; help?: string; open?: boolean; children: React.ReactNode }) {
   return (
     <details id={id} open={open} className="group/card card !rounded-xl scroll-mt-40">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2 [&::-webkit-details-marker]:hidden">
@@ -106,6 +116,7 @@ function Card({ id, icon, title, count, hint, open = Boolean(count), children }:
           <CIcon name={icon} size={18} />
         </span>
         <h2 className="shrink-0 text-sm font-extrabold text-ink">{title}</h2>
+        {help ? <Help tip={help} /> : null}
         {count ? <span className={`${pill} bg-saffron-tint text-saffron`}>{count}</span> : null}
         <span className="min-w-0 flex-1 truncate text-right text-xs text-ink-muted group-open/card:invisible">{hint}</span>
         <span className="text-ink-muted transition-transform group-open/card:rotate-90">
@@ -176,6 +187,26 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
   const due = balanceDue(billing);
   const files = record.reports ?? [];
   const today = new Date().toISOString().slice(0, 10);
+  // What the patient chose: the hospital (theirs or ours, whichever is newer) and the trip.
+  const trip = tripOf(record as { trip?: never });
+  const choice = flowOf(record).choice;
+  const chosenId = startHospital(record as never);
+  const chosen = chosenId ? (await hospitalChoices(record as never)).find((item) => item._id === chosenId) ?? null : null;
+  const fill = careFromChoices({ trip, hospitalId: chosen?._id ?? null, hospitalName: chosen?.name ?? null, care: record.care, journey: record.journey });
+  const fillCount = fill.items.length + Object.keys(fill.care).length;
+  const nights = tripNights(trip);
+  const ticketHref = (fileId: string | null | undefined) => (fileId ? `/api/admin/report/${record._id}/${record._id}-${fileId}` : null);
+  const FLIGHT: Record<string, string> = { shifain: "Shifain books", self: "Patient booked", later: "Not decided" };
+  const CAB: Record<string, string> = { pickup: "Airport pickup", "pickup-drop": "Pickup and drop", daily: "Pickup, drop and daily car", none: "No car" };
+  const choices: { icon: string; label: string; value: string; tip?: string; href?: string | null }[] = [
+    { icon: "steth", label: "Hospital", value: [chosen?.name, choice?.doctorName].filter(Boolean).join(" · ") || "Coordinator to choose", tip: choice ? `Patient chose on ${choice.at.slice(0, 10)}` : undefined },
+    { icon: "calendar", label: "Dates", value: trip.arrivalDate ? `${trip.arrivalDate} → ${trip.returnDate ?? "?"}${nights != null ? ` · ${nights} nights` : ""}` : "Not chosen" },
+    { icon: "plane", label: "Flights", value: `${FLIGHT[trip.flightBooking]}${trip.flight.from ? ` · from ${trip.flight.from}` : ""}${trip.flightBooking === "self" && trip.flight.arrivalTime ? ` · lands ${trip.flight.arrivalTime}` : ""}`, href: ticketHref(trip.tickets?.in), tip: trip.tickets?.in ? "Open the patient's ticket" : undefined },
+    ...(trip.tickets?.out ? [{ icon: "plane", label: "Return ticket", value: "Uploaded", href: ticketHref(trip.tickets.out) }] : []),
+    { icon: "car", label: "Car", value: CAB[trip.cab] ?? trip.cab },
+    { icon: "heart", label: "Stay", value: `${trip.hotel === "shifain" ? "Shifain arranges" : "Own stay"}${trip.hotelNote ? ` · ${trip.hotelNote}` : ""}` },
+    { icon: "users", label: "People", value: `${trip.companions ? `${trip.companions} with the patient` : "Alone"}${trip.interpreter ? " · interpreter" : ""}` },
+  ];
 
   return (
     <div className="space-y-3" id="top">
@@ -226,6 +257,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
           {(
             [
               ["open", "list", "Open", todo.length],
+              ...(trip.savedAt || choice ? [["choices", "plane", "Choices", fillCount ? 1 : 0] as const] : []),
               ["messages", "msg", "Messages", unread],
               ["contact", "phone", "Calls", 0],
               ...(record.status === "draft" ? [] : [["plan", "pencil", "Plan", needsPlan ? 1 : 0] as const]),
@@ -252,6 +284,48 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
         </nav>
       </section>
 
+      {/* The patient's choices, at a glance, and the care plan filled from them in one press. */}
+      {trip.savedAt || choice ? (
+        <section id="choices" className="card !rounded-xl px-3.5 py-3 scroll-mt-40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink">
+              <CIcon name="list" size={18} />
+              Patient&rsquo;s choices
+              <span className={`${pill} ${trip.status === "sent" ? "bg-leaf-tint text-leaf" : "bg-surface-muted text-ink-muted"}`}>{trip.status === "sent" ? `sent ${(trip.sentAt ?? "").slice(0, 10)}` : "draft"}</span>
+              <Help tip="What the patient picked in their planner and on My options. Fill the care plan turns these into journey items, the hospital and the hotel dates. Items you have booked are never changed." />
+            </h2>
+            <form action={deskFillFromChoicesAction}>
+              {hidden("journey")}
+              <button className="btn btn-primary text-sm" disabled={fillCount === 0} title={fillCount ? fill.items.map((item) => `${item.id ? "Update" : "Add"} ${item.title}`).concat(Object.keys(fill.care).map((key) => `Set ${key}`)).join("\n") : "The care plan already matches"}>
+                <CIcon name="check" size={15} />
+                {fillCount ? `Fill care plan (${fillCount})` : "Care plan up to date"}
+              </button>
+            </form>
+          </div>
+          <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-2 xl:grid-cols-4">
+            {choices.map((item) => (
+              <div key={item.label} className="flex min-w-0 items-center gap-2" title={item.tip}>
+                <span className="text-ink-muted">
+                  <CIcon name={item.icon} size={15} />
+                </span>
+                <dt className="sr-only">{item.label}</dt>
+                <dd className="min-w-0 truncate">
+                  <span className="text-xs font-bold text-ink-muted">{item.label}: </span>
+                  {item.href ? (
+                    <a href={item.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
+                      {item.value}
+                    </a>
+                  ) : (
+                    <span className="font-semibold text-ink">{item.value}</span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {trip.note ? <p className="mt-2 rounded-lg bg-surface-muted px-3 py-1.5 text-[13px] text-ink-soft">&ldquo;{trip.note}&rdquo;</p> : null}
+        </section>
+      ) : null}
+
       <div className="grid items-start gap-3 lg:grid-cols-2">
         <div className="space-y-3">
           <Card id="open" icon="list" title="Open items" count={todo.length} hint="Nothing open">
@@ -261,10 +335,10 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
               <ul className="divide-y divide-line text-sm">
                 {todo.map((item) => (
                   <li key={item.id}>
-                    <a href={`#${ITEM_CARD[item.kind] ?? "open"}`} className="flex items-center justify-between gap-3 py-1.5 hover:text-brand">
+                    <a href={`#${item.kind === "missing-report" && item.owner === "desk" ? "case-file-card" : ITEM_CARD[item.kind] ?? "open"}`} className="flex items-center justify-between gap-3 py-1.5 hover:text-brand">
                     <span className="min-w-0">
                       <span className="font-semibold text-ink">
-                        {OPEN_LABEL[item.kind]}
+                        {item.kind === "missing-report" && item.owner === "desk" ? "Check the new reports for" : OPEN_LABEL[item.kind]}
                         {item.kind === "balance"
                           ? `: ${billing?.currency ?? "USD"} ${Number(item.title).toLocaleString("en-US")}`
                           : item.kind === "doctor-change" || item.kind === "call"
@@ -431,8 +505,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
                 <input name="ward" defaultValue={ctx.care.ward ?? ""} placeholder="Ward 4B, room 412" className={field} />
               </label>
               <div className="sm:col-span-2">
-                <button className="btn btn-primary text-sm">Save care team</button>
-                <span className="ml-3 text-xs text-ink-muted">Choose the hospital and save first to list its doctors.</span>
+                <button className="btn btn-primary text-sm">Save care team</button> <Help tip="Choose the hospital and save first to list its doctors." />
               </div>
             </form>
             {(record.requests ?? []).length ? (
@@ -467,8 +540,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             ) : null}
           </Card>
 
-          <Card id="journey" icon="route" title="Journey" hint={(record.journey ?? []).length ? `${(record.journey ?? []).length} booked or planned` : "Nothing booked"} count={(record.journey ?? []).filter((item) => item.status === "pending").length}>
-            <p className="mb-3 text-xs text-ink-muted">Each item shows on the patient&rsquo;s calendar and plan status. The plan&rsquo;s itinerary fills any day not booked here.</p>
+          <Card id="journey" icon="route" title="Journey" help="Each item shows on the patient's calendar. The plan's itinerary fills any day not booked here." hint={(record.journey ?? []).length ? `${(record.journey ?? []).length} booked or planned` : "Nothing booked"} count={(record.journey ?? []).filter((item) => item.status === "pending").length}>
             <ul className="space-y-2">
               {[...(record.journey ?? [])]
                 .sort((a, b) => `${a.date ?? "9"}${a.time ?? ""}`.localeCompare(`${b.date ?? "9"}${b.time ?? ""}`))

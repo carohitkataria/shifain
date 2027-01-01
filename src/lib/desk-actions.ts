@@ -44,6 +44,9 @@ import {
   type RideStatus,
 } from "./journey-rules";
 
+import { careFromChoices } from "./care-fill-rules";
+import { hospitalChoices, startHospital, tripOf } from "./trip";
+
 const text = (formData: FormData, name: string, max = 300) => {
   const value = String(formData.get(name) ?? "").trim().slice(0, max);
   return value || null;
@@ -92,6 +95,20 @@ export async function deskCareAction(formData: FormData) {
     if (actor.kind === "admin" && formData.has("coordinatorId")) patch.coordinatorId = text(formData, "coordinatorId", 120);
     if ((await setCare(record._id, patch, via())) && patch.coordinatorId) await tellAssigned(patch.coordinatorId, [record._id]).catch(() => undefined);
     return "care team saved";
+  });
+}
+
+/** Fill the care plan from what the patient chose: hospital, dates, flights, car and hotel. */
+export async function deskFillFromChoicesAction(formData: FormData) {
+  await work(formData, async (record) => {
+    const trip = tripOf(record as { trip?: never });
+    const hospitalId = startHospital(record as never);
+    const hospital = hospitalId ? (await hospitalChoices(record as never)).find((item) => item._id === hospitalId) ?? null : null;
+    const fill = careFromChoices({ trip, hospitalId: hospital?._id ?? null, hospitalName: hospital?.name ?? null, care: record.care, journey: record.journey });
+    if (Object.keys(fill.care).length) await setCare(record._id, fill.care, via());
+    for (const item of fill.items) await saveJourneyItem(record._id, item, via());
+    const changed = fill.items.length + Object.keys(fill.care).length;
+    return changed ? `care plan filled from the patient's choices (${changed} change${changed === 1 ? "" : "s"})` : "care plan already matches the patient's choices";
   });
 }
 

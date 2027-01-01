@@ -11,7 +11,7 @@
 
 export const FLIGHT_BOOKING = ["shifain", "self", "later"] as const;
 export const CAB_CHOICES = ["pickup", "pickup-drop", "daily", "none"] as const;
-export const HOTEL_CHOICES = ["shifain", "self", "none"] as const;
+export const HOTEL_CHOICES = ["shifain", "self"] as const;
 
 export type FlightBooking = (typeof FLIGHT_BOOKING)[number];
 export type CabChoice = (typeof CAB_CHOICES)[number];
@@ -24,8 +24,10 @@ export type TripChoices = {
   arrivalDate: string | null;
   returnDate: string | null;
   flightBooking: FlightBooking;
-  /** When they book the flight themselves: what they booked. */
+  /** When they book the flight themselves: where from and when it lands (airline and number from older drafts). */
   flight: { from: string; airline: string; number: string; arrivalTime: string };
+  /** Their ticket or boarding pass, one for the flight in and one for the flight home (file ids on the case). */
+  tickets?: { in: string | null; out: string | null };
   cab: CabChoice;
   hotel: HotelChoice;
   hotelNote: string;
@@ -85,8 +87,8 @@ export function parseTrip(input: Record<string, string | undefined>, today: stri
     number: clip(input.flightNumber, 12).toUpperCase().replace(/\s+/g, ""),
     arrivalTime: TIME.test(input.arrivalTime ?? "") ? input.arrivalTime! : "",
   };
-  // Booked themselves: we need the flight number to meet them at the airport.
-  if (flightBooking === "self" && !flight.number) problems.push("flight-details");
+  // Booked themselves: the landing date and time are what we need to meet them at the airport.
+  if (flightBooking === "self" && (!arrivalDate || !flight.arrivalTime)) problems.push("flight-details");
   const companions = Math.max(0, Math.min(2, Math.round(Number(input.companions) || 0)));
   const hospitalId = input.hospitalId && hospitalIds.includes(input.hospitalId) ? input.hospitalId : null;
   return {
@@ -139,11 +141,11 @@ export function tripSummary(trip: TripChoices, hospitalName: string | null): str
       trip.flightBooking === "shifain"
         ? `Shifain to book${trip.flight.from ? ` from ${trip.flight.from}` : ""}`
         : trip.flightBooking === "self"
-          ? `booked by the patient — ${[trip.flight.airline, trip.flight.number, trip.flight.from ? `from ${trip.flight.from}` : "", trip.flight.arrivalTime ? `lands ${trip.flight.arrivalTime}` : ""].filter(Boolean).join(" ")}`
+          ? `booked by the patient — ${[trip.flight.airline, trip.flight.number, trip.flight.from ? `from ${trip.flight.from}` : "", trip.flight.arrivalTime ? `lands ${trip.arrivalDate ?? ""} ${trip.flight.arrivalTime}`.replace(/\s+/g, " ") : "", trip.tickets?.in ? "(ticket uploaded)" : "", trip.tickets?.out ? "(return ticket uploaded)" : ""].filter(Boolean).join(" ")}`
           : "to decide later"
     }`,
     `Car: ${CAB_WORDS[trip.cab]}`,
-    `Hotel: ${trip.hotel === "shifain" ? "Shifain to arrange" : trip.hotel === "self" ? "own arrangement" : "not needed"}${trip.hotelNote ? ` (${trip.hotelNote})` : ""}`,
+    `Hotel: ${trip.hotel === "shifain" ? "Shifain to arrange" : "own arrangement"}${trip.hotelNote ? ` (${trip.hotelNote})` : ""}`,
     `Interpreter: ${trip.interpreter ? "yes" : "no"}`,
     `Travelling with: ${trip.companions === 0 ? "nobody" : `${trip.companions} companion${trip.companions > 1 ? "s" : ""}`}`,
   ];
@@ -181,7 +183,7 @@ const firstNumber = (label: string) => {
  */
 export function tripDays(trip: TripChoices, itinerary: readonly { day: string; title: string; detail: string }[]): TripDay[] {
   const flightState: StepState = trip.flightBooking === "shifain" ? "arranged" : trip.flightBooking === "self" ? "own" : "open";
-  const hotelState: StepState = trip.hotel === "shifain" ? "arranged" : trip.hotel === "self" ? "own" : "off";
+  const hotelState: StepState = trip.hotel === "shifain" ? "arranged" : "own";
   const pickup: StepState = trip.cab === "none" ? "off" : "arranged";
   const drop: StepState = trip.cab === "pickup-drop" || trip.cab === "daily" ? "arranged" : "off";
 
@@ -215,4 +217,29 @@ export function tripDays(trip: TripChoices, itinerary: readonly { day: string; t
     days.push({ day: n, date: trip.arrivalDate ? addDays(trip.arrivalDate, n - 1) : null, role, steps });
   }
   return days;
+}
+
+// ---------------------------------------------------------------- filled in from the plan and the case
+
+/** The return date the plan gives: its days in India counted from the arrival (day 1 is the arrival). */
+export function returnFromPlan(arrivalDate: string | null, plan: { stay?: { daysInCountry?: number } | null; itinerary?: readonly { day: string }[] } | null): string | null {
+  if (!arrivalDate || !ISO.test(arrivalDate) || !plan) return null;
+  const fromItinerary = Math.max(0, ...(plan.itinerary ?? []).flatMap((item) => (item.day.match(/\d+/g) ?? []).map(Number)));
+  const days = plan.stay?.daysInCountry && plan.stay.daysInCountry > 1 ? plan.stay.daysInCountry : fromItinerary ? fromItinerary + 1 : 0;
+  return days > 1 ? addDays(arrivalDate, days - 1) : null;
+}
+
+/**
+ * The hospital the trip starts from: whichever was set last, the patient's
+ * draft, their choice on My options, the price they accepted, or the one the
+ * coordinator put on the case.
+ */
+export function latestHospital(candidates: readonly { id: string | null | undefined; at: string | null | undefined }[]): string | null {
+  let best: { id: string; at: string } | null = null;
+  for (const item of candidates) {
+    if (!item.id) continue;
+    const at = item.at ?? "";
+    if (!best || at > best.at) best = { id: item.id, at };
+  }
+  return best?.id ?? null;
 }

@@ -2,7 +2,7 @@ import { AppShell, href } from "@/components/patient-app/AppShell";
 import { AppIcon } from "@/components/patient-app/AppIcon";
 import { fmtDay } from "@/components/patient-app/view";
 import { loadApp, type AppProps } from "@/lib/patient-app";
-import { hospitalChoices, tripOf } from "@/lib/trip";
+import { hospitalChoices, startHospital, tripOf } from "@/lib/trip";
 import { type TripProblem } from "@/lib/trip-rules";
 import { TripPlanner } from "@/components/patient-app/TripPlanner";
 import { visaPathOf } from "@/lib/visa";
@@ -32,8 +32,11 @@ export default async function TripPage(props: AppProps) {
     );
   }
   const isPatient = app.portal.viewer?.role === "patient";
-  const trip = tripOf(record as { trip?: never });
-  const hospitals = await hospitalChoices(record);
+  const saved = tripOf(record as { trip?: never });
+  const hospitals = await hospitalChoices(record as never);
+  // The hospital tab starts on the latest choice: the patient's own, or the coordinator's later change.
+  const start = startHospital(record as never);
+  const trip = start && hospitals.some((item) => item._id === start) ? { ...saved, hospitalId: start } : saved;
   const problems = (raw.check ?? "").split(",").filter((item): item is TripProblem => item in TRIP.problem);
   const visaPath = visaPathOf(record);
   const stamp = (iso: string | null) => (iso ? fmtDay(iso, locale) : "");
@@ -77,6 +80,7 @@ export default async function TripPage(props: AppProps) {
         today={app.today}
         action={tripAction}
         visa={visaPath !== "none" ? { href: href(app, "visa") } : null}
+        stayDays={record.plan?.stay?.daysInCountry ?? null}
       />
     </AppShell>
   );

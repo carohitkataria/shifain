@@ -6,7 +6,8 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { emptyTrip, packagesFromTrip, parseTrip, tripDays, tripNights, tripSummary } from "../../src/lib/trip-rules.ts";
+import { emptyTrip, latestHospital, packagesFromTrip, parseTrip, returnFromPlan, tripDays, tripNights, tripSummary } from "../../src/lib/trip-rules.ts";
+import { careFromChoices } from "../../src/lib/care-fill-rules.ts";
 
 const TODAY = "2026-12-16";
 const HOSPITALS = ["h-medanta-the-medicity-gurgaon", "h-wellmed-hospitals-gurgaon"];
@@ -51,8 +52,37 @@ assert.deepEqual(parseTrip({ arrivalDate: "2026-12-01" }, TODAY, HOSPITALS).prob
 const backwards = parseTrip({ arrivalDate: "2027-01-10", returnDate: "2027-01-05" }, TODAY, HOSPITALS);
 assert.deepEqual(backwards.problems, ["return-before"]);
 assert.equal(backwards.trip.returnDate, null);
-// Booked their own flight: we need the number to meet them.
+// Booked their own flight: the landing date and time, not the flight number, are what we need to meet them.
 assert.deepEqual(parseTrip({ flightBooking: "self" }, TODAY, HOSPITALS).problems, ["flight-details"]);
+assert.deepEqual(parseTrip({ flightBooking: "self", arrivalDate: "2027-01-10" }, TODAY, HOSPITALS).problems, ["flight-details"]);
+assert.deepEqual(parseTrip({ flightBooking: "self", arrivalDate: "2027-01-10", arrivalTime: "05:55" }, TODAY, HOSPITALS).problems, []);
+// "No stay needed" is gone: an old value falls back to the default.
+assert.equal(parseTrip({ hotel: "none" }, TODAY, HOSPITALS).trip.hotel, "shifain");
+
+// The return date follows the plan: its days in India, counted from the arrival.
+assert.equal(returnFromPlan("2027-01-10", { stay: { daysInCountry: 7 } }), "2027-01-16");
+assert.equal(returnFromPlan("2027-01-10", { itinerary: [{ day: "Day 1" }, { day: "Days 3–4" }] }), "2027-01-14", "last itinerary day, plus the day home");
+assert.equal(returnFromPlan(null, { stay: { daysInCountry: 7 } }), null);
+assert.equal(returnFromPlan("2027-01-10", null), null);
+
+// The planner starts on whichever hospital was chosen last.
+assert.equal(latestHospital([{ id: "a", at: "2027-01-01" }, { id: "b", at: "2027-01-03" }, { id: null, at: "2027-01-05" }]), "b");
+assert.equal(latestHospital([{ id: undefined, at: null }]), null);
+
+// The desk fills the care plan from the choices; booked items are never touched.
+{
+  const trip = { ...emptyTrip(), arrivalDate: "2027-01-10", returnDate: "2027-01-17", flightBooking: "self" as const, flight: { from: "Tashkent", airline: "", number: "", arrivalTime: "05:55" }, tickets: { in: "f1", out: null } };
+  const fill = careFromChoices({ trip, hospitalId: "h-a", hospitalName: "A", care: null, journey: [] });
+  assert.deepEqual(fill.care, { hospitalId: "h-a", checkIn: "2027-01-10", checkOut: "2027-01-17" });
+  assert.deepEqual(fill.items.map((item) => [item.kind, item.status, item.date]), [["flight-in", "booked", "2027-01-10"], ["pickup", "pending", "2027-01-10"], ["hotel", "pending", "2027-01-10"], ["flight-out", "pending", "2027-01-17"]]);
+  const booked = { id: "j1", kind: "flight-in" as const, title: "Flight", status: "booked" as const, date: "2027-01-09", time: null, place: null, detail: null, bring: null, updatedAt: "" };
+  const again = careFromChoices({ trip, hospitalId: "h-a", hospitalName: "A", care: { hospitalId: "h-b", checkIn: "2027-01-10", checkOut: "2027-01-17" }, journey: [booked] });
+  assert.deepEqual(again.care, {}, "the desk's hospital and dates stay");
+  assert.ok(!again.items.some((item) => item.kind === "flight-in"), "a booked flight is left alone");
+  // Once filled, nothing more to do.
+  const filled = fill.items.map((item, index) => ({ ...item, id: `x${index}`, updatedAt: "" }));
+  assert.equal(careFromChoices({ trip, hospitalId: "h-a", hospitalName: "A", care: fill.care, journey: filled }).items.length, 0);
+}
 // Flight details are kept only when they booked it themselves.
 assert.equal(parseTrip({ flightBooking: "shifain", flightNumber: "HY421" }, TODAY, HOSPITALS).trip.flight.number, "");
 // Shifain books: the city they fly from is kept, it is what we book from.
@@ -92,7 +122,7 @@ assert.equal(packagesFromTrip({ ...emptyTrip(), flightBooking: "shifain" }).flig
 // The coordinator's summary: plain lines, the hospital by name.
 const summary = tripSummary(full.trip, "Medanta - The Medicity");
 assert.equal(summary[0], "Hospital: Medanta - The Medicity");
-assert.match(summary[2], /booked by the patient — Uzbekistan Airways HY421 from Tashkent lands 05:55/);
+assert.match(summary[2], /booked by the patient — Uzbekistan Airways HY421 from Tashkent lands 2027-01-10 05:55/);
 assert.equal(summary.at(-1), "Note: Wheelchair at the airport");
 assert.equal(tripSummary(emptyTrip(), null)[0], "Hospital: coordinator to recommend");
 

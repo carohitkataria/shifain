@@ -76,6 +76,26 @@ export const DETAIL_FIELDS = [
 
 export const DATE_FIELDS: readonly (keyof VisaDetails)[] = ["dateOfBirth", "passportIssued", "passportExpires", "arrivalDate"];
 
+/** The choices the e-Visa form offers for marital status (stored in English, as the form wants it). */
+export const MARITAL_STATUSES = ["Single", "Married", "Divorced", "Widowed", "Separated"] as const;
+
+/** The details form in sections, each opened and closed on its own. */
+export const DETAIL_GROUPS = {
+  personal: ["fullName", "dateOfBirth", "placeOfBirth", "nationality", "maritalStatus", "profession"],
+  passport: ["passportNumber", "passportIssued", "passportExpires", "passportPlace"],
+  family: ["homeAddress", "fatherName", "motherName"],
+  travel: ["arrivalDate", "arrivalPort"],
+} as const satisfies Record<string, readonly (typeof DETAIL_FIELDS)[number][]>;
+
+/** The documents the patient uploads for the visa. */
+export const PATIENT_UPLOAD_STEPS: readonly VisaStep[] = ["passport", "photo", "reports", "attendants"];
+
+/** Every step the patient owes is in: the details and each document. */
+export const patientPartDone = (visa: VisaFile): boolean =>
+  stepsFor(visa)
+    .filter((step) => STEP_OWNER[step] === "patient")
+    .every((step) => stateOf(visa, step).status === "done");
+
 /**
  * How the patient's visa is handled, once they have said:
  *   apply   Shifain files the e-Medical visa (the checklist below)

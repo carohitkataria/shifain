@@ -30,7 +30,6 @@ async function mine(formData: FormData, page: "" | "options") {
 
 export async function chooseHospitalAction(formData: FormData) {
   const { record, back } = await mine(formData, "options");
-  if (formData.get("share") !== "yes") back("missing");
   const result = await chooseHospital(record, {
     hospitalId: text(formData, "hospitalId", 120) || null,
     doctorId: text(formData, "doctorId", 120) || null,

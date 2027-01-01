@@ -1,12 +1,13 @@
 import "server-only";
-import { getDb } from "./db";
+import { getDb, readOr } from "./db";
 import { getCase, type PatientCase, type PlanEdit } from "./cases";
 import { publishedHospitals, type Hospital } from "./catalogue";
 import { addTask, careContext } from "./journey";
 import { getSettings } from "./settings";
 import { send } from "./mailer";
 import { opsEmailHtml, siteBase } from "./ops-links";
-import { emptyTrip, packagesFromTrip, tripSummary, type TripChoices } from "./trip-rules";
+import { emptyTrip, latestHospital, packagesFromTrip, tripSummary, type TripChoices } from "./trip-rules";
+import { flowOf, type CaseFlow } from "./flow-rules";
 
 /**
  * The patient's trip draft on a case (trip-rules.ts has the rules): read it,
@@ -16,14 +17,42 @@ import { emptyTrip, packagesFromTrip, tripSummary, type TripChoices } from "./tr
 
 type TripCase = PatientCase & { trip?: TripChoices };
 
-export const tripOf = (record: { trip?: TripChoices | null }): TripChoices => ({ ...emptyTrip(), ...(record.trip ?? {}) });
+export const tripOf = (record: { trip?: TripChoices | null }): TripChoices => {
+  const trip = { ...emptyTrip(), ...(record.trip ?? {}) };
+  // "No stay needed" is no longer offered: an older draft reads as arranging their own.
+  return (trip.hotel as string) === "none" ? { ...trip, hotel: "self" } : trip;
+};
 
-/** The hospitals the patient may pick: published partners, the plan's specialty first. */
-export async function hospitalChoices(record: Pick<PatientCase, "plan">): Promise<Pick<Hospital, "_id" | "name" | "city">[]> {
+type HospitalCase = Pick<PatientCase, "plan"> & { trip?: TripChoices | null; flow?: CaseFlow | null; care?: { hospitalId?: string | null; updatedAt?: string | null } | null };
+
+/**
+ * The hospital the planner starts on: whichever was set last, the patient's
+ * trip draft, their choice on My options, the price they accepted, or the one
+ * the coordinator put on the case.
+ */
+export function startHospital(record: HospitalCase): string | null {
+  const trip = record.trip ?? null;
+  const flow = flowOf(record as never);
+  const accepted = flow.accepted ? flow.requests.find((request) => request.id === flow.accepted!.requestId) ?? null : null;
+  return latestHospital([
+    { id: trip?.hospitalId, at: trip?.savedAt },
+    { id: flow.choice?.hospitalId, at: flow.choice?.at },
+    { id: accepted?.hospitalId, at: flow.accepted?.at },
+    { id: record.care?.hospitalId, at: record.care?.updatedAt },
+  ]);
+}
+
+/** The hospitals the patient may pick: published partners, the plan's specialty first, and always the one the case has. */
+export async function hospitalChoices(record: HospitalCase): Promise<Pick<Hospital, "_id" | "name" | "city">[]> {
   const specialty = record.plan?.specialtyCode ?? undefined;
-  const [matching, all] = await Promise.all([specialty ? publishedHospitals({ specialtyCode: specialty, limit: 30 }) : Promise.resolve([]), publishedHospitals({ limit: 60 })]);
+  const current = startHospital(record);
+  const [matching, all, own] = await Promise.all([
+    specialty ? publishedHospitals({ specialtyCode: specialty, limit: 30 }) : Promise.resolve([]),
+    publishedHospitals({ limit: 60 }),
+    current ? readOr<Hospital[]>([], (db) => db.collection<Hospital>("hospitals").find({ _id: current, "publication.state": "published" } as never).toArray()) : Promise.resolve([]),
+  ]);
   const seen = new Set<string>();
-  return [...matching, ...all]
+  return [...own, ...matching, ...all]
     .filter((hospital) => (seen.has(hospital._id) ? false : (seen.add(hospital._id), true)))
     .map((hospital) => ({ _id: hospital._id, name: hospital.name, city: hospital.city }));
 }

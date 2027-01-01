@@ -56,7 +56,7 @@ export function CurrentStep({ app }: { app: AppData }) {
       <h2 id="now-title">
         {step.key === "reading" ? <PlanWaiting reference={record._id} /> : null} {t(now.title, locale)}
       </h2>
-      <p>{t(now.body, locale)}</p>
+      {t(now.body, locale) ? <p>{t(now.body, locale)}</p> : null}
       {step.due ? (
         <p>
           <b>{t(FLOW.due(fmtDay(step.due.slice(0, 10), locale)), locale)}</b> {step.turn === "shifain" ? t(FLOW.sameDay, locale) : null}

@@ -1656,6 +1656,56 @@ html[data-translating] body {
   }
 }
 
+/* Desk help: a small "?" whose explanation appears on hover or focus after a short pause. */
+.d-help {
+  position: relative;
+  display: inline-grid;
+  height: 18px;
+  width: 18px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-ink-muted);
+  cursor: help;
+  vertical-align: middle;
+}
+
+.d-help::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 50;
+  left: 50%;
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: 260px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: var(--color-ink);
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #fff;
+  white-space: normal;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  /* Leaving: it stays a moment longer, so it can be read. */
+  transition: opacity 0.15s ease 0.4s, visibility 0s linear 0.55s;
+}
+
+.d-help:hover::after,
+.d-help:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.15s ease 0.15s, visibility 0s linear 0.15s;
+}
+
 .c-icon {
   height: 36px;
   width: 36px;

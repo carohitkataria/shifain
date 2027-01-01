@@ -2465,3 +2465,193 @@ textarea.a-input {
   color: var(--ink-soft);
   cursor: pointer;
 }
+
+/* My options: the list, and the chosen hospital beside it on a wide screen. */
+.a-pick {
+  display: grid;
+  gap: 18px;
+}
+.a-pick-side {
+  display: none;
+}
+.a-opt-more {
+  border-top: 1px solid var(--line-2);
+}
+.a-opt-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+  list-style: none;
+}
+.a-opt-more > summary::-webkit-details-marker {
+  display: none;
+}
+.a-opt-more > summary svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.a-opt-more[open] > summary svg {
+  transform: rotate(-90deg);
+}
+.a-opt-more .a-hb {
+  padding: 0 14px 14px;
+}
+@media (min-width: 960px) {
+  .a-pick {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+  .a-pick-side {
+    display: block;
+    position: sticky;
+    top: 84px;
+    overflow: hidden;
+  }
+  .a-opt-more {
+    display: none;
+  }
+}
+.a-hb {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.a-hb-side {
+  padding: 0 16px 16px;
+}
+.a-hb-cover {
+  display: block;
+  margin: 0 -16px;
+  aspect-ratio: 16 / 9;
+  background: var(--line-2);
+}
+.a-hb-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.a-hb-side > :first-child:not(.a-hb-cover) {
+  margin-top: 16px;
+}
+.a-hb-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  text-decoration: none;
+}
+.a-hb-name:hover {
+  color: var(--primary);
+}
+.a-hb-name svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.a-hb-facts {
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.a-hb-about {
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+.a-hb-docs b {
+  font-size: 12.5px;
+}
+.a-hb-docs ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.a-hb-docs li {
+  margin: 2px 0;
+}
+.a-hb-docs small {
+  color: var(--ink-soft);
+}
+.a-hb-open {
+  margin-top: 4px;
+}
+
+/* Visa: guidance, "already have a visa" and Submit at the top; sections that close when done. */
+.a-visa-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.a-visa-top form {
+  margin: 0;
+}
+.a-visa-top .a-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.a-vsec {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.a-vsec > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.a-vsec > summary::-webkit-details-marker {
+  display: none;
+}
+.a-vsec > summary b {
+  flex: 1;
+  font-size: 14px;
+}
+.a-vsec-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-050);
+  color: var(--primary);
+  flex: none;
+}
+.a-vsec-dot svg {
+  width: 15px;
+  height: 15px;
+}
+.a-vsec.done {
+  background: var(--line-2);
+  border-color: var(--line-2);
+}
+.a-vsec.done > summary {
+  color: var(--ink-soft);
+}
+.a-vsec.done .a-vsec-dot {
+  background: #dff3e8;
+  color: #17804b;
+}
+.a-vsec-body {
+  padding: 0 14px 14px;
+}
+.a-vsec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0 12px;
+}
+.a-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
