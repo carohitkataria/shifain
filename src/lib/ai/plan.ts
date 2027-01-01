@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenerativeAI, type Part } from "@google/generative-ai";
 import type { Grounding } from "../catalogue";
 import { normalisePlan, schemaFor, toGeminiSchema, type Plan } from "./plan-schema";
-import { available, geminiBaseUrl, noteFailure, withGeminiModel } from "./providers";
+import { available, geminiBaseUrl, noteError, noteFailure, noteSuccess, withGeminiModel } from "./providers";
 import { INTAKE_QUESTIONS, type IntakeAnswers } from "./plan-questions";
 
 export { PLAN_PACKAGE_OPTIONS, type Plan, type PlanPackageOption } from "./plan-schema";
@@ -297,9 +297,12 @@ export async function generatePlan(input: PlanInput, grounding: Grounding): Prom
 
   if (available("claude")) {
     try {
-      return normalisePlan(await planWithClaude(input, usable, grounding), grounding, usable.length);
+      const raw = await planWithClaude(input, usable, grounding);
+      noteSuccess("claude", MODEL);
+      return normalisePlan(raw, grounding, usable.length);
     } catch (error) {
       console.error("[shifain] Claude planning failed:", error);
+      noteError("claude", MODEL, error);
       noteFailure("claude", error);
       failures.push("Claude");
     }

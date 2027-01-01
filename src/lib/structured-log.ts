@@ -5,13 +5,14 @@
  * "severity" and "message" directly). Locally, logs stay as they were.
  */
 import { format } from "node:util";
+import { withoutKeys } from "./ai/failure-rules";
 
 const SEVERITY = { log: "INFO", info: "INFO", warn: "WARNING", error: "ERROR", debug: "DEBUG" } as const;
 
 /** One log line as JSON. Pure, for the test. */
 export function jsonLine(level: keyof typeof SEVERITY, args: unknown[], now = new Date()): string {
   const error = args.find((arg): arg is Error => arg instanceof Error);
-  const message = format(...args.map((arg) => (arg instanceof Error ? (arg.stack ?? arg.message) : arg)));
+  const message = withoutKeys(format(...args.map((arg) => (arg instanceof Error ? (arg.stack ?? arg.message) : arg))));
   const scope = typeof args[0] === "string" ? /^\[([a-z0-9 -]+)\]/i.exec(args[0])?.[1] ?? null : null;
   return JSON.stringify({ severity: SEVERITY[level], time: now.toISOString(), message, ...(scope ? { scope } : {}), ...(error ? { error: error.name } : {}) });
 }

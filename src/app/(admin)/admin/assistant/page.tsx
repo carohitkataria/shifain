@@ -7,6 +7,7 @@ import { isDatabaseConfigured } from "@/lib/db";
 import { getAssistantConfig, type KnowledgeEntry } from "@/lib/assistant/config";
 import { recentStats, topQuestions, unansweredQuestions, type AnswerPath } from "@/lib/assistant/stats";
 import { suggestKeywords } from "@/lib/assistant/unanswered-rules";
+import { healthState, type HealthState } from "@/lib/ai/failure-rules";
 import { providerHealth } from "@/lib/ai/providers";
 import { deleteEntryAction, dismissQuestionAction, dismissUnansweredAction, saveEntryAction, saveInstructionsAction } from "./actions";
 
@@ -29,6 +30,16 @@ const PATH_LABEL: Record<AnswerPath, { label: string; bar: string }> = {
   off_topic: { label: "Non-medical, declined", bar: "bg-slate-400" },
   directory: { label: "Hospitals & doctors (no AI)", bar: "bg-indigo-400" },
   ai: { label: "AI", bar: "bg-brand" },
+};
+
+const HEALTH_LABEL: Record<HealthState, { text: string; tone: string }> = {
+  off: { text: "Not set up", tone: "bg-surface-muted text-ink-soft" },
+  credit: { text: "Error: out of credit", tone: "bg-red-50 text-red-700" },
+  key: { text: "Error: key refused", tone: "bg-red-50 text-red-700" },
+  paused: { text: "Paused (quota)", tone: "bg-saffron/15 text-saffron" },
+  errors: { text: "Errors", tone: "bg-red-50 text-red-700" },
+  working: { text: "Working", tone: "bg-leaf/10 text-leaf" },
+  unused: { text: "Not used yet", tone: "bg-surface-muted text-ink-soft" },
 };
 
 const EXAMPLES = `For example:
@@ -175,16 +186,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
                 ["Claude", health.claude],
               ] as const
             ).map(([label, item]) => {
-              const failing = item.lastErrorAt && (!item.lastOkAt || item.lastErrorAt > item.lastOkAt);
-              const state = !item.configured
-                ? { text: "Not set up", tone: "bg-surface-muted text-ink-soft" }
-                : item.pausedUntil
-                  ? { text: "Paused (quota or credit)", tone: "bg-saffron/15 text-saffron" }
-                  : failing
-                    ? { text: "Errors", tone: "bg-red-50 text-red-700" }
-                    : item.lastOkAt
-                      ? { text: "Working", tone: "bg-leaf/10 text-leaf" }
-                      : { text: "Not used yet", tone: "bg-surface-muted text-ink-soft" };
+              const state = HEALTH_LABEL[healthState(item)];
               return (
                 <li key={label} className="rounded-xl border border-line p-3">
                   <p className="flex items-center gap-2">
@@ -202,6 +204,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
                       <span className="text-red-700">{item.lastError}</span>
                     </p>
                   ) : null}
+                  {item.pausedUntil ? <p className="mt-1 text-ink-soft">Tried again by itself after {new Date(item.pausedUntil).toLocaleString("en-GB")}</p> : null}
                   {"chatPinned" in item && item.chatPinned ? (
                     <p className="mt-1 flex flex-wrap items-center gap-2 text-ink-soft">
                       Chat model <b className="text-ink">{item.chatPinned}</b>

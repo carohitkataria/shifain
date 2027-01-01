@@ -1,4 +1,6 @@
 import "server-only";
+import { errorText, failureKind, pauseDuration, type FailureKind } from "./failure-rules";
+import { closeOutage, reportOutage } from "./outage-alert";
 
 /**
  * Which AI provider answers, shared by the chat, the Telegram bot and the
@@ -6,31 +8,69 @@ import "server-only";
  * a provider out of quota or credit is rested and then used again by itself.
  */
 
-// ---------------------------------------------------------------- quota pauses
+// ---------------------------------------------------------------- state
 
 export type Provider = "gemini" | "claude";
-const pausedUntil: Record<Provider, number> = { gemini: 0, claude: 0 };
-
-const isQuotaError = (text: string) =>
-  /\b429\b|quota|rate.?limit|resource.?exhausted|too many requests|credit balance|billing/i.test(text);
+export { pauseDuration };
 
 /**
- * When a provider says its quota or credit is used up, stop asking it until
- * the time it gives (Google sends a retry delay), then use it again
- * automatically. Meanwhile the next provider, or the scripted intake, answers.
+ * What the console shows under AI assistant → AI health: the last answer and
+ * the last failure from each provider. Kept in memory (one server process),
+ * which is enough to see "Gemini has been overloaded since 16:00".
  */
-export function pauseDuration(error: unknown): number | null {
-  const text = String(error instanceof Error ? error.message : error);
-  if (/api key not valid|invalid.?api.?key|authentication|\b401\b|\b403\b/i.test(text)) return 60 * 60 * 1000;
-  if (!isQuotaError(text)) return null;
-  if (/credit balance|billing/i.test(text)) return 30 * 60 * 1000;
-  const seconds =
-    Number(/retry in ([\d.]+)\s*s/i.exec(text)?.[1]) ||
-    Number(/"?retryDelay"?\s*:\s*"?(\d+)s/i.exec(text)?.[1]) ||
-    60;
-  return Math.min(60 * 60, Math.max(10, Math.ceil(seconds))) * 1000;
-}
+export type ProviderHealth = {
+  lastOkAt: string | null;
+  lastOkModel: string | null;
+  lastErrorAt: string | null;
+  lastError: string | null;
+  lastErrorModel: string | null;
+  lastErrorKind: FailureKind | null;
+};
 
+const unused = (): ProviderHealth => ({ lastOkAt: null, lastOkModel: null, lastErrorAt: null, lastError: null, lastErrorModel: null, lastErrorKind: null });
+
+/**
+ * A production build puts a copy of this module in the route handlers' bundle
+ * and others in the pages' bundles. Module variables would give each copy its
+ * own state: uploads failed in one while the console read another and showed
+ * "Not used yet". So everything remembered lives once, on globalThis, as the
+ * database connection does (db.ts).
+ */
+type AiState = {
+  pausedUntil: Record<Provider, number>;
+  health: Record<Provider, ProviderHealth>;
+  /** A model Google just called overloaded is left alone for three minutes, so the next patient doesn't wait on it too. */
+  busyUntil: Map<string, number>;
+  /** A model Google answered 404 for while this server runs: not tried again, even when pinned. */
+  missingModels: Set<string>;
+  warnedPins: Set<string>;
+  geminiModelCache: { models: string[]; at: number } | null;
+  /** Whether this process knows the provider has no reported outage open; unknown after a restart. */
+  outageClosed: Record<Provider, boolean>;
+  /** Alert work runs one piece at a time, so "failed" then "answered" is stored in that order. */
+  alerts: Promise<void>;
+};
+
+const globalForAi = globalThis as typeof globalThis & { __shifainAi?: AiState };
+const state = (globalForAi.__shifainAi ??= {
+  pausedUntil: { gemini: 0, claude: 0 },
+  health: { gemini: unused(), claude: unused() },
+  busyUntil: new Map(),
+  missingModels: new Set(),
+  warnedPins: new Set(),
+  geminiModelCache: null,
+  outageClosed: { gemini: false, claude: false },
+  alerts: Promise.resolve(),
+});
+const { pausedUntil, health, busyUntil, missingModels, warnedPins } = state;
+
+// ---------------------------------------------------------------- pauses
+
+/**
+ * When a provider says its quota or credit is used up, stop asking it for a
+ * while (pauseDuration), then use it again automatically. Meanwhile the next
+ * provider, or the scripted intake, answers.
+ */
 export function noteFailure(provider: Provider, error: unknown): void {
   const ms = pauseDuration(error);
   if (ms) {
@@ -46,44 +86,47 @@ export function available(provider: Provider): boolean {
 
 // ---------------------------------------------------------------- health
 
-/**
- * What the console shows under AI assistant → AI health: the last answer and
- * the last failure from each provider. Kept in memory (one server process),
- * which is enough to see "Gemini has been overloaded since 16:00".
- */
-export type ProviderHealth = {
-  lastOkAt: string | null;
-  lastOkModel: string | null;
-  lastErrorAt: string | null;
-  lastError: string | null;
-  lastErrorModel: string | null;
-};
+/** Never holds up an answer, and never fails one. */
+function inBackground(work: () => Promise<unknown>): void {
+  state.alerts = state.alerts.then(work).then(
+    () => undefined,
+    (error) => console.error("[shifain] could not record an AI outage:", error),
+  );
+}
 
-const health: Record<Provider, ProviderHealth> = {
-  gemini: { lastOkAt: null, lastOkModel: null, lastErrorAt: null, lastError: null, lastErrorModel: null },
-  claude: { lastOkAt: null, lastOkModel: null, lastErrorAt: null, lastError: null, lastErrorModel: null },
-};
+/** Resolves once the alerts asked for so far are done; for tests. */
+export const alertsSettled = (): Promise<void> => state.alerts;
 
 export function noteSuccess(provider: Provider, model: string): void {
   health[provider].lastOkAt = new Date().toISOString();
   health[provider].lastOkModel = model;
+  if (state.outageClosed[provider]) return;
+  state.outageClosed[provider] = true;
+  inBackground(() =>
+    closeOutage(provider).catch((error) => {
+      state.outageClosed[provider] = false; // the next answer tries again
+      throw error;
+    }),
+  );
 }
 
 export function noteError(provider: Provider, model: string | null, error: unknown): void {
-  health[provider].lastErrorAt = new Date().toISOString();
-  health[provider].lastErrorModel = model;
-  health[provider].lastError = String(error instanceof Error ? error.message : error).slice(0, 300);
+  const kind = failureKind(error);
+  health[provider] = { ...health[provider], lastErrorAt: new Date().toISOString(), lastErrorModel: model, lastError: errorText(error), lastErrorKind: kind };
+  if (kind !== "credit" && kind !== "key") return;
+  state.outageClosed[provider] = false;
+  inBackground(() => reportOutage(provider, kind));
 }
 
 export function providerHealth() {
   const now = Date.now();
   const chatPinned = usablePin(process.env.GEMINI_CHAT_MODEL);
-  const chatOrder = geminiModelCache ? orderFor(geminiModelCache.models, "chat") : [];
+  const chatOrder = state.geminiModelCache ? orderFor(state.geminiModelCache.models, "chat") : [];
   return {
     gemini: {
       configured: Boolean(process.env.GEMINI_API_KEY),
       pausedUntil: pausedUntil.gemini > now ? new Date(pausedUntil.gemini).toISOString() : null,
-      models: geminiModelCache?.models ?? [],
+      models: state.geminiModelCache?.models ?? [],
       /** GEMINI_CHAT_MODEL: always tried first for chat (null when unset or retired). */
       chatPinned,
       /** A pin set to a retired model, which is being ignored: remove it from the settings. */
@@ -136,10 +179,6 @@ export function isRetiredGeminiModel(name: string): boolean {
   return major !== undefined && Number(major) < 3;
 }
 
-/** A model Google answered 404 for while this server runs: not tried again, even when pinned. */
-const missingModels = new Set<string>();
-const warnedPins = new Set<string>();
-
 /** The pin to use, or null when it names a retired or missing model. */
 export function usablePin(pin: string | null | undefined): string | null {
   const model = pin?.trim();
@@ -161,7 +200,6 @@ export type GeminiTier = "chat" | "plan";
 
 const GEMINI_LIST_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000";
 const MODEL_LIST_TTL = 6 * 60 * 60 * 1000;
-let geminiModelCache: { models: string[]; at: number } | null = null;
 
 type GeminiModelInfo = { name: string; supportedGenerationMethods?: string[] };
 
@@ -211,7 +249,7 @@ export function pickCandidates(
 
 async function geminiModels(tier: GeminiTier, preferred?: string): Promise<string[]> {
   const pinned = pinFor(tier, preferred);
-  if (!geminiModelCache || Date.now() - geminiModelCache.at > MODEL_LIST_TTL) {
+  if (!state.geminiModelCache || Date.now() - state.geminiModelCache.at > MODEL_LIST_TTL) {
     let models: string[] = [];
     try {
       const res = await fetch(GEMINI_LIST_URL.replace("https://generativelanguage.googleapis.com", geminiBaseUrl()), {
@@ -228,12 +266,12 @@ async function geminiModels(tier: GeminiTier, preferred?: string): Promise<strin
       console.error("[shifain] could not list Gemini models:", error);
     }
     // A failed listing is retried in five minutes rather than trusted for six hours.
-    geminiModelCache = {
+    state.geminiModelCache = {
       models: models.length > 0 ? models : ["gemini-flash-lite-latest", "gemini-flash-latest"],
       at: models.length > 0 ? Date.now() : Date.now() - MODEL_LIST_TTL + 5 * 60 * 1000,
     };
   }
-  const list = orderFor(geminiModelCache.models.filter((m) => !missingModels.has(m)), tier);
+  const list = orderFor(state.geminiModelCache.models.filter((m) => !missingModels.has(m)), tier);
   return pinned ? [pinned, ...list.filter((m) => m !== pinned)] : list;
 }
 
@@ -247,8 +285,6 @@ const isModelMissing = (error: unknown) => /\b404\b|not found|no longer availabl
 const isModelBusy = (error: unknown) =>
   /\b503\b|\b500\b|\b502\b|\b504\b|overloaded|high demand|unavailable|timed? ?out|abort|fetch failed/i.test(String(error));
 
-/** A model Google just called overloaded is left alone for three minutes, so the next patient doesn't wait on it too. */
-const busyUntil = new Map<string, number>();
 const BUSY_REST = 180_000;
 
 type GeminiOptions = {
@@ -300,6 +336,9 @@ export async function withGeminiModel<T>(
     } catch (error) {
       lastError = error;
       noteError("gemini", model, error);
+      // No other model helps when the account or the key is refused.
+      const kind = failureKind(error);
+      if (kind === "credit" || kind === "key") throw error;
       if (isModelBusy(error)) {
         tried += 1;
         busyUntil.set(model, Date.now() + BUSY_REST);
@@ -309,9 +348,9 @@ export async function withGeminiModel<T>(
       if (!isModelMissing(error)) throw error;
       console.error(`[shifain] Gemini model ${model} unavailable (retired?), trying the next one`);
       missingModels.add(model);
-      geminiModelCache = geminiModelCache && {
-        ...geminiModelCache,
-        models: geminiModelCache.models.filter((m) => m !== model),
+      state.geminiModelCache = state.geminiModelCache && {
+        ...state.geminiModelCache,
+        models: state.geminiModelCache.models.filter((m) => m !== model),
       };
     }
   }

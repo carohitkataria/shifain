@@ -59,8 +59,8 @@ export async function translateLine(text: string, from: string, to: string): Pro
     try {
       const out = await withGemini(line, from, to);
       if (out) return out;
-    } catch {
-      /* fall through */
+    } catch (error) {
+      noteFailure("gemini", error);
     }
   }
   if (available("claude")) {
