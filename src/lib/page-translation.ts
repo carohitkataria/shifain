@@ -79,7 +79,10 @@ async function viaClaude(texts: string[], locale: TranslatedLocale): Promise<str
 
 async function translateChunk(texts: string[], locale: TranslatedLocale): Promise<string[] | null> {
   if (available("gemini") && process.env.GEMINI_API_KEY) {
-    const out = await viaGemini(texts, locale).catch(() => null);
+    const out = await viaGemini(texts, locale).catch((error) => {
+      noteFailure("gemini", error);
+      return null;
+    });
     if (out) return out;
   }
   if (available("claude") && process.env.ANTHROPIC_API_KEY) return viaClaude(texts, locale);

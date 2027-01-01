@@ -51,14 +51,14 @@ export async function send(to: string, subject: string, text: string, html?: str
  * the patient actually said stays behind the console's login.
  *
  * Never throws and never blocks: an unreachable mail provider must not cost a
- * patient their case.
+ * patient their case. Says whether the email was accepted.
  */
 export async function notifyOps(
   opsEmail: string | null,
   subject: string,
   lines: string[],
-): Promise<void> {
-  if (!opsEmail) return;
+): Promise<boolean> {
+  if (!opsEmail) return false;
   // Plain text plus HTML, so the console links show as buttons in any mail app.
-  await send(opsEmail, subject, lines.join("\n"), opsEmailHtml(lines)).catch(() => false);
+  return send(opsEmail, subject, lines.join("\n"), opsEmailHtml(lines)).catch(() => false);
 }
