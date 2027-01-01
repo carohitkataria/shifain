@@ -6,7 +6,7 @@ import { addCaseFiles, addTask, careContext, sendPortalMessage, type JourneyCase
 import { getSettings } from "./settings";
 import { send } from "./mailer";
 import { opsEmailHtml, siteBase } from "./ops-links";
-import { emptyVisa, handoffs, progress, stateOf, stepsFor, visaNeeded, visaPath, whoseTurn, type StepState, type VisaDetails, type VisaFile, type VisaPath, type VisaRoute, type VisaStep } from "./visa-rules";
+import { handoffs, progress, stateOf, stepsFor, visaFileOf, visaPath, whoseTurn, type StepState, type VisaDetails, type VisaFile, type VisaPath, type VisaRoute, type VisaStep } from "./visa-rules";
 import type { PlanEdit } from "./cases";
 
 /**
@@ -20,19 +20,8 @@ const LETTER_DAYS = 30;
 
 const now = () => new Date().toISOString();
 
-/** The case's visa file, with what the case already shows filled in (reports sent, companions). */
-export function visaOf(record: VisaCase): VisaFile {
-  const companions = typeof record.preferences?.companions === "number" ? Math.max(0, Math.min(2, record.preferences.companions)) : 0;
-  const stored = record.visa ?? emptyVisa(false, companions);
-  // Whether there is a visa step at all comes from where the patient travels from (none for India).
-  const visa: VisaFile = { ...stored, needed: visaNeeded(record), route: stored.route ?? null, own: stored.own ?? null, attendants: stored.attendants ?? companions };
-  // Reports sent with the case count: the patient does not upload them twice.
-  const hasReports = (record.reports ?? []).some((item) => (item.kind ?? "report") === "report");
-  if (hasReports && stateOf(visa, "reports").status === "pending") {
-    visa.steps = { ...visa.steps, reports: { status: "done", fileId: null, note: "Sent with the case", at: record.createdAt, by: "patient" } };
-  }
-  return visa;
-}
+/** The case's visa file (visa-rules.ts visaFileOf). */
+export const visaOf = (record: VisaCase): VisaFile => visaFileOf(record);
 
 /** Where the patient stands on the visa (visa-rules.ts visaPath). */
 export const visaPathOf = (record: VisaCase): VisaPath => visaPath(record);

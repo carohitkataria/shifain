@@ -68,20 +68,30 @@ assert.equal(returnFromPlan("2027-01-10", null), null);
 // The planner starts on whichever hospital was chosen last.
 assert.equal(latestHospital([{ id: "a", at: "2027-01-01" }, { id: "b", at: "2027-01-03" }, { id: null, at: "2027-01-05" }]), "b");
 assert.equal(latestHospital([{ id: undefined, at: null }]), null);
+// "Let my coordinator recommend" stands until something newer is chosen.
+assert.equal(latestHospital([{ id: null, at: "2027-01-05", open: true }, { id: "b", at: "2027-01-03" }]), null);
+assert.equal(latestHospital([{ id: null, at: "2027-01-05", open: true }, { id: "b", at: "2027-01-06" }]), "b");
+assert.equal(parseTrip({ hospitalId: "" }, TODAY, HOSPITALS).trip.hospitalOpen, true);
+assert.equal(parseTrip({ hospitalId: HOSPITALS[0] }, TODAY, HOSPITALS).trip.hospitalOpen, false);
 
 // The desk fills the care plan from the choices; booked items are never touched.
 {
   const trip = { ...emptyTrip(), arrivalDate: "2027-01-10", returnDate: "2027-01-17", flightBooking: "self" as const, flight: { from: "Tashkent", airline: "", number: "", arrivalTime: "05:55" }, tickets: { in: "f1", out: null } };
-  const fill = careFromChoices({ trip, hospitalId: "h-a", hospitalName: "A", care: null, journey: [] });
+  const fill = careFromChoices({ trip, accepted: true, hospitalId: "h-a", hospitalName: "A", care: null, journey: [] });
   assert.deepEqual(fill.care, { hospitalId: "h-a", checkIn: "2027-01-10", checkOut: "2027-01-17" });
   assert.deepEqual(fill.items.map((item) => [item.kind, item.status, item.date]), [["flight-in", "booked", "2027-01-10"], ["pickup", "pending", "2027-01-10"], ["hotel", "pending", "2027-01-10"], ["flight-out", "pending", "2027-01-17"]]);
   const booked = { id: "j1", kind: "flight-in" as const, title: "Flight", status: "booked" as const, date: "2027-01-09", time: null, place: null, detail: null, bring: null, updatedAt: "" };
-  const again = careFromChoices({ trip, hospitalId: "h-a", hospitalName: "A", care: { hospitalId: "h-b", checkIn: "2027-01-10", checkOut: "2027-01-17" }, journey: [booked] });
+  const again = careFromChoices({ trip, accepted: true, hospitalId: "h-a", hospitalName: "A", care: { hospitalId: "h-b", checkIn: "2027-01-10", checkOut: "2027-01-17" }, journey: [booked] });
   assert.deepEqual(again.care, {}, "the desk's hospital and dates stay");
   assert.ok(!again.items.some((item) => item.kind === "flight-in"), "a booked flight is left alone");
   // Once filled, nothing more to do.
   const filled = fill.items.map((item, index) => ({ ...item, id: `x${index}`, updatedAt: "" }));
-  assert.equal(careFromChoices({ trip, hospitalId: "h-a", hospitalName: "A", care: fill.care, journey: filled }).items.length, 0);
+  assert.equal(careFromChoices({ trip, accepted: true, hospitalId: "h-a", hospitalName: "A", care: fill.care, journey: filled }).items.length, 0);
+  // Before they accept a price their own flight stays pending: a booked one would read as a yes.
+  const early = careFromChoices({ trip: { ...trip, tickets: { in: "f1", out: "f2" } }, accepted: false, hospitalId: "h-a", hospitalName: "A", care: null, journey: [] });
+  assert.ok(early.items.every((item) => item.status === "pending"));
+  // No trip saved yet: the planner's defaults (a car, a hotel) are not their choices.
+  assert.deepEqual(careFromChoices({ trip: null, accepted: false, hospitalId: "h-a", hospitalName: "A", care: null, journey: [] }), { care: { hospitalId: "h-a" }, items: [] });
 }
 // Flight details are kept only when they booked it themselves.
 assert.equal(parseTrip({ flightBooking: "shifain", flightNumber: "HY421" }, TODAY, HOSPITALS).trip.flight.number, "");

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { readOr } from "@/lib/db";
 import { caseFileOf } from "@/lib/case-options";
-import { flowOf } from "@/lib/flow-rules";
+import { flowOf, hasAccepted } from "@/lib/flow-rules";
 import { hospitalChoices, startHospital, tripOf } from "@/lib/trip";
 import { tripNights } from "@/lib/trip-rules";
 import { careFromChoices } from "@/lib/care-fill-rules";
@@ -192,20 +192,24 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
   const choice = flowOf(record).choice;
   const chosenId = startHospital(record as never);
   const chosen = chosenId ? (await hospitalChoices(record as never)).find((item) => item._id === chosenId) ?? null : null;
-  const fill = careFromChoices({ trip, hospitalId: chosen?._id ?? null, hospitalName: chosen?.name ?? null, care: record.care, journey: record.journey });
+  const fill = careFromChoices({ trip: trip.savedAt ? trip : null, accepted: hasAccepted(record as never), hospitalId: chosen?._id ?? null, hospitalName: chosen?.name ?? null, care: record.care, journey: record.journey });
   const fillCount = fill.items.length + Object.keys(fill.care).length;
   const nights = tripNights(trip);
   const ticketHref = (fileId: string | null | undefined) => (fileId ? `/api/admin/report/${record._id}/${record._id}-${fileId}` : null);
   const FLIGHT: Record<string, string> = { shifain: "Shifain books", self: "Patient booked", later: "Not decided" };
   const CAB: Record<string, string> = { pickup: "Airport pickup", "pickup-drop": "Pickup and drop", daily: "Pickup, drop and daily car", none: "No car" };
-  const choices: { icon: string; label: string; value: string; tip?: string; href?: string | null }[] = [
-    { icon: "steth", label: "Hospital", value: [chosen?.name, choice?.doctorName].filter(Boolean).join(" · ") || "Coordinator to choose", tip: choice ? `Patient chose on ${choice.at.slice(0, 10)}` : undefined },
+  // Only once they have saved a trip: the planner's defaults are not what they chose.
+  const tripChoices: { icon: string; label: string; value: string; tip?: string; href?: string | null }[] = [
     { icon: "calendar", label: "Dates", value: trip.arrivalDate ? `${trip.arrivalDate} → ${trip.returnDate ?? "?"}${nights != null ? ` · ${nights} nights` : ""}` : "Not chosen" },
     { icon: "plane", label: "Flights", value: `${FLIGHT[trip.flightBooking]}${trip.flight.from ? ` · from ${trip.flight.from}` : ""}${trip.flightBooking === "self" && trip.flight.arrivalTime ? ` · lands ${trip.flight.arrivalTime}` : ""}`, href: ticketHref(trip.tickets?.in), tip: trip.tickets?.in ? "Open the patient's ticket" : undefined },
     ...(trip.tickets?.out ? [{ icon: "plane", label: "Return ticket", value: "Uploaded", href: ticketHref(trip.tickets.out) }] : []),
     { icon: "car", label: "Car", value: CAB[trip.cab] ?? trip.cab },
     { icon: "heart", label: "Stay", value: `${trip.hotel === "shifain" ? "Shifain arranges" : "Own stay"}${trip.hotelNote ? ` · ${trip.hotelNote}` : ""}` },
     { icon: "users", label: "People", value: `${trip.companions ? `${trip.companions} with the patient` : "Alone"}${trip.interpreter ? " · interpreter" : ""}` },
+  ];
+  const choices: { icon: string; label: string; value: string; tip?: string; href?: string | null }[] = [
+    { icon: "steth", label: "Hospital", value: [chosen?.name, choice && choice.hospitalId === chosenId ? choice.doctorName : null].filter(Boolean).join(" · ") || "Coordinator to choose", tip: choice ? `Patient chose on ${choice.at.slice(0, 10)}` : undefined },
+    ...(trip.savedAt ? tripChoices : [{ icon: "plane", label: "Trip", value: "Not planned yet" }]),
   ];
 
   return (
@@ -291,7 +295,7 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink">
               <CIcon name="list" size={18} />
               Patient&rsquo;s choices
-              <span className={`${pill} ${trip.status === "sent" ? "bg-leaf-tint text-leaf" : "bg-surface-muted text-ink-muted"}`}>{trip.status === "sent" ? `sent ${(trip.sentAt ?? "").slice(0, 10)}` : "draft"}</span>
+              {trip.savedAt ? <span className={`${pill} ${trip.status === "sent" ? "bg-leaf-tint text-leaf" : "bg-surface-muted text-ink-muted"}`}>{trip.status === "sent" ? `sent ${(trip.sentAt ?? "").slice(0, 10)}` : "draft"}</span> : null}
               <Help tip="What the patient picked in their planner and on My options. Fill the care plan turns these into journey items, the hospital and the hotel dates. Items you have booked are never changed." />
             </h2>
             <form action={deskFillFromChoicesAction}>
@@ -304,12 +308,12 @@ export async function CareDesk({ record, actor, back, done }: { record: JourneyC
           </div>
           <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-2 xl:grid-cols-4">
             {choices.map((item) => (
-              <div key={item.label} className="flex min-w-0 items-center gap-2" title={item.tip}>
-                <span className="text-ink-muted">
+              <div key={item.label} className="flex min-w-0 items-start gap-2" title={item.tip}>
+                <span className="mt-0.5 shrink-0 text-ink-muted">
                   <CIcon name={item.icon} size={15} />
                 </span>
                 <dt className="sr-only">{item.label}</dt>
-                <dd className="min-w-0 truncate">
+                <dd className="min-w-0 break-words">
                   <span className="text-xs font-bold text-ink-muted">{item.label}: </span>
                   {item.href ? (
                     <a href={item.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">

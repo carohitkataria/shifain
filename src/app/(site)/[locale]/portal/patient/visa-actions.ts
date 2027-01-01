@@ -30,11 +30,31 @@ async function patientCase(formData: FormData) {
   return { locale, reference, back, country: owned.record.patient.country };
 }
 
+function detailsFrom(formData: FormData): VisaDetails {
+  const details = Object.fromEntries(DETAIL_FIELDS.map((field) => [field, String(formData.get(field) ?? "").trim().slice(0, field === "homeAddress" ? 300 : 120)])) as VisaDetails;
+  details.passportNumber = details.passportNumber.toUpperCase().replace(/\s+/g, "");
+  return details;
+}
+
+/**
+ * Passport details typed but not saved yet come along with an upload
+ * (VisaUploadForm). They are kept, never newly marked complete: the patient
+ * still presses Submit.
+ */
+async function keepTypedDetails(reference: string, formData: FormData): Promise<void> {
+  if (!formData.has("fullName")) return;
+  const loaded = await loadVisa(reference);
+  if (!loaded) return;
+  const details = detailsFrom(formData);
+  if (DETAIL_FIELDS.every((field) => details[field] === (loaded.visa.details?.[field] ?? ""))) return;
+  const wasDone = loaded.visa.steps.details?.status === "done";
+  await saveDetails(reference, details, wasDone && Object.keys(detailProblems(details, new Date().toISOString().slice(0, 10))).length === 0);
+}
+
 export async function saveVisaDetailsAction(formData: FormData) {
   const { locale, reference, back, country } = await patientCase(formData);
   if (!routesFor(country).length) redirect(back("err=route"));
-  const details = Object.fromEntries(DETAIL_FIELDS.map((field) => [field, String(formData.get(field) ?? "").trim().slice(0, field === "homeAddress" ? 300 : 120)])) as VisaDetails;
-  details.passportNumber = details.passportNumber.toUpperCase().replace(/\s+/g, "");
+  const details = detailsFrom(formData);
   const problems = detailProblems(details, new Date().toISOString().slice(0, 10));
   await saveDetails(reference, details, Object.keys(problems).length === 0);
   if (Object.keys(problems).length) redirect(back("check=1"));
@@ -51,6 +71,7 @@ export async function uploadVisaFileAction(formData: FormData) {
   const { reference, back, country } = await patientCase(formData);
   // No visa step for a patient travelling within India.
   if (!routesFor(country).length) redirect(back("err=route"));
+  await keepTypedDetails(reference, formData);
   const step = String(formData.get("step") ?? "") as VisaStep;
   const file = formData.get("file");
   if (!PATIENT_UPLOADS.includes(step) || !(file instanceof File) || file.size === 0 || !allowHit(`visa-upload:${reference}`, 40, 60 * 60_000)) redirect(back("err=file"));

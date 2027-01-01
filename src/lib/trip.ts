@@ -35,7 +35,7 @@ export function startHospital(record: HospitalCase): string | null {
   const flow = flowOf(record as never);
   const accepted = flow.accepted ? flow.requests.find((request) => request.id === flow.accepted!.requestId) ?? null : null;
   return latestHospital([
-    { id: trip?.hospitalId, at: trip?.savedAt },
+    { id: trip?.hospitalId, at: trip?.savedAt, open: trip?.hospitalOpen },
     { id: flow.choice?.hospitalId, at: flow.choice?.at },
     { id: accepted?.hospitalId, at: flow.accepted?.at },
     { id: record.care?.hospitalId, at: record.care?.updatedAt },

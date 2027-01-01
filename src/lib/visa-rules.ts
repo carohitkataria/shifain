@@ -228,6 +228,20 @@ export function visaSupportChosen(record: VisaRecord): boolean {
   return Boolean(record.plan?.suggestedPackage?.includes("visa-support"));
 }
 
+/** The case's visa file, with what the case already shows filled in (reports sent, companions). */
+export function visaFileOf(record: VisaRecord & { createdAt?: string; preferences?: { companions?: number | null } | null; reports?: { kind?: string }[] | null; visa?: Partial<VisaFile> | null }): VisaFile {
+  const companions = typeof record.preferences?.companions === "number" ? Math.max(0, Math.min(2, record.preferences.companions)) : 0;
+  const stored: VisaFile = { ...emptyVisa(false, companions), ...(record.visa ?? {}) };
+  // Whether there is a visa step at all comes from where the patient travels from (none for India).
+  const visa: VisaFile = { ...stored, needed: visaNeeded(record), route: stored.route ?? null, own: stored.own ?? null, attendants: stored.attendants ?? companions };
+  // Reports sent with the case count: the patient does not upload them twice.
+  const hasReports = (record.reports ?? []).some((item) => (item.kind ?? "report") === "report");
+  if (hasReports && stateOf(visa, "reports").status === "pending") {
+    visa.steps = { ...visa.steps, reports: { status: "done", fileId: null, note: "Sent with the case", at: record.createdAt ?? null, by: "patient" } };
+  }
+  return visa;
+}
+
 /** Whether there is a visa step for this patient at all: never for a patient in India. */
 export function visaNeeded(record: VisaRecord): boolean {
   return visaRequirement(record.patient?.country) !== "domestic";

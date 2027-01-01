@@ -45,6 +45,7 @@ import {
 } from "./journey-rules";
 
 import { careFromChoices } from "./care-fill-rules";
+import { hasAccepted } from "./flow-rules";
 import { hospitalChoices, startHospital, tripOf } from "./trip";
 
 const text = (formData: FormData, name: string, max = 300) => {
@@ -104,7 +105,7 @@ export async function deskFillFromChoicesAction(formData: FormData) {
     const trip = tripOf(record as { trip?: never });
     const hospitalId = startHospital(record as never);
     const hospital = hospitalId ? (await hospitalChoices(record as never)).find((item) => item._id === hospitalId) ?? null : null;
-    const fill = careFromChoices({ trip, hospitalId: hospital?._id ?? null, hospitalName: hospital?.name ?? null, care: record.care, journey: record.journey });
+    const fill = careFromChoices({ trip: trip.savedAt ? trip : null, accepted: hasAccepted(record as never), hospitalId: hospital?._id ?? null, hospitalName: hospital?.name ?? null, care: record.care, journey: record.journey });
     if (Object.keys(fill.care).length) await setCare(record._id, fill.care, via());
     for (const item of fill.items) await saveJourneyItem(record._id, item, via());
     const changed = fill.items.length + Object.keys(fill.care).length;
