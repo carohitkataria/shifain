@@ -211,6 +211,9 @@ export type CaseView = JourneyFields & {
     missingReports: string[];
   } | null;
   reports: { id?: string; filename: string; kind?: string; source?: string }[];
+  /** When the plan was last written. */
+  planAt?: string | null;
+  planEdits?: { at: string; via: string; change: string }[];
   appointments?: { id: string; kind: string; date: string; window: string; status: string; confirmedSlot?: string | null; updatedAt: string; requestedAt: string }[];
   preferences?: { channels?: string[]; mainChannel?: string; packages?: Record<string, boolean> };
   /** Where the patient travels from: a patient already in India needs no visa or passport. */
@@ -395,6 +398,14 @@ export type TodoItem = {
   at: string;
 };
 
+/**
+ * Whether the patient added medical files from the app after the plan was made
+ * (or, for a plan made before that was recorded, at any time from the app).
+ */
+export function reportsSentSincePlan(record: Pick<CaseView, "planEdits" | "planAt">): boolean {
+  return (record.planEdits ?? []).some((edit) => edit.via === "portal" && /^Added \d+ (report|prescription)s?:/.test(edit.change) && (!record.planAt || edit.at >= record.planAt));
+}
+
 /** Everything still open on the case, the patient's own actions first. */
 export function todoList(record: CaseView): TodoItem[] {
   const items: TodoItem[] = [];
@@ -417,8 +428,10 @@ export function todoList(record: CaseView): TodoItem[] {
       items.push({ id: `fam-${member.id}`, kind: "family-passport", owner: "patient", title: member.name, sub: null, section: "family", at: member.addedAt });
     }
   }
+  // Once the patient has sent medical files after the plan, the desk checks them against this list; the patient is not asked again.
+  const sent = reportsSentSincePlan(record);
   for (const missing of record.plan?.missingReports ?? []) {
-    items.push({ id: `missing-${missing.slice(0, 24)}`, kind: "missing-report", owner: "patient", title: missing, sub: null, section: "reports", at: "" });
+    items.push({ id: `missing-${missing.slice(0, 24)}`, kind: "missing-report", owner: sent ? "desk" : "patient", title: missing, sub: sent ? "uploaded" : null, section: "reports", at: "" });
   }
   for (const ride of record.rides ?? []) {
     if (OPEN_RIDE.includes(ride.status)) {

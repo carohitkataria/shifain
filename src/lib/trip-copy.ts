@@ -25,6 +25,12 @@ export const TRIP = {
   flightFrom: l("Flying from (city)", "Откуда (город)", "Qayerdan (shahar)"),
   airline: l("Airline", "Авиакомпания", "Aviakompaniya"),
   flightNumber: l("Flight number", "Номер рейса", "Reys raqami"),
+  landingDate: l("Landing date in India", "Дата прилёта в Индию", "Hindistonga qo'nish sanasi"),
+  ticketIn: l("Ticket or boarding pass: flight to India", "Билет или посадочный: рейс в Индию", "Chipta yoki bort talon: Hindistonga reys"),
+  ticketOut: l("Ticket or boarding pass: flight home", "Билет или посадочный: обратный рейс", "Chipta yoki bort talon: qaytish reysi"),
+  ticketKept: l("Uploaded. Choose a file to replace it.", "Загружено. Выберите файл, чтобы заменить.", "Yuklandi. Almashtirish uchun fayl tanlang."),
+  ticketHint: l("PDF or photo. No flight number needed: the ticket shows it.", "PDF или фото. Номер рейса не нужен — он есть в билете.", "PDF yoki rasm. Reys raqami shart emas — chiptada bor."),
+  returnAuto: (days: number) => l(`Filled from your plan: ${days} days in India. You can change it.`, `Заполнено по плану: ${days} дн. в Индии. Можно изменить.`, `Reja bo'yicha to'ldirildi: Hindistonda ${days} kun. O'zgartirish mumkin.`),
   arrivalTime: l("Lands at (India time)", "Прилёт (время Индии)", "Qo'nish vaqti (Hindiston vaqti)"),
   cab: l("Car", "Машина", "Mashina"),
   cabChoice: {
@@ -37,7 +43,6 @@ export const TRIP = {
   hotelChoice: {
     shifain: l("Shifain arranges a hotel near the hospital", "Shifain бронирует отель рядом с клиникой", "Shifain shifoxona yaqinidan mehmonxona topadi"),
     self: l("I'll arrange my own stay", "Найду жильё сам(а)", "Turar joyni o'zim topaman"),
-    none: l("No stay needed", "Проживание не нужно", "Turar joy kerak emas"),
   } satisfies Record<HotelChoice, L>,
   hotelNote: l("Anything about the stay (budget, kitchen, floor)", "Пожелания к жилью (бюджет, кухня, этаж)", "Turar joy bo'yicha istaklar (byudjet, oshxona, qavat)"),
   interpreter: l("Interpreter at the hospital", "Переводчик в клинике", "Shifoxonada tarjimon"),
@@ -56,7 +61,7 @@ export const TRIP = {
   problem: {
     "arrival-past": l("The arrival date has passed", "Дата прилёта уже прошла", "Kelish sanasi o'tib ketgan"),
     "return-before": l("The return must be after the arrival", "Вылет должен быть после прилёта", "Qaytish kelishdan keyin bo'lishi kerak"),
-    "flight-details": l("Add your flight number so we can meet you", "Укажите номер рейса, чтобы мы вас встретили", "Sizni kutib olishimiz uchun reys raqamini kiriting"),
+    "flight-details": l("Add the landing date and time so we can meet you", "Укажите дату и время прилёта, чтобы мы вас встретили", "Sizni kutib olishimiz uchun qo'nish sanasi va vaqtini kiriting"),
   } satisfies Record<TripProblem, L>,
   visa: l("Visa", "Виза", "Viza"),
   visaOpen: l("Open your visa page", "Открыть страницу визы", "Viza sahifasini ochish"),

@@ -6,7 +6,7 @@ import { syncReferralWithCase } from "./referrals";
 import { notifyCase } from "./telegram-notify";
 import type { L } from "./content-types";
 import { distanceTo } from "./place-rules";
-import { listSpecialties, priceBandsFor, publishedDoctors, publishedHospitals, type Disease, type Doctor, type Hospital, type HospitalDoctorLink } from "./catalogue";
+import { listSpecialties, priceBandsFor, publishedHospitals, type Disease, type Doctor, type Hospital, type HospitalDoctorLink } from "./catalogue";
 import { allDiseases, ratesForDiseases } from "./pricing";
 import { resolvePrice, type HospitalRate } from "./pricing-rules";
 import { estimateFor } from "./ai/estimate";
@@ -54,7 +54,9 @@ export type HospitalOption = {
   excels: L | null;
   estimate: { currency: string; min: number; max: number } | null;
   stayDays: number | null;
-  doctors: { id: string; name: string; designation: string | null; experienceYears: number | null }[];
+  doctors: { id: string; name: string; designation: string | null; experienceYears: number | null; /** Works in the specialty this case needs. */ match: boolean }[];
+  /** The basics shown beside the list, and where the full profile is. */
+  profile: { href: string; cover: string | null; beds: number | null; since: number | null; about: L | null; airport: string | null; airportKm: number | null };
 };
 
 async function commissions(): Promise<Map<string, number>> {
@@ -69,7 +71,7 @@ async function commissions(): Promise<Map<string, number>> {
 export type RankedHospital = { hospital: Hospital; fit: Fit; /** The specialty it is a centre of excellence in, when that suits the case. */ excels: L | null };
 
 /** Every published hospital, best suited to this case first: specialised, then nearer (flow-rules.ts has the order). */
-export async function rankedHospitals(record: PatientCase): Promise<{ ranked: RankedHospital[]; rates: HospitalRate[]; disease: Disease | null }> {
+export async function rankedHospitals(record: PatientCase): Promise<{ ranked: RankedHospital[]; rates: HospitalRate[]; disease: Disease | null; field: string[] }> {
   const code = record.plan?.diseaseCode ?? null;
   const [hospitals, rates, pays, diseases, specialties, centres] = await Promise.all([
     publishedHospitals({ limit: 200 }),
@@ -101,21 +103,42 @@ export async function rankedHospitals(record: PatientCase): Promise<{ ranked: Ra
   // A hospital the patient came for stays first: they already chose it.
   const asked = ranked.findIndex((item) => item.hospital._id === record.requested?.hospitalId);
   if (asked > 0) ranked.unshift(...ranked.splice(asked, 1));
-  return { ranked, rates, disease };
+  return { ranked, rates, disease, field: specialty && !field.includes(specialty) ? [specialty, ...field] : field };
 }
+
+const clip = (value: string | null | undefined) => {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
+  return text.length > 420 ? `${text.slice(0, 417).replace(/\s+\S*$/, "")}…` : text;
+};
 
 /** The hospitals for this case: the first few suggested, the rest for "see all". */
 export async function optionsFor(record: PatientCase): Promise<{ shown: HospitalOption[]; more: HospitalOption[] }> {
   const plan = record.plan;
   const code = plan?.diseaseCode ?? null;
-  const [{ ranked, rates, disease }, bands, doctors, links] = await Promise.all([
-    rankedHospitals(record),
-    priceBandsFor(plan?.recommendedTreatmentCode ? [plan.recommendedTreatmentCode] : []),
-    publishedDoctors(400),
-    readOr<HospitalDoctorLink[]>([], (db) => db.collection<HospitalDoctorLink>("hospital_doctor_map").find({ current: { $ne: false } }).toArray()),
-  ]);
+  const [{ ranked, rates, disease, field }, bands] = await Promise.all([rankedHospitals(record), priceBandsFor(plan?.recommendedTreatmentCode ? [plan.recommendedTreatmentCode] : [])]);
+  // The listed doctors at these hospitals, looked up by hospital (a capped list of every doctor missed some).
+  const links = await readOr<HospitalDoctorLink[]>([], (db) =>
+    db
+      .collection<HospitalDoctorLink>("hospital_doctor_map")
+      .find({ hospitalId: { $in: ranked.map((item) => item.hospital._id) }, current: { $ne: false }, stale: { $ne: true } } as never)
+      .toArray(),
+  );
+  const doctors = links.length
+    ? await readOr<Doctor[]>([], (db) =>
+        db
+          .collection<Doctor>("doctors")
+          .find({ _id: { $in: [...new Set(links.map((link) => link.doctorId))] }, consentToList: true, "publication.state": "published" } as never)
+          .toArray(),
+      )
+    : [];
   const band = estimateFor(plan?.recommendedTreatmentCode ?? null, bands);
   const byId = new Map(doctors.map((doctor) => [doctor._id, doctor]));
+  const wanted = new Set(field);
+  const works = (link: HospitalDoctorLink) => {
+    const doctor = byId.get(link.doctorId)!;
+    const codes = [link.specialtyCode, doctor.specialtyCode, ...(doctor.specialties ?? []).map((item) => item.code)].filter(Boolean) as string[];
+    return !wanted.size || codes.some((code) => wanted.has(code));
+  };
   const suitable = ranked.filter((item) => item.fit !== "none").length;
 
   const option = ({ hospital, fit, excels }: RankedHospital, index: number): HospitalOption => {
@@ -126,8 +149,8 @@ export async function optionsFor(record: PatientCase): Promise<{ shown: Hospital
         : band.kind === "none"
           ? null
           : { currency: "USD", min: band.min, max: band.max };
-    const own = links.filter((link) => link.hospitalId === hospital._id && byId.has(link.doctorId));
-    const specialty = own.filter((link) => !plan?.specialtyCode || (link.specialtyCode ?? byId.get(link.doctorId)!.specialtyCode) === plan.specialtyCode);
+    const seen = new Set<string>();
+    const own = links.filter((link) => link.hospitalId === hospital._id && byId.has(link.doctorId) && !seen.has(link.doctorId) && seen.add(link.doctorId));
     return {
       id: hospital._id,
       name: hospital.name,
@@ -137,11 +160,21 @@ export async function optionsFor(record: PatientCase): Promise<{ shown: Hospital
       excels,
       estimate,
       stayDays: price?.stayDays ?? null,
-      doctors: specialty
-        .map((link) => byId.get(link.doctorId) as Doctor)
-        .sort((a, b) => (b.experienceYears ?? 0) - (a.experienceYears ?? 0))
-        .slice(0, 12)
-        .map((doctor) => ({ id: doctor._id, name: doctor.name, designation: doctor.designation ?? null, experienceYears: doctor.experienceYears })),
+      // Doctors in the case's specialty first; the others still show, so a hospital is never without a list.
+      doctors: own
+        .map((link) => ({ doctor: byId.get(link.doctorId) as Doctor, match: works(link) }))
+        .sort((a, b) => Number(b.match) - Number(a.match) || (b.doctor.experienceYears ?? 0) - (a.doctor.experienceYears ?? 0) || a.doctor.name.localeCompare(b.doctor.name))
+        .slice(0, 30)
+        .map(({ doctor, match }) => ({ id: doctor._id, name: doctor.name, designation: doctor.designation ?? null, experienceYears: doctor.experienceYears, match })),
+      profile: {
+        href: `/hospitals/${encodeURIComponent(hospital._id)}`,
+        cover: hospital.media?.coverId ? `/api/media/${encodeURIComponent(hospital.media.coverId)}` : null,
+        beds: hospital.beds ?? null,
+        since: hospital.yearEstablished ?? null,
+        about: hospital.about || hospital.aboutRu || hospital.aboutUz ? { en: clip(hospital.about), ru: clip(hospital.aboutRu ?? hospital.about), uz: clip(hospital.aboutUz ?? hospital.about) } : null,
+        airport: hospital.nearestAirport ?? hospital.nearestAirportIata ?? null,
+        airportKm: hospital.airportDistanceKm ?? null,
+      },
     };
   };
   const list = ranked.map(option);

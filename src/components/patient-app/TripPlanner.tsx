@@ -6,7 +6,7 @@ import { fmtDay } from "./view";
 import { t } from "@/lib/localize";
 import type { Locale } from "@/lib/i18n";
 import { PLANNER, TRIP } from "@/lib/trip-copy";
-import { CAB_CHOICES, FLIGHT_BOOKING, HOTEL_CHOICES, tripDays, tripNights, type StepKind, type StepState, type StepTab, type TripChoices, type TripProblem } from "@/lib/trip-rules";
+import { CAB_CHOICES, FLIGHT_BOOKING, HOTEL_CHOICES, returnFromPlan, tripDays, tripNights, type StepKind, type StepState, type StepTab, type TripChoices, type TripProblem } from "@/lib/trip-rules";
 
 type Tab = "plan" | StepTab | "extras";
 const TABS: Tab[] = ["plan", "flights", "hospital", "stay", "car", "extras"];
@@ -43,6 +43,7 @@ export function TripPlanner({
   today,
   action,
   visa,
+  stayDays = null,
 }: {
   locale: Locale;
   reference: string;
@@ -54,9 +55,24 @@ export function TripPlanner({
   today: string;
   action: (formData: FormData) => void | Promise<void>;
   visa: { href: string } | null;
+  /** The plan's days in India: the return date follows the arrival. */
+  stayDays?: number | null;
 }) {
   const [trip, setTrip] = useState<TripChoices>(initial);
   const [tab, setTab] = useState<Tab>(problems.length ? "flights" : "plan");
+  const planned = { stay: stayDays ? { daysInCountry: stayDays } : null, itinerary };
+  // The return date follows the arrival while it is the plan's own date (the patient may still change it).
+  const [autoReturn, setAutoReturn] = useState(() => !initial.returnDate || initial.returnDate === returnFromPlan(initial.arrivalDate, planned));
+  const planDays = (() => {
+    const probe = returnFromPlan("2000-01-01", planned);
+    return probe ? Math.round((Date.parse(probe) - Date.parse("2000-01-01")) / 86_400_000) + 1 : null;
+  })();
+  const setArrival = (value: string | null) =>
+    setTrip((current) => {
+      const next = { ...current, arrivalDate: value };
+      const auto = returnFromPlan(value, planned);
+      return autoReturn && auto ? { ...next, returnDate: auto } : next;
+    });
   const set = <K extends keyof TripChoices>(key: K, value: TripChoices[K]) => setTrip((current) => ({ ...current, [key]: value }));
   const setFlight = (key: keyof TripChoices["flight"], value: string) => setTrip((current) => ({ ...current, flight: { ...current.flight, [key]: value } }));
 
@@ -97,7 +113,7 @@ export function TripPlanner({
     },
     { icon: "plane", label: t(PLANNER.kind.flight, locale), value: t(TRIP.flightBooking[trip.flightBooking], locale), state: trip.flightBooking === "shifain" ? "arranged" : trip.flightBooking === "self" ? "own" : "open", tab: "flights" },
     { icon: "car", label: t(PLANNER.kind.car, locale), value: t(TRIP.cabChoice[trip.cab], locale), state: trip.cab === "none" ? "off" : "arranged", tab: "car" },
-    { icon: "bed", label: t(PLANNER.kind.stay, locale), value: t(TRIP.hotelChoice[trip.hotel], locale), state: trip.hotel === "shifain" ? "arranged" : trip.hotel === "self" ? "own" : "off", tab: "stay" },
+    { icon: "bed", label: t(PLANNER.kind.stay, locale), value: t(TRIP.hotelChoice[trip.hotel], locale), state: trip.hotel === "shifain" ? "arranged" : "own", tab: "stay" },
     { icon: "translate", label: t(TRIP.interpreter, locale), value: t(trip.interpreter ? TRIP.yes : TRIP.no, locale), state: trip.interpreter ? "arranged" : "off", tab: "extras" },
   ];
 
@@ -213,12 +229,30 @@ export function TripPlanner({
             <h3>{t(TRIP.dates, locale)}</h3>
             <div className="tp-two">
               <label className={`a-field ${bad("arrival-past")}`}>
-                <span>{t(TRIP.arrival, locale)}</span>
-                <input className="a-input" type="date" name="arrivalDate" value={trip.arrivalDate ?? ""} min={today} onChange={(event) => set("arrivalDate", event.target.value || null)} disabled={!editable} />
+                <span>{t(trip.flightBooking === "self" ? TRIP.landingDate : TRIP.arrival, locale)}</span>
+                <input className="a-input" type="date" name="arrivalDate" value={trip.arrivalDate ?? ""} min={today} onChange={(event) => setArrival(event.target.value || null)} disabled={!editable} />
               </label>
+              {trip.flightBooking === "self" ? (
+                <label className={`a-field ${bad("flight-details")}`}>
+                  <span>{t(TRIP.arrivalTime, locale)}</span>
+                  <input className="a-input" type="time" name="arrivalTime" value={trip.flight.arrivalTime} onChange={(event) => setFlight("arrivalTime", event.target.value)} disabled={!editable} />
+                </label>
+              ) : null}
               <label className={`a-field ${bad("return-before")}`}>
                 <span>{t(TRIP.return, locale)}</span>
-                <input className="a-input" type="date" name="returnDate" value={trip.returnDate ?? ""} min={trip.arrivalDate ?? today} onChange={(event) => set("returnDate", event.target.value || null)} disabled={!editable} />
+                <input
+                  className="a-input"
+                  type="date"
+                  name="returnDate"
+                  value={trip.returnDate ?? ""}
+                  min={trip.arrivalDate ?? today}
+                  onChange={(event) => {
+                    setAutoReturn(false);
+                    set("returnDate", event.target.value || null);
+                  }}
+                  disabled={!editable}
+                />
+                {autoReturn && planDays && trip.returnDate ? <small className="a-tiny a-muted">{t(TRIP.returnAuto(planDays), locale)}</small> : null}
               </label>
             </div>
             <h3>{t(TRIP.flights, locale)}</h3>
@@ -233,23 +267,30 @@ export function TripPlanner({
                   <span>{t(PLANNER.fromCity, locale)}</span>
                   <input className="a-input" name="flightFrom" value={trip.flight.from} maxLength={80} onChange={(event) => setFlight("from", event.target.value)} disabled={!editable} />
                 </label>
-                {trip.flightBooking === "self" ? (
-                  <>
-                    <label className="a-field">
-                      <span>{t(TRIP.airline, locale)}</span>
-                      <input className="a-input" name="airline" value={trip.flight.airline} maxLength={60} onChange={(event) => setFlight("airline", event.target.value)} disabled={!editable} />
-                    </label>
-                    <label className={`a-field ${bad("flight-details")}`}>
-                      <span>{t(TRIP.flightNumber, locale)}</span>
-                      <input className="a-input" name="flightNumber" value={trip.flight.number} maxLength={12} onChange={(event) => setFlight("number", event.target.value)} disabled={!editable} />
-                    </label>
-                    <label className="a-field">
-                      <span>{t(TRIP.arrivalTime, locale)}</span>
-                      <input className="a-input" type="time" name="arrivalTime" value={trip.flight.arrivalTime} onChange={(event) => setFlight("arrivalTime", event.target.value)} disabled={!editable} />
-                    </label>
-                  </>
-                ) : null}
               </div>
+            ) : null}
+            {trip.flightBooking === "self" ? (
+              <>
+                <div className="tp-two">
+                  {(["in", "out"] as const).map((leg) => {
+                    const kept = initial.tickets?.[leg] ?? null;
+                    return (
+                      <label key={leg} className="a-field">
+                        <span>{t(leg === "in" ? TRIP.ticketIn : TRIP.ticketOut, locale)}</span>
+                        {kept ? (
+                          <small className="a-tiny">
+                            <a href={`/api/patient/report/${encodeURIComponent(reference)}/${encodeURIComponent(kept)}`} target="_blank" rel="noopener noreferrer" className="a-link">
+                              <AppIcon name="check" /> {t(TRIP.ticketKept, locale)}
+                            </a>
+                          </small>
+                        ) : null}
+                        <input className="a-input" type="file" name={leg === "in" ? "ticketIn" : "ticketOut"} accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" disabled={!editable} />
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="a-tiny a-muted">{t(TRIP.ticketHint, locale)}</p>
+              </>
             ) : null}
           </section>
 
@@ -268,7 +309,7 @@ export function TripPlanner({
             <h3>{t(TRIP.hotel, locale)}</h3>
             <div className="tp-opts">
               {HOTEL_CHOICES.map((value) =>
-                option("hotel", value, trip.hotel, (next) => set("hotel", next), value === "none" ? "x" : value === "self" ? "home" : "bed", t(TRIP.hotelChoice[value], locale), undefined, value === "shifain" ? t(PLANNER.recommended, locale) : undefined),
+                option("hotel", value, trip.hotel, (next) => set("hotel", next), value === "self" ? "home" : "bed", t(TRIP.hotelChoice[value], locale), undefined, value === "shifain" ? t(PLANNER.recommended, locale) : undefined),
               )}
             </div>
             <label className="a-field">

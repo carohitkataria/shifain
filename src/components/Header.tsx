@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { MobileMenu } from "./MobileMenu";
+import { AccountLabel } from "./AccountLabel";
 import { t } from "@/lib/localize";
 import type { L, SiteContent } from "@/lib/content-types";
 import { isTranslatedLocale, type Locale } from "@/lib/i18n";
@@ -14,6 +15,7 @@ const UserIcon = ({ className }: { className?: string }) => (
 );
 
 const SIGN_IN: L = { en: "Sign in", ru: "Войти", uz: "Kirish" };
+const MY_ACCOUNT: L = { en: "My account", ru: "Мой кабинет", uz: "Kabinetim" };
 const FAQ_NAV: L = { en: "FAQ", ru: "Вопросы", uz: "Savollar" };
 
 export function Header({
@@ -76,7 +78,7 @@ export function Header({
             className="inline-flex min-h-11 max-w-[9.5rem] items-center gap-2 rounded-full border-[1.5px] border-violet/70 bg-white/40 px-3 text-sm font-semibold text-violet transition hover:bg-violet hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-12 sm:max-w-none sm:px-6 sm:text-[15px]"
           >
             <UserIcon className="hidden h-5 w-5 flex-none sm:block" />
-            <span className="truncate">{login.label}</span>
+            {account ? <span className="truncate">{login.label}</span> : <AccountLabel signIn={t(SIGN_IN, locale)} account={t(MY_ACCOUNT, locale)} />}
           </Link>
 
           <MobileMenu items={nav} wide={roomy} />

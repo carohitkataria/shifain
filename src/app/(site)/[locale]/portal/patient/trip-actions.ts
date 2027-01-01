@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ownedCase } from "@/lib/patient-portal";
-import { hospitalChoices, saveTrip } from "@/lib/trip";
+import { hospitalChoices, saveTrip, tripOf } from "@/lib/trip";
+import { addCaseFiles } from "@/lib/journey";
 import { parseTrip } from "@/lib/trip-rules";
 import { allowHit } from "@/lib/rate-limit";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n";
 
-const FIELDS = ["hospitalId", "arrivalDate", "returnDate", "flightBooking", "flightFrom", "airline", "flightNumber", "arrivalTime", "cab", "hotel", "hotelNote", "interpreter", "companions", "note"] as const;
+const FIELDS = ["hospitalId", "arrivalDate", "returnDate", "flightBooking", "flightFrom", "arrivalTime", "cab", "hotel", "hotelNote", "interpreter", "companions", "note"] as const;
 
 /**
  * The patient's trip choices: "Save draft" keeps them; "Send to coordinator"
@@ -31,6 +32,19 @@ export async function tripAction(formData: FormData) {
   const wantsSend = formData.get("intent") === "send";
   const sendIt = wantsSend && problems.length === 0;
   const hospital = hospitals.find((item) => item._id === trip.hospitalId) ?? null;
+  // Booked their own flight: the ticket or boarding pass for each leg, kept with the case's travel documents.
+  const before = tripOf(owned.record as { trip?: never });
+  trip.tickets = { in: before.tickets?.in ?? null, out: before.tickets?.out ?? null };
+  // The airline and number are no longer asked (the ticket shows them); an older draft keeps what it had.
+  if (trip.flightBooking === "self") trip.flight = { ...trip.flight, airline: before.flight.airline, number: before.flight.number };
+  if (trip.flightBooking === "self") {
+    for (const [leg, field] of [["in", "ticketIn"], ["out", "ticketOut"]] as const) {
+      const file = formData.get(field);
+      if (!(file instanceof File) || file.size === 0) continue;
+      const [added] = await addCaseFiles(owned.record._id, [file], { source: "patient", kind: "document", docKey: "ticket" }, "portal");
+      if (added?.id) trip.tickets[leg] = added.id;
+    }
+  }
   await saveTrip(owned.record._id, trip, sendIt, hospital?.name ?? null, hospital?.city ?? null);
   revalidatePath(path);
   redirect(back(problems.length ? `check=${problems.join(",")}${wantsSend ? "&notsent=1" : ""}` : `ok=${sendIt ? "sent" : "draft"}`));
