@@ -57,6 +57,11 @@ export default async function PartnerApplyPage({
               {t(copy.closed, locale)}
             </p>
           ) : null}
+          {error === "slow" ? (
+            <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 font-semibold leading-relaxed text-red-700">
+              {t({ en: "Too many applications from this connection. Please try again in an hour.", ru: "Слишком много заявок с этого подключения. Попробуйте через час.", uz: "Bu ulanishdan juda ko'p ariza yuborildi. Bir soatdan keyin urinib ko'ring." }, locale)}
+            </p>
+          ) : null}
           {error === "missing" ? (
             <p
               role="alert"
