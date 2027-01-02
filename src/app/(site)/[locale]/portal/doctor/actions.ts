@@ -102,6 +102,10 @@ export async function referPatientAction(formData: FormData) {
  * so it only ever writes an application — never a login. Approval happens by
  * hand in the console, where the registration number can be checked first.
  */
+/** How often the public partner application may be sent, and how long each free-text field may be. */
+const APPLY_LIMIT = { perAddress: 5, siteWide: 200, windowMs: 60 * 60_000 };
+const APPLY_FIELD_MAX: Record<string, number> = { phone: 40, city: 80, clinic: 160, specialty: 120, registrationNumber: 80, note: 2_000 };
+
 export async function applyToPartnerAction(formData: FormData) {
   const locale = localeOf(formData);
   const apply = `/${locale}/portal/doctor/apply`;
@@ -109,13 +113,21 @@ export async function applyToPartnerAction(formData: FormData) {
   const settings = await getSettings();
   if (!settings.partnerApplicationsOpen) redirect(`${apply}?error=closed`);
 
-  const name = String(formData.get("name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const country = String(formData.get("country") ?? "").trim();
-  if (!name || !email || !country) redirect(`${apply}?error=missing`);
+  // A public form: cap how often one address may send it, and how much each field may carry.
+  const ip = clientIpFrom(await headers());
+  if (!allowHit(`partner-apply:${ip}`, APPLY_LIMIT.perAddress, APPLY_LIMIT.windowMs) || !allowHit("partner-apply:site", APPLY_LIMIT.siteWide, APPLY_LIMIT.windowMs)) {
+    redirect(`${apply}?error=slow`);
+  }
 
-  const text = (key: string) => String(formData.get(key) ?? "").trim() || null;
-  const patients = Number(String(formData.get("patientsPerYear") ?? "").trim());
+  const cap = (key: string, max: number) => String(formData.get(key) ?? "").trim().slice(0, max);
+  const name = cap("name", 120);
+  const email = cap("email", 200).toLowerCase();
+  const country = cap("country", 80);
+  if (!name || !email || !country) redirect(`${apply}?error=missing`);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect(`${apply}?error=missing`);
+
+  const text = (key: string) => cap(key, APPLY_FIELD_MAX[key] ?? 200) || null;
+  const patients = Number(cap("patientsPerYear", 12));
 
   const db = await getDb();
   const applications = db.collection<PartnerApplication>("partner_applications");
